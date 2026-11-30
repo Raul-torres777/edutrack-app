@@ -6922,12 +6922,20 @@ async function renderStudentHomeworkNotificationBanner() {
   } catch (e) {}
 }
 
+let activeHomeworkCourseFilter = 'all';
+
+window.filterStudentHomeworkCourse = function(courseId) {
+  activeHomeworkCourseFilter = courseId || 'all';
+  loadStudentHomeworkTab();
+};
+
 async function loadStudentHomeworkTab() {
   const grid = document.getElementById('student-homework-grid');
+  const filtersBox = document.getElementById('student-homework-filters');
   const summaryBox = document.getElementById('student-final-grades-summary');
   if (!grid || !currentUser) return;
 
-  grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:30px;color:var(--text-secondary);"><i class="fas fa-spinner fa-spin"></i> Cargando tus tareas...</div>`;
+  grid.innerHTML = `<div style="text-align:center;padding:30px;color:var(--text-secondary);"><i class="fas fa-spinner fa-spin"></i> Cargando tus tareas...</div>`;
   if (summaryBox) {
     summaryBox.style.display = 'none';
     summaryBox.innerHTML = '';
@@ -6940,95 +6948,148 @@ async function loadStudentHomeworkTab() {
       db.getQuizResults(currentUser.id).catch(() => ({}))
     ]);
 
-    if (summaryBox) {
-      const assignedIds = currentUser.assignedCourses || [];
-      const relevantCourseIds = Array.from(new Set([
-        ...assignedIds,
-        ...(subs || []).map(s => s.course_id),
-        ...Object.keys(quizResults || {})
-      ])).filter(Boolean);
+    const courseMap = {};
+    const lessonOrderMap = {};
+    (allCourses || []).forEach(c => {
+      courseMap[c.id] = c;
+      lessonOrderMap[c.id] = {};
+      let order = 0;
+      (c.modules || []).forEach(m => {
+        (m.lessons || []).forEach(l => {
+          lessonOrderMap[c.id][l.id] = order++;
+        });
+      });
+    });
 
-      const courseCards = [];
-      relevantCourseIds.forEach(cid => {
-        const courseSubs = (subs || []).filter(s => s.course_id === cid);
-        const quizRes = quizResults ? quizResults[cid] : null;
-        const avgInfo = computeCourseFinalAverage(courseSubs, quizRes);
-        if (!avgInfo) return;
+    const assignedIds = currentUser.assignedCourses || [];
+    const relevantCourseIds = Array.from(new Set([
+      ...assignedIds,
+      ...(subs || []).map(s => s.course_id),
+      ...Object.keys(quizResults || {})
+    ])).filter(Boolean);
 
-        const courseObj = (allCourses || []).find(c => c.id === cid);
-        const courseTitle = (courseObj && courseObj.title) || (courseSubs[0] && courseSubs[0].course_title) || 'Materia';
-        const isComplete = avgInfo.hwAvg !== null && avgInfo.quizScore !== null;
+    const groups = relevantCourseIds.map(cid => {
+      const courseSubs = (subs || []).filter(s => s.course_id === cid);
+      const quizRes = quizResults ? quizResults[cid] : null;
+      const avgInfo = computeCourseFinalAverage(courseSubs, quizRes);
+      if (courseSubs.length === 0 && !avgInfo) return null;
 
-        courseCards.push(`
-          <div style="background:var(--bg-secondary);border:1px solid var(--border-color);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:8px;">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-              <strong style="color:var(--text-primary);font-size:0.98rem;">${courseTitle}</strong>
-              <span class="badge ${isComplete ? 'badge-success' : ''}" style="${!isComplete ? 'background:rgba(255,255,255,0.08);color:var(--text-secondary);border:1px solid var(--border-color);' : ''}">
-                ${isComplete ? 'Final' : 'Parcial'}
-              </span>
-            </div>
-            <div style="font-size:1.5rem;font-weight:800;color:#34d399;">${avgInfo.finalAvg}<span style="font-size:0.85rem;color:var(--text-secondary);font-weight:500;"> / 100</span></div>
-            <div style="display:flex;gap:12px;flex-wrap:wrap;font-size:0.78rem;color:var(--text-secondary);">
-              <span>Tareas (60%): <strong>${avgInfo.hwAvg !== null ? avgInfo.hwAvg + '/100' : 'Pendiente'}</strong></span>
-              <span>Quiz (40%): <strong>${avgInfo.quizScore !== null ? avgInfo.quizScore + '/100' : 'Pendiente'}</strong></span>
-            </div>
-          </div>
-        `);
+      // Ordenar tareas según el orden del temario del curso
+      const orderLookup = lessonOrderMap[cid] || {};
+      courseSubs.sort((a, b) => {
+        const oa = Object.prototype.hasOwnProperty.call(orderLookup, a.lesson_id) ? orderLookup[a.lesson_id] : 9999;
+        const ob = Object.prototype.hasOwnProperty.call(orderLookup, b.lesson_id) ? orderLookup[b.lesson_id] : 9999;
+        if (oa !== ob) return oa - ob;
+        return (a.lesson_title || '').localeCompare(b.lesson_title || '', 'es', { numeric: true });
       });
 
-      if (courseCards.length > 0) {
-        summaryBox.style.display = 'block';
-        summaryBox.innerHTML = `
-          <h3 style="font-size:1rem;margin-bottom:12px;color:var(--text-primary);display:flex;align-items:center;gap:8px;">
-            <i class="fas fa-chart-line" style="color:#34d399;"></i> Calificación Final por Materia
-          </h3>
-          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;">
-            ${courseCards.join('')}
-          </div>
-        `;
+      const courseObj = courseMap[cid];
+      const courseTitle = (courseObj && courseObj.title) || (courseSubs[0] && courseSubs[0].course_title) || 'Materia';
+      return { cid, courseTitle, courseSubs, avgInfo };
+    }).filter(Boolean);
+
+    if (filtersBox) {
+      if (groups.length > 0) {
+        if (activeHomeworkCourseFilter !== 'all' && !groups.some(g => g.cid === activeHomeworkCourseFilter)) {
+          activeHomeworkCourseFilter = 'all';
+        }
+        const filterBtns = [
+          `<button class="category-filter-btn ${activeHomeworkCourseFilter === 'all' ? 'active' : ''}" onclick="filterStudentHomeworkCourse('all')">Todas (${groups.length})</button>`,
+          ...groups.map(g => `<button class="category-filter-btn ${activeHomeworkCourseFilter === g.cid ? 'active' : ''}" onclick="filterStudentHomeworkCourse('${g.cid}')">${g.courseTitle}</button>`)
+        ];
+        filtersBox.innerHTML = filterBtns.join('');
+      } else {
+        filtersBox.innerHTML = '';
       }
     }
 
-    if (!subs || subs.length === 0) {
+    if (groups.length === 0) {
       grid.innerHTML = `
-        <div class="empty-state" style="grid-column: 1/-1;">
+        <div class="empty-state">
           <i class="fas fa-tasks"></i>
           <h3>Aún no tienes tareas enviadas</h3>
-          <p>Cuando entregues una tarea en alguna de tus clases, aquí aparecerá tu calificación y la retroalimentación de tu instructor.</p>
+          <p>Cuando entregues una tarea en alguna de tus clases, aquí aparecerá tu calificación final por materia y la retroalimentación de tu instructor.</p>
         </div>
       `;
       return;
     }
 
-    grid.innerHTML = subs.map(sub => {
-      const dateStr = sub.submitted_at ? new Date(sub.submitted_at).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
-      const isGraded = sub.status === 'graded' && sub.grade;
-      const badge = isGraded
-        ? `<span class="badge badge-success">Calificación: ${sub.grade}/100</span>`
-        : (sub.status === 'needs_revision'
-          ? `<span class="badge" style="background:rgba(59,130,246,0.15);color:#60a5fa;border:1px solid rgba(59,130,246,0.35);">Requiere corrección</span>`
-          : `<span class="badge" style="background:rgba(245,158,11,0.15);color:#f59e0b;border:1px solid rgba(245,158,11,0.3);">Pendiente de revisión</span>`);
+    const visibleGroups = activeHomeworkCourseFilter === 'all'
+      ? groups
+      : groups.filter(g => g.cid === activeHomeworkCourseFilter);
+
+    grid.innerHTML = visibleGroups.map(group => {
+      const { cid, courseTitle, courseSubs, avgInfo } = group;
+      const isComplete = avgInfo && avgInfo.hwAvg !== null && avgInfo.quizScore !== null;
+
+      const gradeHeaderHtml = avgInfo
+        ? `
+          <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
+            <div style="font-size:1.35rem;font-weight:800;color:#34d399;">
+              ${avgInfo.finalAvg}<span style="font-size:0.82rem;color:var(--text-secondary);font-weight:500;">/100</span>
+            </div>
+            <div style="font-size:0.78rem;color:var(--text-secondary);">
+              Tareas (60%): <strong>${avgInfo.hwAvg !== null ? avgInfo.hwAvg + '/100' : 'Pendiente'}</strong> ·
+              Quiz (40%): <strong>${avgInfo.quizScore !== null ? avgInfo.quizScore + '/100' : 'Pendiente'}</strong>
+            </div>
+            <span class="badge ${isComplete ? 'badge-success' : ''}" style="${!isComplete ? 'background:rgba(255,255,255,0.08);color:var(--text-secondary);border:1px solid var(--border-color);' : ''}">
+              ${isComplete ? 'Final' : 'Parcial'}
+            </span>
+          </div>
+        `
+        : `<span style="font-size:0.82rem;color:var(--text-secondary);">Sin calificaciones aún</span>`;
+
+      const cardsHtml = courseSubs.length === 0
+        ? `<p style="color:var(--text-secondary);font-size:0.86rem;margin:0;">Aún no has entregado tareas en esta materia.</p>`
+        : `
+          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px;">
+            ${courseSubs.map(sub => {
+              const dateStr = sub.submitted_at ? new Date(sub.submitted_at).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+              const isGraded = sub.status === 'graded' && sub.grade;
+              const badge = isGraded
+                ? `<span class="badge badge-success">Calificación: ${sub.grade}/100</span>`
+                : (sub.status === 'needs_revision'
+                  ? `<span class="badge" style="background:rgba(59,130,246,0.15);color:#60a5fa;border:1px solid rgba(59,130,246,0.35);">Requiere corrección</span>`
+                  : `<span class="badge" style="background:rgba(245,158,11,0.15);color:#f59e0b;border:1px solid rgba(245,158,11,0.3);">Pendiente</span>`);
+
+              return `
+                <div style="background:rgba(255,255,255,0.02);border:1px solid var(--border-color);border-radius:12px;padding:15px;display:flex;flex-direction:column;gap:8px;">
+                  <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;">
+                    <div>
+                      <strong style="color:var(--text-primary);font-size:0.95rem;">${sub.lesson_title || 'Clase'}</strong>
+                      <div style="font-size:0.78rem;color:var(--text-secondary);margin-top:2px;">${dateStr}</div>
+                    </div>
+                    ${badge}
+                  </div>
+                  ${sub.notes ? `<div style="font-size:0.82rem;color:var(--text-secondary);font-style:italic;">Tu comentario: "${sub.notes}"</div>` : ''}
+                  ${sub.instructor_feedback ? `<div style="padding:8px 10px;border-radius:8px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.25);font-size:0.84rem;color:var(--text-primary);"><strong>Retroalimentación:</strong><br>${sub.instructor_feedback}</div>` : ''}
+                  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;padding-top:4px;">
+                    ${sub.pdf_url ? `<a href="${sub.pdf_url}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm"><i class="fas fa-file-pdf" style="color:#ef4444;"></i> Ver PDF</a>` : ''}
+                    ${sub.drive_url ? `<a href="${sub.drive_url}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm"><i class="fab fa-google-drive" style="color:#34d399;"></i> Ver Drive</a>` : ''}
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
 
       return `
-        <div class="announcement-card" style="background:var(--bg-secondary);border:1px solid var(--border-color);border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:10px;">
-          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;">
+        <section style="background:var(--bg-secondary);border:1px solid var(--border-color);border-radius:16px;padding:20px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;padding-bottom:14px;margin-bottom:16px;border-bottom:1px solid var(--border-color);">
             <div>
-              <strong style="color:var(--text-primary);font-size:1rem;">${sub.course_title || 'Curso'}</strong>
-              <div style="font-size:0.84rem;color:var(--text-secondary);margin-top:2px;">${sub.lesson_title || ''} · ${dateStr}</div>
+              <h3 style="margin:0 0 6px 0;font-size:1.15rem;color:var(--text-primary);">${courseTitle}</h3>
+              ${gradeHeaderHtml}
             </div>
-            ${badge}
+            <button type="button" class="btn btn-primary btn-sm" onclick="startCourse('${cid}')">
+              <i class="fas fa-play-circle"></i> Abrir Curso
+            </button>
           </div>
-          ${sub.notes ? `<div style="font-size:0.84rem;color:var(--text-secondary);font-style:italic;">Tu comentario: "${sub.notes}"</div>` : ''}
-          ${sub.instructor_feedback ? `<div style="padding:10px 12px;border-radius:8px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.25);font-size:0.88rem;color:var(--text-primary);"><strong>Retroalimentación del instructor:</strong><br>${sub.instructor_feedback}</div>` : ''}
-          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;padding-top:6px;">
-            ${sub.pdf_url ? `<a href="${sub.pdf_url}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm"><i class="fas fa-file-pdf" style="color:#ef4444;"></i> Ver PDF</a>` : ''}
-            ${sub.drive_url ? `<a href="${sub.drive_url}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm"><i class="fab fa-google-drive" style="color:#34d399;"></i> Ver Drive</a>` : ''}
-            <button type="button" class="btn btn-primary btn-sm" onclick="startCourse('${sub.course_id}')"><i class="fas fa-play-circle"></i> Abrir Curso</button>
-          </div>
-        </div>
+          ${cardsHtml}
+        </section>
       `;
     }).join('');
   } catch (e) {
+    console.error('Error al cargar Mis Tareas:', e);
     grid.innerHTML = `<p style="color:var(--danger-color);padding:20px;">Error al cargar tus tareas.</p>`;
   }
 }

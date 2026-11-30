@@ -226,12 +226,13 @@
 
         <!-- Subsección 4: Mis Tareas y Retroalimentación -->
         <div id="subview-student-homework" class="student-subview" style="display: none;">
-          <div class="section-header" style="flex-direction: column; align-items: flex-start; gap: 6px; margin-bottom: 25px;">
+          <div class="section-header" style="flex-direction: column; align-items: flex-start; gap: 6px; margin-bottom: 18px;">
             <h2>Mis Tareas y Retroalimentación</h2>
             <p style="color: var(--text-secondary); font-size: 0.9rem; margin: 0;">Consulta tus tareas enviadas, calificaciones finales por materia y comentarios de tus instructores.</p>
           </div>
+          <div class="category-filters-container" id="student-homework-filters" style="margin-bottom: 20px;"></div>
           <div id="student-final-grades-summary" style="display: none; margin-bottom: 24px;"></div>
-          <div id="student-homework-grid" class="announcements-grid">
+          <div id="student-homework-grid" style="display: flex; flex-direction: column; gap: 24px;">
             <!-- Dinámico -->
           </div>
         </div>
@@ -1524,6 +1525,6 @@
   <canvas id="cert-canvas" style="display: none;" width="2000" height="1414"></canvas>
 
   <!-- Custom App Logic -->
-  <script type="module" src="app.js?v=2031"></script>
+  <script type="module" src="app.js?v=2032"></script>
 </body>
 </html>
