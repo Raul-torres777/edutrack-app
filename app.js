@@ -3692,19 +3692,52 @@ window.adminResetStudentProgress = async function(userId, userName) {
     alert('Acceso restringido: Únicamente los administradores pueden reiniciar el avance de un estudiante.');
     return;
   }
-  if (confirm(`¿Deseas reiniciar ÚNICAMENTE las lecciones vistas, formularios respondidos y notas del estudiante "${userName}"?\n\n(Su cuenta de usuario, contraseña y cursos asignados NO se borrarán).`)) {
+
+  let courses = [];
+  try {
+    courses = await db.getCourses();
+  } catch (e) {
+    courses = [];
+  }
+
+  let targetCourseId = null;
+  let targetCourseTitle = 'TODOS los cursos';
+
+  if (courses && courses.length > 0) {
+    const menuLines = courses.map((c, idx) => `${idx + 1}. ${c.title}`).join('\n');
+    const choice = prompt(
+      `¿Qué avance deseas reiniciar para "${userName}"?\n\n` +
+      `0. TODOS los cursos (reinicio general)\n` +
+      `${menuLines}\n\n` +
+      `Escribe el número de la opción:`,
+      '0'
+    );
+    if (choice === null) return;
+
+    const num = parseInt(choice.trim(), 10);
+    if (Number.isNaN(num) || num < 0 || num > courses.length) {
+      alert('Opción no válida. Operación cancelada.');
+      return;
+    }
+
+    if (num > 0) {
+      const selected = courses[num - 1];
+      targetCourseId = selected.id;
+      targetCourseTitle = `el curso "${selected.title}"`;
+    }
+  }
+
+  if (confirm(`¿Deseas reiniciar ÚNICAMENTE las lecciones vistas, formularios respondidos y notas de "${userName}" en ${targetCourseTitle}?\n\n(Su cuenta, contraseña, cursos asignados y el avance en otras materias NO se borrarán).`)) {
     try {
-      console.log('[ADMIN RESET] Iniciando reset para userId:', userId, 'userName:', userName);
-      await db.resetUserCourseProgress(userId);
-      console.log('[ADMIN RESET] ✅ Reset completado exitosamente');
-      alert(`✅ El avance de "${userName}" ha sido reiniciado a 0%. Su cuenta sigue activa.`);
+      await db.resetUserCourseProgress(userId, targetCourseId);
+      alert(`✅ El avance de "${userName}" en ${targetCourseTitle} ha sido reiniciado a 0%.`);
     } catch (resetError) {
       console.error('[ADMIN RESET] ❌ Error durante el reset:', resetError);
       alert(`❌ Hubo un error al reiniciar el avance: ${resetError.message || resetError}`);
     }
     
     if (currentUser && (currentUser.id === userId || currentUser.email === userId || currentUser.email === 'raultorresrios@hotmail.com')) {
-      if (activeCourse) {
+      if (activeCourse && (!targetCourseId || activeCourse.id === targetCourseId)) {
         await loadPlayerCourseData(activeCourse.id);
       }
     }

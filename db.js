@@ -706,7 +706,7 @@ export const db = {
     console.log('[RESET] IDs encontrados para el usuario:', userIds);
 
     // 2. Borrar registros en Supabase usando fetch REST API directo (método más confiable)
-    const tables = ['progress', 'quiz_results', 'certificates'];
+    const tables = ['progress', 'quiz_results', 'certificates', 'lesson_feedbacks'];
     const headers = {
       'apikey': SUPABASE_KEY,
       'Authorization': `Bearer ${SUPABASE_KEY}`,
@@ -804,7 +804,7 @@ export const db = {
   async resetAllStudentsProgress() {
     console.log('[RESET ALL] Iniciando reinicio global de avance...');
     // 1. Limpiar todo en Supabase usando REST API directo
-    const tables = ['progress', 'quiz_results', 'certificates'];
+    const tables = ['progress', 'quiz_results', 'certificates', 'lesson_feedbacks'];
     const headers = {
       'apikey': SUPABASE_KEY,
       'Authorization': `Bearer ${SUPABASE_KEY}`,
