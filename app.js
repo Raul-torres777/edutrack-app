@@ -5150,7 +5150,9 @@ async function openStudentProfileModal() {
           const isGraded = sub.status === 'graded' && sub.grade;
           const badge = isGraded
             ? `<span class="badge badge-success">Calificación: ${sub.grade}</span>`
-            : `<span class="badge" style="background:rgba(245,158,11,0.15);color:#f59e0b;border:1px solid rgba(245,158,11,0.3);">Pendiente</span>`;
+            : (sub.status === 'needs_revision'
+              ? `<span class="badge" style="background:rgba(59,130,246,0.15);color:#60a5fa;border:1px solid rgba(59,130,246,0.35);">Requiere corrección</span>`
+              : `<span class="badge" style="background:rgba(245,158,11,0.15);color:#f59e0b;border:1px solid rgba(245,158,11,0.3);">Pendiente</span>`);
           return `
             <div style="background: rgba(255,255,255,0.03); border: 1px solid var(--border-color); border-radius: 10px; padding: 12px;">
               <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;">
@@ -6588,7 +6590,9 @@ async function loadLessonHomeworkState(course, lesson) {
         <strong style="color:#34d399;"><i class="fas fa-check-circle"></i> Tarea enviada (${dateStr})</strong>
         ${isGraded
           ? `<span class="badge badge-success">Calificación: ${sub.grade}</span>`
-          : `<span class="badge" style="background:rgba(245,158,11,0.15);color:#f59e0b;border:1px solid rgba(245,158,11,0.3);">Pendiente de revisión</span>`}
+          : (sub.status === 'needs_revision'
+            ? `<span class="badge" style="background:rgba(59,130,246,0.15);color:#60a5fa;border:1px solid rgba(59,130,246,0.35);">Requiere corrección</span>`
+            : `<span class="badge" style="background:rgba(245,158,11,0.15);color:#f59e0b;border:1px solid rgba(245,158,11,0.3);">Pendiente de revisión</span>`)}
       </div>
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px;">
         ${sub.pdf_url ? `<a href="${sub.pdf_url}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm"><i class="fas fa-file-pdf" style="color:#ef4444;"></i> Ver PDF (${sub.pdf_name || 'Archivo'})</a>` : ''}
@@ -6722,7 +6726,18 @@ async function loadInstructorHomeworkSubmissions() {
 
       const gradeBadge = sub.status === 'graded' && sub.grade
         ? `<span class="badge badge-success">${sub.grade}</span>${avgHtml}`
-        : `<span class="badge" style="background:rgba(245,158,11,0.15);color:#f59e0b;border:1px solid rgba(245,158,11,0.3);">Pendiente</span>${avgHtml}`;
+        : (sub.status === 'needs_revision'
+          ? `<span class="badge" style="background:rgba(59,130,246,0.15);color:#60a5fa;border:1px solid rgba(59,130,246,0.35);">En revisión</span>${avgHtml}`
+          : `<span class="badge" style="background:rgba(245,158,11,0.15);color:#f59e0b;border:1px solid rgba(245,158,11,0.3);">Pendiente</span>${avgHtml}`);
+
+      const actionBtns = `
+        <div style="display:inline-flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
+          ${sub.status !== 'graded' ? `<button type="button" class="btn btn-secondary btn-sm" onclick="reviewHomeworkHandler('${sub.id}', '${safeName}', '${safeFeedback}')" title="Enviar comentarios para que el alumno corrija antes de calificar"><i class="fas fa-comment-dots"></i> Comentar</button>` : ''}
+          <button type="button" class="btn btn-primary btn-sm" onclick="gradeHomeworkHandler('${sub.id}', '${safeName}', '${safeGrade}', '${safeFeedback}')">
+            <i class="fas fa-check"></i> Calificar
+          </button>
+        </div>
+      `;
 
       const linksHtml = `
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
@@ -6746,9 +6761,7 @@ async function loadInstructorHomeworkSubmissions() {
           <td>${linksHtml}</td>
           <td>${gradeBadge}</td>
           <td style="text-align:right;">
-            <button type="button" class="btn btn-primary btn-sm" onclick="gradeHomeworkHandler('${sub.id}', '${safeName}', '${safeGrade}', '${safeFeedback}')">
-              <i class="fas fa-check"></i> Calificar
-            </button>
+            ${actionBtns}
           </td>
         </tr>
       `;
@@ -6765,9 +6778,7 @@ async function loadInstructorHomeworkSubmissions() {
           ${sub.notes ? `<p style="font-size:0.82rem;color:var(--text-secondary);margin:8px 0;">"${sub.notes}"</p>` : ''}
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;">
             ${linksHtml}
-            <button type="button" class="btn btn-primary btn-sm" onclick="gradeHomeworkHandler('${sub.id}', '${safeName}', '${safeGrade}', '${safeFeedback}')">
-              <i class="fas fa-check"></i> Calificar
-            </button>
+            ${actionBtns}
           </div>
         </div>
       `;
@@ -6781,6 +6792,23 @@ async function loadInstructorHomeworkSubmissions() {
   }
 }
 window.loadInstructorHomeworkSubmissions = loadInstructorHomeworkSubmissions;
+
+window.reviewHomeworkHandler = async function(id, studentName, currentFeedback) {
+  const feedback = prompt(`Comentarios de revisión para ${studentName} (el alumno podrá corregir y volver a enviar su tarea):`, currentFeedback || '');
+  if (feedback === null) return;
+  if (!feedback.trim()) {
+    alert('Escribe un comentario para el estudiante.');
+    return;
+  }
+
+  try {
+    await db.reviewHomeworkSubmission(id, feedback);
+    alert('¡Comentarios enviados! El alumno podrá verlos y actualizar su tarea.');
+    await loadInstructorHomeworkSubmissions();
+  } catch (err) {
+    alert('Error al guardar comentarios: ' + (err.message || err));
+  }
+};
 
 window.gradeHomeworkHandler = async function(id, studentName, currentGrade, currentFeedback) {
   const grade = prompt(`Calificación de 0 a 100 para ${studentName} (ej. 95):`, currentGrade || '100');

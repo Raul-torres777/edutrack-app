@@ -1487,5 +1487,27 @@ export const db = {
       .eq('id', id);
     if (error) throw error;
     return true;
+  },
+
+  async reviewHomeworkSubmission(id, feedback) {
+    const updates = {
+      instructor_feedback: (feedback || '').trim(),
+      status: 'needs_revision'
+    };
+
+    try {
+      const local = localStorage.getItem('edutrack_homework_cache');
+      if (local) {
+        const list = JSON.parse(local).map(item => item.id === id ? { ...item, ...updates } : item);
+        localStorage.setItem('edutrack_homework_cache', JSON.stringify(list));
+      }
+    } catch (e) {}
+
+    const { error } = await supabase
+      .from('homework_submissions')
+      .update(updates)
+      .eq('id', id);
+    if (error) throw error;
+    return true;
   }
 };
