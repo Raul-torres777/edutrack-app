@@ -1558,6 +1558,7 @@ async function openAssignCoursesModal(studentId, evt) {
       courses = allCourses || [];
     }
 
+    isBulkAssignMode = false;
     const assignedIds = student.assignedCourses || [];
     
     if (!courses || courses.length === 0) {
@@ -1569,21 +1570,8 @@ async function openAssignCoursesModal(studentId, evt) {
       const diffInfo = getCourseDifficultyInfo(course.difficulty);
       const isAssigned = assignedIds.includes(course.id);
       const isChecked = isAssigned ? 'checked' : '';
-      
-      if (diffInfo.isBeginner) {
-        return `
-          <label class="course-checkbox-item" style="display:flex; align-items:flex-start; gap:12px; padding:10px 14px; background:rgba(16,185,129,0.06); border:1px solid rgba(16,185,129,0.25); border-radius:8px; margin-bottom:8px;">
-            <input type="checkbox" checked disabled style="width:18px; height:18px; cursor:not-allowed; accent-color:#10b981; margin-top:3px;">
-            <div style="flex:1;">
-              <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
-                <span class="course-name" style="color:var(--text-primary); font-size:0.92rem; font-weight:600;">${course.title}</span>
-                <span class="badge" style="background:rgba(16,185,129,0.18); color:#34d399; border:1px solid rgba(52,211,153,0.35); font-size:0.75rem; padding:2px 8px; border-radius:12px; font-weight:600;"><i class="fas fa-seedling"></i> Principiante</span>
-              </div>
-              <div style="font-size:0.75rem; color:#34d399; margin-top:2px;"><i class="fas fa-check-circle"></i> Acceso automático a todos los alumnos registrados</div>
-            </div>
-          </label>
-        `;
-      }
+      const badgeBg = diffInfo.isBeginner ? 'rgba(16,185,129,0.18)' : (diffInfo.name === 'Intermedio' ? 'rgba(245,158,11,0.18)' : 'rgba(168,85,247,0.18)');
+      const badgeBorder = diffInfo.isBeginner ? 'rgba(52,211,153,0.35)' : (diffInfo.name === 'Intermedio' ? 'rgba(251,191,36,0.35)' : 'rgba(192,132,252,0.35)');
 
       return `
         <label class="course-checkbox-item" style="display:flex; align-items:flex-start; gap:12px; padding:10px 14px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); border-radius:8px; margin-bottom:8px; cursor:pointer;">
@@ -1591,9 +1579,9 @@ async function openAssignCoursesModal(studentId, evt) {
           <div style="flex:1;">
             <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
               <span class="course-name" style="color:var(--text-primary); font-size:0.92rem; font-weight:600;">${course.title}</span>
-              <span class="badge" style="background:${diffInfo.name === 'Intermedio' ? 'rgba(245,158,11,0.18)' : 'rgba(168,85,247,0.18)'}; color:${diffInfo.color}; border:1px solid ${diffInfo.name === 'Intermedio' ? 'rgba(251,191,36,0.35)' : 'rgba(192,132,252,0.35)'}; font-size:0.75rem; padding:2px 8px; border-radius:12px; font-weight:600;"><i class="${diffInfo.icon}"></i> ${diffInfo.name}</span>
+              <span class="badge" style="background:${badgeBg}; color:${diffInfo.color}; border:1px solid ${badgeBorder}; font-size:0.75rem; padding:2px 8px; border-radius:12px; font-weight:600;"><i class="${diffInfo.icon}"></i> ${diffInfo.name}</span>
             </div>
-            <div style="font-size:0.75rem; color:var(--text-secondary); margin-top:2px;">Marca la casilla para desbloquear el curso a este alumno</div>
+            <div style="font-size:0.75rem; color:var(--text-secondary); margin-top:2px;">Marca la casilla para asignar este curso al alumno</div>
           </div>
         </label>
       `;
@@ -1606,10 +1594,83 @@ async function openAssignCoursesModal(studentId, evt) {
   }
 }
 
-// Guardar Asignación de Cursos
+// Guardar Asignación de Cursos (Individual o Masiva)
+let isBulkAssignMode = false;
+let selectedBulkStudentIds = new Set();
+
+function updateBulkSelectionUI() {
+  const btn = document.getElementById('btn-bulk-assign-courses');
+  const countSpan = document.getElementById('bulk-selected-count');
+  const count = selectedBulkStudentIds.size;
+  if (countSpan) countSpan.textContent = count;
+  if (btn) btn.style.display = count > 0 ? 'inline-flex' : 'none';
+}
+
+window.toggleBulkStudentSelection = function(studentId, checked) {
+  if (checked) selectedBulkStudentIds.add(String(studentId));
+  else selectedBulkStudentIds.delete(String(studentId));
+  updateBulkSelectionUI();
+};
+
+window.toggleSelectAllStudents = function(checked) {
+  const checkboxes = document.querySelectorAll('.student-bulk-cb');
+  checkboxes.forEach(cb => {
+    cb.checked = checked;
+    const sid = cb.getAttribute('data-student-id');
+    if (sid) {
+      if (checked) selectedBulkStudentIds.add(String(sid));
+      else selectedBulkStudentIds.delete(String(sid));
+    }
+  });
+  updateBulkSelectionUI();
+};
+
+window.openBulkAssignCoursesModal = async function() {
+  if (selectedBulkStudentIds.size === 0) {
+    alert('Selecciona al menos un alumno usando las casillas.');
+    return;
+  }
+  isBulkAssignMode = true;
+  currentSelectedStudentId = null;
+
+  if (DOM.assignStudentName) DOM.assignStudentName.textContent = `Asignación masiva (${selectedBulkStudentIds.size} alumnos)`;
+  if (DOM.assignStudentEmail) DOM.assignStudentEmail.textContent = 'Los cursos seleccionados se asignarán a todos los alumnos marcados.';
+  if (DOM.assignCoursesList) DOM.assignCoursesList.innerHTML = '<div style="padding: 20px; text-align: center;"><i class="fas fa-spinner fa-spin"></i> Cargando cursos...</div>';
+  if (DOM.modalAssignCourses) DOM.modalAssignCourses.classList.add('active');
+
+  try {
+    const courses = await db.getCourses();
+    if (!courses || courses.length === 0) {
+      DOM.assignCoursesList.innerHTML = '<div style="padding: 20px; color: var(--text-secondary); text-align: center;">No hay cursos creados en el catálogo.</div>';
+      return;
+    }
+    DOM.assignCoursesList.innerHTML = courses.map(course => {
+      const diffInfo = getCourseDifficultyInfo(course.difficulty);
+      const badgeBg = diffInfo.isBeginner ? 'rgba(16,185,129,0.18)' : (diffInfo.name === 'Intermedio' ? 'rgba(245,158,11,0.18)' : 'rgba(168,85,247,0.18)');
+      const badgeBorder = diffInfo.isBeginner ? 'rgba(52,211,153,0.35)' : (diffInfo.name === 'Intermedio' ? 'rgba(251,191,36,0.35)' : 'rgba(192,132,252,0.35)');
+      return `
+        <label class="course-checkbox-item" style="display:flex; align-items:flex-start; gap:12px; padding:10px 14px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); border-radius:8px; margin-bottom:8px; cursor:pointer;">
+          <input type="checkbox" value="${course.id}" style="width:18px; height:18px; cursor:pointer; margin-top:3px; accent-color:var(--accent-color);">
+          <div style="flex:1;">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+              <span class="course-name" style="color:var(--text-primary); font-size:0.92rem; font-weight:600;">${course.title}</span>
+              <span class="badge" style="background:${badgeBg}; color:${diffInfo.color}; border:1px solid ${badgeBorder}; font-size:0.75rem; padding:2px 8px; border-radius:12px; font-weight:600;"><i class="${diffInfo.icon}"></i> ${diffInfo.name}</span>
+            </div>
+            <div style="font-size:0.75rem; color:var(--text-secondary); margin-top:2px;">Se asignará a los ${selectedBulkStudentIds.size} alumnos seleccionados</div>
+          </div>
+        </label>
+      `;
+    }).join('');
+  } catch (err) {
+    console.error('Error en asignación masiva:', err);
+    closeAllModals();
+  }
+};
+
 async function submitCourseAssignment(evt) {
   if (evt && typeof evt.stopPropagation === 'function') evt.stopPropagation();
-  if (!currentSelectedStudentId) return;
+  const targetIds = isBulkAssignMode ? Array.from(selectedBulkStudentIds) : (currentSelectedStudentId ? [currentSelectedStudentId] : []);
+  if (targetIds.length === 0) return;
   
   const checkedBoxes = DOM.assignCoursesList.querySelectorAll('input[type="checkbox"][value]:checked');
   const courseIds = Array.from(checkedBoxes).map(cb => cb.value).filter(Boolean);
@@ -1620,26 +1681,34 @@ async function submitCourseAssignment(evt) {
   }
   
   try {
-    try {
-      await db.assignCoursesToStudent(currentSelectedStudentId, courseIds);
-    } catch (e) {
-      console.warn('Advertencia en actualización remota de asignación:', e);
-    }
-    
-    // Actualizar objetos locales
-    const studentInIns = (allInstructorStudents || []).find(u => u.id === currentSelectedStudentId);
-    if (studentInIns) studentInIns.assignedCourses = courseIds;
+    await Promise.all(targetIds.map(async uid => {
+      try {
+        await db.assignCoursesToStudent(uid, courseIds);
+      } catch (e) {
+        console.warn('Advertencia en actualización remota de asignación:', e);
+      }
+      const studentInIns = (allInstructorStudents || []).find(u => u.id === uid);
+      if (studentInIns) studentInIns.assignedCourses = courseIds;
 
-    const studentInAdmin = (allAdminUsers || []).find(u => u.id === currentSelectedStudentId);
-    if (studentInAdmin) studentInAdmin.assignedCourses = courseIds;
+      const studentInAdmin = (allAdminUsers || []).find(u => u.id === uid);
+      if (studentInAdmin) studentInAdmin.assignedCourses = courseIds;
 
-    if (currentUser && currentUser.id === currentSelectedStudentId) {
-      currentUser.assignedCourses = courseIds;
-      localStorage.setItem('edutrack_current_user', JSON.stringify(currentUser));
+      if (currentUser && currentUser.id === uid) {
+        currentUser.assignedCourses = courseIds;
+        localStorage.setItem('edutrack_current_user', JSON.stringify(currentUser));
+      }
+    }));
+
+    if (isBulkAssignMode) {
+      selectedBulkStudentIds.clear();
+      const selectAllCb = document.getElementById('select-all-students-cb');
+      if (selectAllCb) selectAllCb.checked = false;
+      updateBulkSelectionUI();
     }
+    isBulkAssignMode = false;
 
     closeAllModals();
-    alert('✅ Cursos asignados correctamente.');
+    alert(`✅ Cursos asignados correctamente a ${targetIds.length} alumno(s).`);
 
     if (typeof loadInstructorStudentsTable === 'function') {
       await loadInstructorStudentsTable();
@@ -1678,13 +1747,8 @@ async function loadStudentDashboard() {
     const allCourses = await db.getCourses();
     const assignedIds = currentUser.assignedCourses || [];
     
-    // Filtrar: Los cursos "Principiante" están disponibles automáticamente para todos los alumnos al registrarse.
-    // Los cursos "Intermedio" y "Avanzado" sólo se muestran si el instructor se los ha asignado explícitamente.
-    const studentCourses = allCourses.filter(c => {
-      const diffInfo = getCourseDifficultyInfo(c.difficulty);
-      if (diffInfo.isBeginner) return true;
-      return assignedIds.includes(c.id);
-    });
+    // Solo mostrar los cursos asignados explícitamente al alumno
+    const studentCourses = allCourses.filter(c => assignedIds.includes(c.id));
     
     // Renderizar los filtros de categorías
     renderCategoryFilters('student-category-filters', studentCourses, activeStudentCategory, 'filterStudentCategory');
@@ -1817,12 +1881,11 @@ async function startCourse(courseId) {
     const course = await db.getCourseById(courseId);
     if (!course) return;
     
-    // Validar nivel de acceso para estudiantes
+    // Validar acceso para estudiantes (solo cursos asignados)
     if (currentUser && currentUser.role === 'student') {
-      const diffInfo = getCourseDifficultyInfo(course.difficulty);
       const assignedIds = currentUser.assignedCourses || [];
-      if (!diffInfo.isBeginner && !assignedIds.includes(course.id)) {
-        alert('Este curso es de nivel ' + diffInfo.name + ' y requiere que tu instructor te lo asigne previamente.');
+      if (!assignedIds.includes(course.id)) {
+        alert('Este curso requiere que tu administrador te lo asigne previamente.');
         return;
       }
     }
@@ -3947,8 +4010,8 @@ async function renderStudentsTableRows(studentsList) {
         </button>`
       : '';
 
-    let coursesTags = '<span class="badge" style="background:rgba(16,185,129,0.15);color:#34d399;border:1px solid rgba(52,211,153,0.3);font-size:0.75rem;"><i class="fas fa-seedling"></i> Principiante (Todos)</span>';
-    let coursesBadgesMobile = '<span class="badge" style="background:rgba(16,185,129,0.15);color:#34d399;border:1px solid rgba(52,211,153,0.3);font-size:0.75rem;"><i class="fas fa-seedling"></i> Principiante (Todos)</span>';
+    let coursesTags = '';
+    let coursesBadgesMobile = '';
     if (assignedIds.length > 0) {
       const extraTags = assignedIds.map(id => {
         const c = courseMap[id];
@@ -3956,13 +4019,20 @@ async function renderStudentsTableRows(studentsList) {
         const diffInfo = c ? getCourseDifficultyInfo(c.difficulty) : { name: 'Asignado', icon: 'fas fa-book', color: 'var(--accent-color)' };
         return `<span class="badge" style="background:rgba(99,102,241,0.15);color:${diffInfo.color};border:1px solid rgba(99,102,241,0.3);font-size:0.75rem;margin-right:4px;margin-bottom:4px;display:inline-block;"><i class="${diffInfo.icon}" style="margin-right:4px;"></i>${title}</span>`;
       }).join('');
-      coursesTags += ' ' + extraTags;
-      coursesBadgesMobile += ' ' + extraTags;
+      coursesTags = extraTags;
+      coursesBadgesMobile = extraTags;
+    } else {
+      coursesTags = '<span style="color:var(--text-secondary);font-size:0.78rem;font-style:italic;">Sin cursos asignados</span>';
     }
+
+    const isBulkChecked = selectedBulkStudentIds.has(String(student.id)) ? 'checked' : '';
 
     // ── Fila tabla (desktop) ──
     rowsHtml += `
       <tr>
+        <td style="text-align:center;">
+          <input type="checkbox" class="student-bulk-cb" data-student-id="${student.id}" ${isBulkChecked} onchange="toggleBulkStudentSelection('${student.id}', this.checked)" style="width:16px;height:16px;cursor:pointer;">
+        </td>
         <td>
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
             <div>
@@ -3992,6 +4062,7 @@ async function renderStudentsTableRows(studentsList) {
     cardsHtml += `
       <div class="ins-student-card">
         <div class="ins-student-card-top">
+          <input type="checkbox" class="student-bulk-cb" data-student-id="${student.id}" ${isBulkChecked} onchange="toggleBulkStudentSelection('${student.id}', this.checked)" style="width:18px;height:18px;cursor:pointer;flex-shrink:0;">
           <div class="ins-student-card-avatar">${initial}</div>
           <div style="flex:1;min-width:0;">
             <div class="ins-student-card-name">${displayName} ${roleBadge}</div>

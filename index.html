@@ -645,11 +645,16 @@
 
         <!-- Sección 2: Control de Estudiantes -->
         <div id="ins-students-section" class="instructor-section">
-          <div class="section-header">
+          <div class="section-header" style="flex-wrap: wrap; gap: 12px;">
             <h3>Alumnos Registrados</h3>
-            <div class="search-bar-container">
-              <i class="fas fa-search search-icon"></i>
-              <input type="text" id="student-search-input" placeholder="Buscar alumno por nombre, correo...">
+            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+              <button type="button" class="btn btn-primary btn-sm" id="btn-bulk-assign-courses" onclick="openBulkAssignCoursesModal()" style="display: none; padding: 8px 14px;">
+                <i class="fas fa-tasks"></i> Asignar a Seleccionados (<span id="bulk-selected-count">0</span>)
+              </button>
+              <div class="search-bar-container">
+                <i class="fas fa-search search-icon"></i>
+                <input type="text" id="student-search-input" placeholder="Buscar alumno por nombre, correo...">
+              </div>
             </div>
           </div>
           
@@ -658,6 +663,9 @@
               <table class="custom-table">
                 <thead>
                   <tr>
+                    <th style="width: 36px; text-align: center;">
+                      <input type="checkbox" id="select-all-students-cb" onchange="toggleSelectAllStudents(this.checked)" title="Seleccionar todos" style="width: 16px; height: 16px; cursor: pointer;">
+                    </th>
                     <th>Estudiante</th>
                     <th>Correo Electrónico</th>
                     <th>Teléfono</th>
@@ -1486,6 +1494,6 @@
   <canvas id="cert-canvas" style="display: none;" width="2000" height="1414"></canvas>
 
   <!-- Custom App Logic -->
-  <script type="module" src="app.js?v=2020"></script>
+  <script type="module" src="app.js?v=2021"></script>
 </body>
 </html>
