@@ -374,10 +374,7 @@ export const db = {
 
   // Flujo nativo de recuperación por correo
   async sendPasswordResetEmail(email) {
-    const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
-    const redirectTo = isLocal 
-      ? window.location.origin + window.location.pathname 
-      : 'https://raul-torres777.github.io/edutrack-app/';
+    const redirectTo = window.location.origin + window.location.pathname;
 
     const { error } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
       redirectTo: redirectTo

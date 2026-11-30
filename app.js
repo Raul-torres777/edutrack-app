@@ -2995,7 +2995,7 @@ function drawCertificateCanvas(cert) {
   ctx.font = 'bold 44px sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('🎓 EDUTRACK PLATFORM', w/2, 180);
+  ctx.fillText('🕊️ CENTRALEDU PLATFORM', w/2, 180);
   
   ctx.fillStyle = '#64748b';
   ctx.font = 'bold 24px sans-serif';
@@ -3101,7 +3101,7 @@ function drawGoldSeal(ctx, cx, cy) {
   ctx.textBaseline = 'middle';
   ctx.fillText('APROBADO', cx, cy - 8);
   ctx.font = 'bold 12px sans-serif';
-  ctx.fillText('EDUTRACK ACADEMY', cx, cy + 12);
+  ctx.fillText('CENTRALEDU ACADEMY', cx, cy + 12);
 }
 
 function drawMockQRCode(ctx, x, y, size) {
@@ -3628,11 +3628,21 @@ window.adminResetAllStudentsProgress = async function() {
   }
 };
 
+function isOwnedByCurrentInstructor(ownerName) {
+  if (!currentUser) return false;
+  if (currentUser.role === 'admin' || currentUser.id === 'admin') return true;
+  const target = (ownerName || '').trim().toLowerCase();
+  const myName = (currentUser.fullName || '').trim().toLowerCase();
+  const myUser = (currentUser.username || '').trim().toLowerCase();
+  return Boolean(target && (target === myName || target === myUser));
+}
+
 async function loadInstructorDashboard() {
   switchInstructorTab('courses');
   try {
     await populateCategoriesDatalist();
-    const courses = await db.getCourses();
+    const allCourses = await db.getCourses();
+    const courses = allCourses.filter(c => isOwnedByCurrentInstructor(c.instructor));
     const certificates = await db.getCertificates();
     
     DOM.statTotalCourses.textContent = courses.length;
@@ -5327,7 +5337,7 @@ function generateGoogleCalendarUrl(session) {
 
   const formatGCalDate = (d) => d.toISOString().replace(/-|:|\.\d+/g, '');
 
-  const text = encodeURIComponent(session.title + ' - Clase en Vivo EduTrack');
+  const text = encodeURIComponent(session.title + ' - Clase en Vivo CentralEdu');
   const dates = `${formatGCalDate(start)}/${formatGCalDate(end)}`;
   const details = encodeURIComponent(
     (session.description ? session.description + '\n\n' : '') +
@@ -5353,7 +5363,8 @@ async function loadInstructorLiveSessions() {
   `;
 
   try {
-    cachedLiveSessions = await db.getLiveSessions();
+    const allSessions = await db.getLiveSessions();
+    cachedLiveSessions = (allSessions || []).filter(s => isOwnedByCurrentInstructor(s.instructor_name));
   } catch (e) {
     cachedLiveSessions = [];
   }
@@ -5657,7 +5668,7 @@ window.copyZoomInvite = function(sessionId) {
     minute: '2-digit'
   });
 
-  const inviteText = `🎓 *EduTrack LMS - Invitación a Clase en Vivo*\n\n` +
+  const inviteText = `🕊️ *CentralEdu - Invitación a Clase en Vivo*\n\n` +
     `📌 *Tema:* ${session.title}\n` +
     `📚 *Curso:* ${session.course_title || 'General'}\n` +
     `🗓️ *Fecha:* ${dateFormatted}\n` +
