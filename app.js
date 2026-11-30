@@ -5265,13 +5265,18 @@ let cachedLiveSessions = [];
 
 // Cambiar subtab del estudiante (Mis Cursos vs Clases en Vivo & Calendario vs Anuncios)
 function switchStudentSubtab(subtab) {
+  const btnHw = document.getElementById('btn-subtab-homework');
+  const subviewHw = document.getElementById('subview-student-homework');
+
   if (DOM.btnSubtabCourses) DOM.btnSubtabCourses.classList.remove('active');
   if (DOM.btnSubtabCalendar) DOM.btnSubtabCalendar.classList.remove('active');
   if (DOM.btnSubtabAnnouncements) DOM.btnSubtabAnnouncements.classList.remove('active');
+  if (btnHw) btnHw.classList.remove('active');
 
   if (DOM.subviewStudentCourses) DOM.subviewStudentCourses.style.display = 'none';
   if (DOM.subviewStudentCalendar) DOM.subviewStudentCalendar.style.display = 'none';
   if (DOM.subviewStudentAnnouncements) DOM.subviewStudentAnnouncements.style.display = 'none';
+  if (subviewHw) subviewHw.style.display = 'none';
 
   if (subtab === 'courses') {
     if (DOM.btnSubtabCourses) DOM.btnSubtabCourses.classList.add('active');
@@ -5284,8 +5289,13 @@ function switchStudentSubtab(subtab) {
     if (DOM.btnSubtabAnnouncements) DOM.btnSubtabAnnouncements.classList.add('active');
     if (DOM.subviewStudentAnnouncements) DOM.subviewStudentAnnouncements.style.display = 'block';
     refreshStudentAnnouncements();
+  } else if (subtab === 'homework') {
+    if (btnHw) btnHw.classList.add('active');
+    if (subviewHw) subviewHw.style.display = 'block';
+    loadStudentHomeworkTab();
   }
 }
+window.switchStudentSubtab = switchStudentSubtab;
 
 // Cargar sesiones de la BD y actualizar vistas
 async function refreshLiveSessionsData() {
@@ -6854,20 +6864,34 @@ async function notifyStudentAboutHomework(sub, type, grade, feedback) {
 
 async function renderStudentHomeworkNotificationBanner() {
   const banner = document.getElementById('student-homework-alert-banner');
-  if (!banner || !currentUser) return;
-  banner.style.display = 'none';
-  banner.innerHTML = '';
+  const badgeEl = document.getElementById('student-homework-badge');
+  if (!currentUser) return;
+  if (banner) {
+    banner.style.display = 'none';
+    banner.innerHTML = '';
+  }
 
   try {
     const subs = await db.getHomeworkSubmissions({ userId: currentUser.id });
     const needsRev = (subs || []).filter(s => s.status === 'needs_revision');
     const gradedWithFeedback = (subs || []).filter(s => s.status === 'graded' && s.instructor_feedback);
 
+    if (badgeEl) {
+      if (needsRev.length > 0) {
+        badgeEl.textContent = needsRev.length;
+        badgeEl.style.display = 'inline-flex';
+      } else {
+        badgeEl.style.display = 'none';
+      }
+    }
+
+    if (!banner) return;
+
     if (needsRev.length > 0) {
       const first = needsRev[0];
       banner.style.display = 'block';
       banner.innerHTML = `
-        <div onclick="openStudentProfileModal()" style="cursor:pointer;padding:14px 18px;border-radius:12px;background:rgba(59,130,246,0.12);border:1px solid rgba(59,130,246,0.35);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+        <div onclick="switchStudentSubtab('homework')" style="cursor:pointer;padding:14px 18px;border-radius:12px;background:rgba(59,130,246,0.12);border:1px solid rgba(59,130,246,0.35);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
           <div style="display:flex;align-items:center;gap:12px;">
             <i class="fas fa-comment-dots" style="color:#60a5fa;font-size:1.25rem;"></i>
             <div>
@@ -6875,14 +6899,14 @@ async function renderStudentHomeworkNotificationBanner() {
               <div style="font-size:0.82rem;color:var(--text-secondary);margin-top:2px;">${first.course_title || ''} · ${first.lesson_title || ''}: "${first.instructor_feedback}"</div>
             </div>
           </div>
-          <span class="btn btn-primary btn-sm">Ver Comentarios</span>
+          <span class="btn btn-primary btn-sm">Ir a Mis Tareas</span>
         </div>
       `;
     } else if (gradedWithFeedback.length > 0) {
       const latest = gradedWithFeedback[0];
       banner.style.display = 'block';
       banner.innerHTML = `
-        <div onclick="openStudentProfileModal()" style="cursor:pointer;padding:12px 18px;border-radius:12px;background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.3);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+        <div onclick="switchStudentSubtab('homework')" style="cursor:pointer;padding:12px 18px;border-radius:12px;background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.3);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
           <div style="display:flex;align-items:center;gap:12px;">
             <i class="fas fa-check-circle" style="color:#34d399;font-size:1.2rem;"></i>
             <div>
@@ -6890,12 +6914,65 @@ async function renderStudentHomeworkNotificationBanner() {
               <div style="font-size:0.82rem;color:var(--text-secondary);margin-top:2px;">"${latest.instructor_feedback}"</div>
             </div>
           </div>
-          <span class="btn btn-secondary btn-sm">Ver en Mi Perfil</span>
+          <span class="btn btn-secondary btn-sm">Ver en Mis Tareas</span>
         </div>
       `;
     }
   } catch (e) {}
 }
+
+async function loadStudentHomeworkTab() {
+  const grid = document.getElementById('student-homework-grid');
+  if (!grid || !currentUser) return;
+
+  grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:30px;color:var(--text-secondary);"><i class="fas fa-spinner fa-spin"></i> Cargando tus tareas...</div>`;
+
+  try {
+    const subs = await db.getHomeworkSubmissions({ userId: currentUser.id });
+    if (!subs || subs.length === 0) {
+      grid.innerHTML = `
+        <div class="empty-state" style="grid-column: 1/-1;">
+          <i class="fas fa-tasks"></i>
+          <h3>Aún no tienes tareas enviadas</h3>
+          <p>Cuando entregues una tarea en alguna de tus clases, aquí aparecerá tu calificación y la retroalimentación de tu instructor.</p>
+        </div>
+      `;
+      return;
+    }
+
+    grid.innerHTML = subs.map(sub => {
+      const dateStr = sub.submitted_at ? new Date(sub.submitted_at).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+      const isGraded = sub.status === 'graded' && sub.grade;
+      const badge = isGraded
+        ? `<span class="badge badge-success">Calificación: ${sub.grade}/100</span>`
+        : (sub.status === 'needs_revision'
+          ? `<span class="badge" style="background:rgba(59,130,246,0.15);color:#60a5fa;border:1px solid rgba(59,130,246,0.35);">Requiere corrección</span>`
+          : `<span class="badge" style="background:rgba(245,158,11,0.15);color:#f59e0b;border:1px solid rgba(245,158,11,0.3);">Pendiente de revisión</span>`);
+
+      return `
+        <div class="announcement-card" style="background:var(--bg-secondary);border:1px solid var(--border-color);border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:10px;">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;">
+            <div>
+              <strong style="color:var(--text-primary);font-size:1rem;">${sub.course_title || 'Curso'}</strong>
+              <div style="font-size:0.84rem;color:var(--text-secondary);margin-top:2px;">${sub.lesson_title || ''} · ${dateStr}</div>
+            </div>
+            ${badge}
+          </div>
+          ${sub.notes ? `<div style="font-size:0.84rem;color:var(--text-secondary);font-style:italic;">Tu comentario: "${sub.notes}"</div>` : ''}
+          ${sub.instructor_feedback ? `<div style="padding:10px 12px;border-radius:8px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.25);font-size:0.88rem;color:var(--text-primary);"><strong>Retroalimentación del instructor:</strong><br>${sub.instructor_feedback}</div>` : ''}
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;padding-top:6px;">
+            ${sub.pdf_url ? `<a href="${sub.pdf_url}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm"><i class="fas fa-file-pdf" style="color:#ef4444;"></i> Ver PDF</a>` : ''}
+            ${sub.drive_url ? `<a href="${sub.drive_url}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm"><i class="fab fa-google-drive" style="color:#34d399;"></i> Ver Drive</a>` : ''}
+            <button type="button" class="btn btn-primary btn-sm" onclick="startCourse('${sub.course_id}')"><i class="fas fa-play-circle"></i> Abrir Curso</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  } catch (e) {
+    grid.innerHTML = `<p style="color:var(--danger-color);padding:20px;">Error al cargar tus tareas.</p>`;
+  }
+}
+window.loadStudentHomeworkTab = loadStudentHomeworkTab;
 
 window.reviewHomeworkHandler = async function(id, studentName, currentFeedback) {
   const feedback = prompt(`Comentarios de revisión para ${studentName} (el alumno podrá corregir y volver a enviar su tarea):`, currentFeedback || '');

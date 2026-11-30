@@ -125,6 +125,10 @@
             <i class="fas fa-bullhorn"></i> Anuncios & Noticias
             <span class="announcement-pill-badge" id="student-announcements-badge" style="display: none;">0</span>
           </button>
+          <button class="student-subtab" id="btn-subtab-homework" onclick="switchStudentSubtab('homework')">
+            <i class="fas fa-tasks"></i> Mis Tareas
+            <span class="announcement-pill-badge" id="student-homework-badge" style="display: none;">0</span>
+          </button>
         </div>
 
         <!-- Subsección 1: Cursos del Estudiante -->
@@ -216,6 +220,17 @@
             <p style="color: var(--text-secondary); font-size: 0.9rem; margin: 0;">Mantente al día con las últimas noticias, avisos importantes y novedades de la academia.</p>
           </div>
           <div id="student-announcements-grid" class="announcements-grid">
+            <!-- Dinámico -->
+          </div>
+        </div>
+
+        <!-- Subsección 4: Mis Tareas y Retroalimentación -->
+        <div id="subview-student-homework" class="student-subview" style="display: none;">
+          <div class="section-header" style="flex-direction: column; align-items: flex-start; gap: 6px; margin-bottom: 25px;">
+            <h2>Mis Tareas y Retroalimentación</h2>
+            <p style="color: var(--text-secondary); font-size: 0.9rem; margin: 0;">Consulta tus tareas enviadas, calificaciones y comentarios de tus instructores.</p>
+          </div>
+          <div id="student-homework-grid" class="announcements-grid">
             <!-- Dinámico -->
           </div>
         </div>
@@ -1508,6 +1523,6 @@
   <canvas id="cert-canvas" style="display: none;" width="2000" height="1414"></canvas>
 
   <!-- Custom App Logic -->
-  <script type="module" src="app.js?v=2028"></script>
+  <script type="module" src="app.js?v=2029"></script>
 </body>
 </html>
