@@ -4817,6 +4817,7 @@ function updateQuestionIndices() {
     }
   });
 }
+window.updateQuestionIndices = updateQuestionIndices;
 
 function addQuestionField(questionData = null, index = null) {
   const list = DOM.quizBuilderQuestionsList;
