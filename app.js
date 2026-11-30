@@ -3649,6 +3649,10 @@ function isOwnedByCurrentInstructor(ownerName) {
 }
 
 async function loadInstructorDashboard() {
+  const isAdminUser = currentUser && (currentUser.role === 'admin' || currentUser.id === 'admin');
+  if (DOM.btnInsStudentsTab) {
+    DOM.btnInsStudentsTab.style.display = isAdminUser ? 'inline-flex' : 'none';
+  }
   switchInstructorTab('courses');
   try {
     await populateCategoriesDatalist();
@@ -3819,6 +3823,11 @@ function switchInstructorTab(tab) {
       DOM.insCoursesSection.style.display = 'block';
     }
   } else if (tab === 'students') {
+    const isAdminUser = currentUser && (currentUser.role === 'admin' || currentUser.id === 'admin');
+    if (!isAdminUser) {
+      switchInstructorTab('courses');
+      return;
+    }
     if (DOM.btnInsStudentsTab) DOM.btnInsStudentsTab.classList.add('active');
     if (DOM.insStudentsSection) {
       DOM.insStudentsSection.classList.add('active');
