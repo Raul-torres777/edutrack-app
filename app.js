@@ -4344,7 +4344,7 @@ function renderEditorCurriculum() {
             <div class="builder-lesson-row" style="display: flex; justify-content: space-between; align-items: center; padding: 12px 15px; border-bottom: ${isAccordionOpen ? '1px solid var(--border-color)' : 'none'};">
               <div class="builder-lesson-info" style="display: flex; align-items: center; gap: 10px;">
                 <i class="${icon}"></i>
-                <span class="lesson-title">${les.title} <span style="font-size: 0.75rem; color: var(--text-secondary);">(${les.duration})</span></span>
+                <span class="lesson-title">${les.title} <span style="font-size: 0.75rem; color: var(--text-secondary);">(${les.duration})</span>${les.requiresHomework ? ' <span class="badge badge-success" style="font-size:0.68rem;margin-left:4px;"><i class="fas fa-upload"></i> Con tarea</span>' : ''}</span>
               </div>
               <div class="builder-lesson-actions" style="display: flex; gap: 6px; align-items: center;">
                 <button class="btn btn-secondary btn-sm" onclick="toggleLessonQuizAccordion(${mIdx}, ${lIdx})" style="padding: 4px 10px; font-size: 0.75rem; color: var(--accent-color);" title="Gestionar Formulario de este Video">
@@ -4434,6 +4434,8 @@ window.openAddLessonModal = function(moduleIndex) {
   DOM.newLessonFileInput.value = '';
   DOM.newLessonNotes.value = '';
   if (DOM.newLessonMaterialUrl) DOM.newLessonMaterialUrl.value = '';
+  const hwChk = document.getElementById('new-lesson-requires-homework');
+  if (hwChk) hwChk.checked = false;
   DOM.fileUploadStatus.textContent = 'Arrastra o selecciona un video o PDF';
   DOM.filenamePreview.style.display = 'none';
   selectedLocalFile = null;
@@ -4457,6 +4459,8 @@ window.openEditLessonModal = function(moduleIndex, lessonIndex) {
   DOM.newLessonDuration.value = lesson.duration || '';
   DOM.newLessonNotes.value = lesson.notes || '';
   if (DOM.newLessonMaterialUrl) DOM.newLessonMaterialUrl.value = lesson.materialUrl || '';
+  const hwChk = document.getElementById('new-lesson-requires-homework');
+  if (hwChk) hwChk.checked = Boolean(lesson.requiresHomework);
   
   if (lesson.url && (lesson.url.startsWith('http') || lesson.url.startsWith('https') || lesson.url.startsWith('blob:'))) {
     DOM.newLessonSourceType.value = 'url';
@@ -4515,6 +4519,8 @@ function submitAddLesson() {
   const sourceType = DOM.newLessonSourceType.value;
   const notes = DOM.newLessonNotes.value.trim();
   const materialUrl = DOM.newLessonMaterialUrl ? DOM.newLessonMaterialUrl.value.trim() : '';
+  const hwChk = document.getElementById('new-lesson-requires-homework');
+  const requiresHomework = Boolean(hwChk && hwChk.checked);
   
   if (!title) {
     alert('Ingresa el título de la clase.');
@@ -4552,6 +4558,7 @@ function submitAddLesson() {
     lesson.duration = duration || (type === 'video' ? '10:00' : '10 min de lectura');
     lesson.notes = notes;
     lesson.materialUrl = materialUrl;
+    lesson.requiresHomework = requiresHomework;
   } else {
     // Agregar nueva lección
     const newLesson = {
@@ -4561,7 +4568,8 @@ function submitAddLesson() {
       url: targetUrl,
       duration: duration || (type === 'video' ? '10:00' : '10 min de lectura'),
       notes,
-      materialUrl
+      materialUrl,
+      requiresHomework
     };
     editingCourse.modules[activeEditingModuleIndex].lessons.push(newLesson);
   }
@@ -6300,6 +6308,8 @@ function computeCourseFinalAverage(submissionsForCourse, quizResult) {
 }
 
 async function loadLessonHomeworkState(course, lesson) {
+  const tabBtn = document.getElementById('player-tab-homework');
+  const tabPane = document.getElementById('tab-homework');
   const statusBox = document.getElementById('homework-existing-status');
   const pdfInput = document.getElementById('homework-pdf-input');
   const driveInput = document.getElementById('homework-drive-url');
@@ -6314,7 +6324,20 @@ async function loadLessonHomeworkState(course, lesson) {
     statusBox.innerHTML = '';
   }
 
-  if (!currentUser || !course || !lesson || !statusBox) return;
+  const requiresHw = Boolean(lesson && lesson.requiresHomework);
+  if (tabBtn) {
+    tabBtn.style.display = requiresHw ? 'inline-flex' : 'none';
+    if (!requiresHw && tabBtn.classList.contains('active')) {
+      tabBtn.classList.remove('active');
+      if (tabPane) tabPane.classList.remove('active');
+      const notesBtn = document.querySelector('.player-tab-btn[data-tab="tab-notes"]');
+      const notesPane = document.getElementById('tab-notes');
+      if (notesBtn) notesBtn.classList.add('active');
+      if (notesPane) notesPane.classList.add('active');
+    }
+  }
+
+  if (!requiresHw || !currentUser || !course || !lesson || !statusBox) return;
 
   try {
     const [list, courseSubs, quizResults] = await Promise.all([
