@@ -630,6 +630,10 @@ function populateDOM() {
   DOM.insHomeworkSection = document.getElementById('ins-homework-section');
   DOM.insHomeworkTableBody = document.getElementById('ins-homework-table-body');
   DOM.insHomeworkCardsMobile = document.getElementById('ins-homework-cards-mobile');
+  DOM.btnInsFeedbacksTab = document.getElementById('btn-ins-feedbacks-tab');
+  DOM.insFeedbacksSection = document.getElementById('ins-feedbacks-section');
+  DOM.insFeedbacksTableBody = document.getElementById('ins-feedbacks-table-body');
+  DOM.insFeedbacksCardsMobile = document.getElementById('ins-feedbacks-cards-mobile');
 
   DOM.modalAnnouncement = document.getElementById('modal-announcement');
   DOM.modalAnnouncementTitle = document.getElementById('modal-announcement-title');
@@ -706,6 +710,7 @@ function initApp() {
   if (DOM.btnInsLiveTab) DOM.btnInsLiveTab.addEventListener('click', () => switchInstructorTab('live'));
   if (DOM.btnInsAnnouncementsTab) DOM.btnInsAnnouncementsTab.addEventListener('click', () => switchInstructorTab('announcements'));
   if (DOM.btnInsHomeworkTab) DOM.btnInsHomeworkTab.addEventListener('click', () => switchInstructorTab('homework'));
+  if (DOM.btnInsFeedbacksTab) DOM.btnInsFeedbacksTab.addEventListener('click', () => switchInstructorTab('feedbacks'));
   if (DOM.btnNewLiveSession) DOM.btnNewLiveSession.addEventListener('click', () => openLiveSessionModal());
   if (DOM.btnSubmitLiveSession) DOM.btnSubmitLiveSession.addEventListener('click', submitLiveSession);
   if (DOM.btnCancelLiveSession) DOM.btnCancelLiveSession.addEventListener('click', closeLiveSessionModal);
@@ -3780,6 +3785,7 @@ function switchInstructorTab(tab) {
   if (DOM.btnInsLiveTab) DOM.btnInsLiveTab.classList.remove('active');
   if (DOM.btnInsAnnouncementsTab) DOM.btnInsAnnouncementsTab.classList.remove('active');
   if (DOM.btnInsHomeworkTab) DOM.btnInsHomeworkTab.classList.remove('active');
+  if (DOM.btnInsFeedbacksTab) DOM.btnInsFeedbacksTab.classList.remove('active');
 
   if (DOM.insCoursesSection) {
     DOM.insCoursesSection.classList.remove('active');
@@ -3800,6 +3806,10 @@ function switchInstructorTab(tab) {
   if (DOM.insHomeworkSection) {
     DOM.insHomeworkSection.classList.remove('active');
     DOM.insHomeworkSection.style.display = 'none';
+  }
+  if (DOM.insFeedbacksSection) {
+    DOM.insFeedbacksSection.classList.remove('active');
+    DOM.insFeedbacksSection.style.display = 'none';
   }
 
   if (tab === 'courses') {
@@ -3836,6 +3846,13 @@ function switchInstructorTab(tab) {
       DOM.insHomeworkSection.style.display = 'block';
     }
     loadInstructorHomeworkSubmissions();
+  } else if (tab === 'feedbacks') {
+    if (DOM.btnInsFeedbacksTab) DOM.btnInsFeedbacksTab.classList.add('active');
+    if (DOM.insFeedbacksSection) {
+      DOM.insFeedbacksSection.classList.add('active');
+      DOM.insFeedbacksSection.style.display = 'block';
+    }
+    loadInstructorFeedbacks();
   }
 }
 
@@ -6587,4 +6604,103 @@ window.gradeHomeworkHandler = async function(id, studentName, currentGrade, curr
     alert('Error al guardar calificación: ' + (err.message || err));
   }
 };
+
+// ==================== VISOR DE EVALUACIONES DE CLASES (INSTRUCTOR) ====================
+async function loadInstructorFeedbacks() {
+  const tbody = DOM.insFeedbacksTableBody;
+  const cardsMobile = DOM.insFeedbacksCardsMobile;
+  if (!tbody) return;
+
+  tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;padding:25px;color:var(--text-secondary);"><i class="fas fa-spinner fa-spin"></i> Cargando evaluaciones...</td></tr>`;
+
+  try {
+    const [allFeedbacks, allCourses, allUsers] = await Promise.all([
+      db.getAllLessonFeedbacks(),
+      db.getCourses(),
+      db.getUsers()
+    ]);
+
+    const userMap = {};
+    (allUsers || []).forEach(u => { userMap[u.id] = u; });
+
+    const courseMap = {};
+    const lessonMap = {};
+    (allCourses || []).forEach(c => {
+      courseMap[c.id] = c;
+      (c.modules || []).forEach(m => {
+        (m.lessons || []).forEach(l => { lessonMap[l.id] = l; });
+      });
+    });
+
+    const isAdmin = currentUser && (currentUser.role === 'admin' || currentUser.id === 'admin');
+    const feedbacks = (allFeedbacks || []).filter(fb => {
+      if (isAdmin) return true;
+      const c = courseMap[fb.course_id];
+      return c ? isOwnedByCurrentInstructor(c.instructor) : false;
+    });
+
+    if (feedbacks.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;padding:30px;color:var(--text-secondary);">Aún no hay evaluaciones de clases registradas.</td></tr>`;
+      if (cardsMobile) cardsMobile.innerHTML = `<p style="text-align:center;padding:20px;color:var(--text-secondary);">Aún no hay evaluaciones registradas.</p>`;
+      return;
+    }
+
+    let rowsHtml = '';
+    let cardsHtml = '';
+
+    feedbacks.forEach(fb => {
+      const dateStr = fb.created_at ? new Date(fb.created_at).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+      const student = userMap[fb.user_id];
+      const studentName = student ? (student.fullName || student.username) : (fb.user_id || 'Estudiante');
+      const studentEmail = student ? (student.email || '') : '';
+      const course = courseMap[fb.course_id];
+      const lesson = lessonMap[fb.lesson_id];
+      const courseTitle = course ? course.title : (fb.course_id || 'Curso');
+      const lessonTitle = lesson ? lesson.title : (fb.lesson_id || 'Clase');
+      const starsCount = Math.max(1, Math.min(5, parseInt(fb.rating || 5, 10)));
+      const starsHtml = '<span style="color:#f59e0b;">' + '★'.repeat(starsCount) + '</span>' +
+                        '<span style="color:var(--text-secondary);opacity:0.4;">' + '★'.repeat(5 - starsCount) + '</span>';
+
+      rowsHtml += `
+        <tr>
+          <td>${dateStr}</td>
+          <td>
+            <strong>${studentName}</strong>
+            <div style="font-size:0.76rem;color:var(--text-secondary);">${studentEmail}</div>
+          </td>
+          <td>
+            <strong>${courseTitle}</strong>
+            <div style="font-size:0.78rem;color:var(--text-secondary);">${lessonTitle}</div>
+          </td>
+          <td style="white-space:nowrap;">${starsHtml} <span style="font-size:0.8rem;color:var(--text-secondary);">(${starsCount}/5)</span></td>
+          <td>
+            <div style="font-size:0.88rem;color:var(--text-primary);"><strong>Aprendizaje:</strong> ${fb.summary || '—'}</div>
+            ${fb.comments ? `<div style="font-size:0.82rem;color:var(--text-secondary);margin-top:4px;"><strong>Dudas / Comentarios:</strong> ${fb.comments}</div>` : ''}
+          </td>
+        </tr>
+      `;
+
+      cardsHtml += `
+        <div class="ins-student-card">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+            <div>
+              <strong>${studentName}</strong>
+              <div style="font-size:0.78rem;color:var(--text-secondary);">${courseTitle} · ${lessonTitle}</div>
+            </div>
+            <div style="white-space:nowrap;">${starsHtml}</div>
+          </div>
+          <p style="font-size:0.85rem;color:var(--text-primary);margin:8px 0 4px 0;"><strong>Aprendizaje:</strong> ${fb.summary || '—'}</p>
+          ${fb.comments ? `<p style="font-size:0.82rem;color:var(--text-secondary);margin:0;"><strong>Dudas:</strong> ${fb.comments}</p>` : ''}
+        </div>
+      `;
+    });
+
+    tbody.innerHTML = rowsHtml;
+    if (cardsMobile) cardsMobile.innerHTML = cardsHtml;
+  } catch (err) {
+    console.error('Error al cargar evaluaciones:', err);
+    tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;padding:25px;color:var(--danger-color);">Error al cargar evaluaciones: ${err.message}</td></tr>`;
+  }
+}
+window.loadInstructorFeedbacks = loadInstructorFeedbacks;
 

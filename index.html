@@ -577,6 +577,9 @@
           <button class="instructor-tab" id="btn-ins-homework-tab" onclick="switchInstructorTab('homework')">
             <i class="fas fa-tasks"></i> Tareas / Entregas
           </button>
+          <button class="instructor-tab" id="btn-ins-feedbacks-tab" onclick="switchInstructorTab('feedbacks')">
+            <i class="fas fa-star"></i> Evaluaciones
+          </button>
         </div>
 
         <!-- Sección 1: Cursos Administrados y Estadísticas -->
@@ -778,6 +781,40 @@
           </div>
           <!-- Cards móvil: entregas de tareas -->
           <div class="instructor-cards-mobile" id="ins-homework-cards-mobile"></div>
+        </div>
+
+        <!-- Sección 6: Evaluaciones y Comentarios de Clases -->
+        <div id="ins-feedbacks-section" class="instructor-section" style="display: none;">
+          <div class="section-header instructor-panel-header" style="margin-bottom: 25px;">
+            <div>
+              <h3>Evaluaciones y Comentarios de Clases</h3>
+              <p style="color: var(--text-secondary); font-size: 0.9rem; margin-top: 4px;">Consulta las estrellas, aprendizajes y dudas que tus estudiantes enviaron al completar cada video.</p>
+            </div>
+            <button class="btn btn-secondary" type="button" onclick="loadInstructorFeedbacks()" style="display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px;">
+              <i class="fas fa-sync-alt"></i> Actualizar
+            </button>
+          </div>
+
+          <div class="instructor-table-desktop">
+            <div class="table-container">
+              <table class="custom-table">
+                <thead>
+                  <tr>
+                    <th>Fecha</th>
+                    <th>Estudiante</th>
+                    <th>Curso y Clase</th>
+                    <th>Calificación</th>
+                    <th>Aprendizaje y Comentarios</th>
+                  </tr>
+                </thead>
+                <tbody id="ins-feedbacks-table-body">
+                  <!-- Se poblará dinámicamente -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <!-- Cards móvil: evaluaciones -->
+          <div class="instructor-cards-mobile" id="ins-feedbacks-cards-mobile"></div>
         </div>
       </section>
 
@@ -1449,6 +1486,6 @@
   <canvas id="cert-canvas" style="display: none;" width="2000" height="1414"></canvas>
 
   <!-- Custom App Logic -->
-  <script type="module" src="app.js?v=2018"></script>
+  <script type="module" src="app.js?v=2019"></script>
 </body>
 </html>

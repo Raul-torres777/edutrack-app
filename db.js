@@ -910,6 +910,33 @@ export const db = {
     }
   },
 
+  async getAllLessonFeedbacks() {
+    try {
+      const { data, error } = await supabase
+        .from('lesson_feedbacks')
+        .select('*')
+        .order('created_at', { ascending: false });
+      if (!error && Array.isArray(data)) {
+        return data;
+      }
+    } catch (e) {
+      console.warn('Consulta a Supabase lesson_feedbacks falló:', e);
+    }
+
+    const combined = [];
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (key && key.startsWith('edutrack_feedbacks_')) {
+          const items = JSON.parse(localStorage.getItem(key) || '[]');
+          if (Array.isArray(items)) combined.push(...items);
+        }
+      }
+      combined.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+    } catch (e) {}
+    return combined;
+  },
+
   // --- EXÁMENES (AISLADO POR USUARIO) ---
 
   async getQuizResults(userId) {
