@@ -1746,6 +1746,7 @@ async function loadStudentDashboard() {
 
     const allCourses = await db.getCourses();
     const assignedIds = currentUser.assignedCourses || [];
+    renderStudentHomeworkNotificationBanner();
     
     // Solo mostrar los cursos asignados explícitamente al alumno
     const studentCourses = allCourses.filter(c => assignedIds.includes(c.id));
@@ -6305,13 +6306,18 @@ async function sendAnnouncementPushNotification(announcementData) {
     ? (window.location.origin + window.location.pathname)
     : 'https://raul-torres777.github.io/edutrack-app/';
 
+  const payload = {
+    title: announcementData.title,
+    body: announcementData.content,
+    category: announcementData.category,
+    url: announcementData.action_url || fallbackUrl
+  };
+  if (announcementData.target_user_id) {
+    payload.target_user_id = String(announcementData.target_user_id);
+  }
+
   const { data, error } = await db.supabase.functions.invoke('send-push', {
-    body: {
-      title: announcementData.title,
-      body: announcementData.content,
-      category: announcementData.category,
-      url: announcementData.action_url || fallbackUrl
-    }
+    body: payload
   });
   if (error) throw error;
   return data || { sent: 0 };
@@ -6673,6 +6679,8 @@ async function submitLessonHomework() {
 }
 window.submitLessonHomework = submitLessonHomework;
 
+let cachedInstructorHomeworkSubs = [];
+
 async function loadInstructorHomeworkSubmissions() {
   const tbody = DOM.insHomeworkTableBody;
   const cardsMobile = DOM.insHomeworkCardsMobile;
@@ -6690,6 +6698,7 @@ async function loadInstructorHomeworkSubmissions() {
     const myCourseIds = new Set(myCourses.map(c => c.id));
     const isAdmin = currentUser && (currentUser.role === 'admin' || currentUser.id === 'admin');
     const subs = isAdmin ? (allSubs || []) : (allSubs || []).filter(s => myCourseIds.has(s.course_id));
+    cachedInstructorHomeworkSubs = subs;
 
     if (subs.length === 0) {
       tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:30px;color:var(--text-secondary);">Aún no hay tareas entregadas.</td></tr>`;
@@ -6793,6 +6802,101 @@ async function loadInstructorHomeworkSubmissions() {
 }
 window.loadInstructorHomeworkSubmissions = loadInstructorHomeworkSubmissions;
 
+async function notifyStudentAboutHomework(sub, type, grade, feedback) {
+  if (!sub) return;
+  const lessonLabel = sub.lesson_title || 'tu tarea';
+  const courseLabel = sub.course_title || 'CentralEdu';
+  const isGraded = type === 'graded';
+  const title = isGraded
+    ? `✅ Tarea calificada: ${lessonLabel} (${grade}/100)`
+    : `📝 Revisión de tarea: ${lessonLabel}`;
+  const bodyText = feedback
+    ? `${courseLabel}: ${feedback}`
+    : `${courseLabel}: Tu instructor revisó tu entrega.`;
+
+  try {
+    await sendAnnouncementPushNotification({
+      title,
+      content: bodyText,
+      category: 'Tareas',
+      target_user_id: sub.user_id
+    });
+  } catch (e) {
+    console.warn('No se pudo enviar push de tarea al alumno:', e);
+  }
+
+  const email = (sub.student_email || '').trim().toLowerCase();
+  if (email && email.includes('@') && !email.endsWith('@edutrack.com')) {
+    try {
+      const fallbackUrl = (typeof window !== 'undefined' && window.location)
+        ? (window.location.origin + window.location.pathname)
+        : 'https://raul-torres777.github.io/edutrack-app/';
+      await fetch(ANNOUNCEMENT_EMAIL_WEBHOOK_URL, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          token: ANNOUNCEMENT_EMAIL_TOKEN,
+          title,
+          category: 'Tareas',
+          content: `${bodyText}\n\nEntra a CentralEdu en "Mi Perfil → Mis Tareas y Retroalimentación" para ver los detalles.`,
+          action_url: fallbackUrl,
+          action_label: 'Ver en CentralEdu',
+          instructor_name: currentUser ? (currentUser.fullName || currentUser.username) : 'Instructor',
+          recipients: [email]
+        })
+      });
+    } catch (e) {
+      console.warn('No se pudo enviar correo de tarea al alumno:', e);
+    }
+  }
+}
+
+async function renderStudentHomeworkNotificationBanner() {
+  const banner = document.getElementById('student-homework-alert-banner');
+  if (!banner || !currentUser) return;
+  banner.style.display = 'none';
+  banner.innerHTML = '';
+
+  try {
+    const subs = await db.getHomeworkSubmissions({ userId: currentUser.id });
+    const needsRev = (subs || []).filter(s => s.status === 'needs_revision');
+    const gradedWithFeedback = (subs || []).filter(s => s.status === 'graded' && s.instructor_feedback);
+
+    if (needsRev.length > 0) {
+      const first = needsRev[0];
+      banner.style.display = 'block';
+      banner.innerHTML = `
+        <div onclick="openStudentProfileModal()" style="cursor:pointer;padding:14px 18px;border-radius:12px;background:rgba(59,130,246,0.12);border:1px solid rgba(59,130,246,0.35);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+          <div style="display:flex;align-items:center;gap:12px;">
+            <i class="fas fa-comment-dots" style="color:#60a5fa;font-size:1.25rem;"></i>
+            <div>
+              <strong style="color:var(--text-primary);font-size:0.95rem;">Tienes comentarios en ${needsRev.length} tarea(s) por corregir</strong>
+              <div style="font-size:0.82rem;color:var(--text-secondary);margin-top:2px;">${first.course_title || ''} · ${first.lesson_title || ''}: "${first.instructor_feedback}"</div>
+            </div>
+          </div>
+          <span class="btn btn-primary btn-sm">Ver Comentarios</span>
+        </div>
+      `;
+    } else if (gradedWithFeedback.length > 0) {
+      const latest = gradedWithFeedback[0];
+      banner.style.display = 'block';
+      banner.innerHTML = `
+        <div onclick="openStudentProfileModal()" style="cursor:pointer;padding:12px 18px;border-radius:12px;background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.3);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+          <div style="display:flex;align-items:center;gap:12px;">
+            <i class="fas fa-check-circle" style="color:#34d399;font-size:1.2rem;"></i>
+            <div>
+              <strong style="color:var(--text-primary);font-size:0.92rem;">Tarea calificada (${latest.grade}/100): ${latest.lesson_title || ''}</strong>
+              <div style="font-size:0.82rem;color:var(--text-secondary);margin-top:2px;">"${latest.instructor_feedback}"</div>
+            </div>
+          </div>
+          <span class="btn btn-secondary btn-sm">Ver en Mi Perfil</span>
+        </div>
+      `;
+    }
+  } catch (e) {}
+}
+
 window.reviewHomeworkHandler = async function(id, studentName, currentFeedback) {
   const feedback = prompt(`Comentarios de revisión para ${studentName} (el alumno podrá corregir y volver a enviar su tarea):`, currentFeedback || '');
   if (feedback === null) return;
@@ -6803,7 +6907,9 @@ window.reviewHomeworkHandler = async function(id, studentName, currentFeedback) 
 
   try {
     await db.reviewHomeworkSubmission(id, feedback);
-    alert('¡Comentarios enviados! El alumno podrá verlos y actualizar su tarea.');
+    const sub = cachedInstructorHomeworkSubs.find(s => s.id === id);
+    await notifyStudentAboutHomework(sub, 'review', '', feedback.trim());
+    alert('¡Comentarios enviados y alumno notificado!');
     await loadInstructorHomeworkSubmissions();
   } catch (err) {
     alert('Error al guardar comentarios: ' + (err.message || err));
@@ -6818,7 +6924,9 @@ window.gradeHomeworkHandler = async function(id, studentName, currentGrade, curr
 
   try {
     await db.gradeHomeworkSubmission(id, grade, feedback);
-    alert('¡Calificación guardada!');
+    const sub = cachedInstructorHomeworkSubs.find(s => s.id === id);
+    await notifyStudentAboutHomework(sub, 'graded', grade.trim(), feedback.trim());
+    alert('¡Calificación guardada y alumno notificado!');
     await loadInstructorHomeworkSubmissions();
   } catch (err) {
     alert('Error al guardar calificación: ' + (err.message || err));

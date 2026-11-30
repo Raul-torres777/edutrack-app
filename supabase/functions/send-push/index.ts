@@ -36,11 +36,18 @@ Deno.serve(async (req) => {
     const body = payloadData.body || 'Tienes una nueva notificación.';
     const category = payloadData.category || 'General';
     const url = payloadData.url || './';
+    const targetUserId = payloadData.target_user_id ? String(payloadData.target_user_id) : '';
 
     const supabase = createClient(supabaseUrl, serviceRoleKey);
-    const { data: subscriptions, error } = await supabase
+    let query = supabase
       .from('push_subscriptions')
       .select('id, endpoint, p256dh, auth');
+
+    if (targetUserId) {
+      query = query.eq('user_id', targetUserId);
+    }
+
+    const { data: subscriptions, error } = await query;
 
     if (error) throw error;
 
