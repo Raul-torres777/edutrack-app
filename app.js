@@ -6923,12 +6923,71 @@ async function renderStudentHomeworkNotificationBanner() {
 
 async function loadStudentHomeworkTab() {
   const grid = document.getElementById('student-homework-grid');
+  const summaryBox = document.getElementById('student-final-grades-summary');
   if (!grid || !currentUser) return;
 
   grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:30px;color:var(--text-secondary);"><i class="fas fa-spinner fa-spin"></i> Cargando tus tareas...</div>`;
+  if (summaryBox) {
+    summaryBox.style.display = 'none';
+    summaryBox.innerHTML = '';
+  }
 
   try {
-    const subs = await db.getHomeworkSubmissions({ userId: currentUser.id });
+    const [subs, allCourses, quizResults] = await Promise.all([
+      db.getHomeworkSubmissions({ userId: currentUser.id }),
+      db.getCourses(),
+      db.getQuizResults(currentUser.id).catch(() => ({}))
+    ]);
+
+    if (summaryBox) {
+      const assignedIds = currentUser.assignedCourses || [];
+      const relevantCourseIds = Array.from(new Set([
+        ...assignedIds,
+        ...(subs || []).map(s => s.course_id),
+        ...Object.keys(quizResults || {})
+      ])).filter(Boolean);
+
+      const courseCards = [];
+      relevantCourseIds.forEach(cid => {
+        const courseSubs = (subs || []).filter(s => s.course_id === cid);
+        const quizRes = quizResults ? quizResults[cid] : null;
+        const avgInfo = computeCourseFinalAverage(courseSubs, quizRes);
+        if (!avgInfo) return;
+
+        const courseObj = (allCourses || []).find(c => c.id === cid);
+        const courseTitle = (courseObj && courseObj.title) || (courseSubs[0] && courseSubs[0].course_title) || 'Materia';
+        const isComplete = avgInfo.hwAvg !== null && avgInfo.quizScore !== null;
+
+        courseCards.push(`
+          <div style="background:var(--bg-secondary);border:1px solid var(--border-color);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:8px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+              <strong style="color:var(--text-primary);font-size:0.98rem;">${courseTitle}</strong>
+              <span class="badge ${isComplete ? 'badge-success' : ''}" style="${!isComplete ? 'background:rgba(255,255,255,0.08);color:var(--text-secondary);border:1px solid var(--border-color);' : ''}">
+                ${isComplete ? 'Final' : 'Parcial'}
+              </span>
+            </div>
+            <div style="font-size:1.5rem;font-weight:800;color:#34d399;">${avgInfo.finalAvg}<span style="font-size:0.85rem;color:var(--text-secondary);font-weight:500;"> / 100</span></div>
+            <div style="display:flex;gap:12px;flex-wrap:wrap;font-size:0.78rem;color:var(--text-secondary);">
+              <span>Tareas (60%): <strong>${avgInfo.hwAvg !== null ? avgInfo.hwAvg + '/100' : 'Pendiente'}</strong></span>
+              <span>Quiz (40%): <strong>${avgInfo.quizScore !== null ? avgInfo.quizScore + '/100' : 'Pendiente'}</strong></span>
+            </div>
+          </div>
+        `);
+      });
+
+      if (courseCards.length > 0) {
+        summaryBox.style.display = 'block';
+        summaryBox.innerHTML = `
+          <h3 style="font-size:1rem;margin-bottom:12px;color:var(--text-primary);display:flex;align-items:center;gap:8px;">
+            <i class="fas fa-chart-line" style="color:#34d399;"></i> Calificación Final por Materia
+          </h3>
+          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;">
+            ${courseCards.join('')}
+          </div>
+        `;
+      }
+    }
+
     if (!subs || subs.length === 0) {
       grid.innerHTML = `
         <div class="empty-state" style="grid-column: 1/-1;">
