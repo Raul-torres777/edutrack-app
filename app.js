@@ -5039,10 +5039,7 @@ async function openStudentProfileModal() {
     try {
       const allCourses = await db.getCourses();
       const assignedIds = currentUser.assignedCourses || [];
-      const courses = allCourses.filter(c => {
-        const diffInfo = getCourseDifficultyInfo(c.difficulty);
-        return diffInfo.isBeginner || assignedIds.includes(c.id);
-      });
+      const courses = allCourses.filter(c => assignedIds.includes(c.id));
       let userCertificates = [];
       try {
         userCertificates = await db.getUserCertificates(currentUser.id);
@@ -5136,6 +5133,44 @@ async function openStudentProfileModal() {
     } catch (e) {
       console.error(e);
       DOM.profileCertificatesList.innerHTML = '<p style="color: var(--danger-color);">Error al cargar reconocimientos.</p>';
+    }
+  }
+
+  // 3. Cargar Tareas Entregadas, Calificaciones y Retroalimentación
+  const profileHomeworkList = document.getElementById('profile-homework-list');
+  if (profileHomeworkList) {
+    profileHomeworkList.innerHTML = `<div style="color: var(--text-secondary); text-align: center; padding: 12px;"><i class="fas fa-spinner fa-spin"></i> Cargando tus tareas...</div>`;
+    try {
+      const subs = await db.getHomeworkSubmissions({ userId: currentUser.id });
+      if (!subs || subs.length === 0) {
+        profileHomeworkList.innerHTML = `<p style="color: var(--text-secondary); font-size: 0.88rem; text-align: center; padding: 10px;">Aún no has enviado tareas.</p>`;
+      } else {
+        profileHomeworkList.innerHTML = subs.map(sub => {
+          const dateStr = sub.submitted_at ? new Date(sub.submitted_at).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+          const isGraded = sub.status === 'graded' && sub.grade;
+          const badge = isGraded
+            ? `<span class="badge badge-success">Calificación: ${sub.grade}</span>`
+            : `<span class="badge" style="background:rgba(245,158,11,0.15);color:#f59e0b;border:1px solid rgba(245,158,11,0.3);">Pendiente</span>`;
+          return `
+            <div style="background: rgba(255,255,255,0.03); border: 1px solid var(--border-color); border-radius: 10px; padding: 12px;">
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;">
+                <div>
+                  <strong style="color:var(--text-primary);font-size:0.9rem;">${sub.course_title || 'Curso'}</strong>
+                  <div style="font-size:0.78rem;color:var(--text-secondary);">${sub.lesson_title || ''} · ${dateStr}</div>
+                </div>
+                ${badge}
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+                ${sub.pdf_url ? `<a href="${sub.pdf_url}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm"><i class="fas fa-file-pdf" style="color:#ef4444;"></i> PDF</a>` : ''}
+                ${sub.drive_url ? `<a href="${sub.drive_url}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm"><i class="fab fa-google-drive" style="color:#34d399;"></i> Drive</a>` : ''}
+              </div>
+              ${sub.instructor_feedback ? `<div style="margin-top:8px;padding:8px 10px;border-radius:8px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.25);font-size:0.84rem;color:var(--text-primary);"><strong>Retroalimentación:</strong> ${sub.instructor_feedback}</div>` : ''}
+            </div>
+          `;
+        }).join('');
+      }
+    } catch (e) {
+      profileHomeworkList.innerHTML = `<p style="color: var(--danger-color); font-size: 0.85rem;">Error al cargar tus tareas.</p>`;
     }
   }
 
