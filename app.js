@@ -6507,6 +6507,8 @@ async function loadLessonHomeworkState(course, lesson) {
   const tabBtn = document.getElementById('player-tab-homework');
   const tabPane = document.getElementById('tab-homework');
   const statusBox = document.getElementById('homework-existing-status');
+  const form = document.getElementById('form-submit-homework');
+  const submitBtn = document.getElementById('btn-submit-homework');
   const pdfInput = document.getElementById('homework-pdf-input');
   const driveInput = document.getElementById('homework-drive-url');
   const notesInput = document.getElementById('homework-notes');
@@ -6515,6 +6517,8 @@ async function loadLessonHomeworkState(course, lesson) {
   if (pdfInput) pdfInput.value = '';
   if (driveInput) driveInput.value = '';
   if (notesInput) notesInput.value = '';
+  if (form) form.style.display = 'flex';
+  if (submitBtn) submitBtn.innerHTML = '<i class="fas fa-paper-plane"></i> Enviar Tarea';
   if (statusBox) {
     statusBox.style.display = 'none';
     statusBox.innerHTML = '';
@@ -6572,6 +6576,11 @@ async function loadLessonHomeworkState(course, lesson) {
     const dateStr = sub.submitted_at ? new Date(sub.submitted_at).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' }) : '';
     const isGraded = sub.status === 'graded' && sub.grade;
 
+    if (form) form.style.display = sub.status === 'graded' ? 'none' : 'flex';
+    if (submitBtn && sub.status !== 'graded') {
+      submitBtn.innerHTML = '<i class="fas fa-sync-alt"></i> Actualizar Tarea';
+    }
+
     statusBox.style.display = 'block';
     statusBox.innerHTML = `
       ${avgBanner}
@@ -6595,6 +6604,10 @@ async function loadLessonHomeworkState(course, lesson) {
 async function submitLessonHomework() {
   if (!currentUser || !activeCourse || !activeLesson) {
     alert('Debes iniciar sesión y tener una clase abierta para enviar tu tarea.');
+    return;
+  }
+  if (currentLessonSubmission && currentLessonSubmission.status === 'graded') {
+    alert('Esta tarea ya fue calificada y no puede modificarse.');
     return;
   }
 
