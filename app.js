@@ -6254,6 +6254,51 @@ window.deleteAnnouncementHandler = deleteAnnouncementHandler;
 // ==================== ENTREGAS DE TAREAS (PDF Y GOOGLE DRIVE) ====================
 let currentLessonSubmission = null;
 
+function parseNumericGrade(gradeVal) {
+  if (gradeVal === null || gradeVal === undefined) return null;
+  const num = parseFloat(String(gradeVal).replace(',', '.').replace(/[^\d.]/g, ''));
+  if (Number.isNaN(num)) return null;
+  return Math.max(0, Math.min(100, num));
+}
+
+function computeCourseFinalAverage(submissionsForCourse, quizResult) {
+  const gradedHw = (submissionsForCourse || [])
+    .filter(s => s.status === 'graded')
+    .map(s => parseNumericGrade(s.grade))
+    .filter(n => n !== null);
+
+  const hwAvg = gradedHw.length > 0
+    ? gradedHw.reduce((acc, v) => acc + v, 0) / gradedHw.length
+    : null;
+  const quizScore = quizResult && typeof quizResult.score === 'number' ? quizResult.score : null;
+
+  if (hwAvg !== null && quizScore !== null) {
+    return {
+      finalAvg: Math.round(hwAvg * 0.6 + quizScore * 0.4),
+      hwAvg: Math.round(hwAvg),
+      quizScore: Math.round(quizScore),
+      label: '60% Tareas + 40% Quiz'
+    };
+  }
+  if (hwAvg !== null) {
+    return {
+      finalAvg: Math.round(hwAvg),
+      hwAvg: Math.round(hwAvg),
+      quizScore: null,
+      label: 'Parcial (solo tareas)'
+    };
+  }
+  if (quizScore !== null) {
+    return {
+      finalAvg: Math.round(quizScore),
+      hwAvg: null,
+      quizScore: Math.round(quizScore),
+      label: 'Parcial (solo quiz)'
+    };
+  }
+  return null;
+}
+
 async function loadLessonHomeworkState(course, lesson) {
   const statusBox = document.getElementById('homework-existing-status');
   const pdfInput = document.getElementById('homework-pdf-input');
@@ -6272,23 +6317,45 @@ async function loadLessonHomeworkState(course, lesson) {
   if (!currentUser || !course || !lesson || !statusBox) return;
 
   try {
-    const list = await db.getHomeworkSubmissions({
-      userId: currentUser.id,
-      courseId: course.id,
-      lessonId: lesson.id
-    });
+    const [list, courseSubs, quizResults] = await Promise.all([
+      db.getHomeworkSubmissions({
+        userId: currentUser.id,
+        courseId: course.id,
+        lessonId: lesson.id
+      }),
+      db.getHomeworkSubmissions({
+        userId: currentUser.id,
+        courseId: course.id
+      }),
+      db.getQuizResults(currentUser.id).catch(() => ({}))
+    ]);
+    const avgInfo = computeCourseFinalAverage(courseSubs, quizResults ? quizResults[course.id] : null);
     const sub = list && list[0] ? list[0] : null;
-    if (!sub) return;
+    if (!sub && !avgInfo) return;
 
     currentLessonSubmission = sub;
-    if (driveInput && sub.drive_url) driveInput.value = sub.drive_url;
-    if (notesInput && sub.notes) notesInput.value = sub.notes;
+    if (sub && driveInput && sub.drive_url) driveInput.value = sub.drive_url;
+    if (sub && notesInput && sub.notes) notesInput.value = sub.notes;
+
+    const avgBanner = avgInfo
+      ? `<div style="margin-bottom:${sub ? '10px' : '0'};padding:8px 12px;border-radius:8px;background:rgba(255,255,255,0.05);border:1px solid var(--border-color);display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:0.85rem;">
+          <span><i class="fas fa-chart-line" style="color:#34d399;margin-right:6px;"></i><strong>Promedio en esta materia:</strong> ${avgInfo.finalAvg}/100</span>
+          <span style="color:var(--text-secondary);font-size:0.78rem;">${avgInfo.label}</span>
+        </div>`
+      : '';
+
+    if (!sub) {
+      statusBox.style.display = 'block';
+      statusBox.innerHTML = avgBanner;
+      return;
+    }
 
     const dateStr = sub.submitted_at ? new Date(sub.submitted_at).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' }) : '';
     const isGraded = sub.status === 'graded' && sub.grade;
 
     statusBox.style.display = 'block';
     statusBox.innerHTML = `
+      ${avgBanner}
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;">
         <strong style="color:#34d399;"><i class="fas fa-check-circle"></i> Tarea enviada (${dateStr})</strong>
         ${isGraded
@@ -6394,6 +6461,18 @@ async function loadInstructorHomeworkSubmissions() {
       return;
     }
 
+    const uniqueUserIds = Array.from(new Set(subs.map(s => s.user_id).filter(Boolean)));
+    const quizByUser = {};
+    await Promise.all(
+      uniqueUserIds.map(async uid => {
+        try {
+          quizByUser[uid] = await db.getQuizResults(uid);
+        } catch {
+          quizByUser[uid] = {};
+        }
+      })
+    );
+
     let rowsHtml = '';
     let cardsHtml = '';
 
@@ -6402,9 +6481,16 @@ async function loadInstructorHomeworkSubmissions() {
       const safeName = (sub.student_name || 'Estudiante').replace(/'/g, "\\'");
       const safeGrade = (sub.grade || '').replace(/'/g, "\\'");
       const safeFeedback = (sub.instructor_feedback || '').replace(/'/g, "\\'");
+      const studentCourseSubs = (allSubs || []).filter(item => item.user_id === sub.user_id && item.course_id === sub.course_id);
+      const userQuizzes = quizByUser[sub.user_id] || {};
+      const avgInfo = computeCourseFinalAverage(studentCourseSubs, userQuizzes[sub.course_id]);
+      const avgHtml = avgInfo
+        ? `<div style="font-size:0.74rem;color:#34d399;margin-top:4px;" title="${avgInfo.label}">Promedio materia: <strong>${avgInfo.finalAvg}/100</strong></div>`
+        : '';
+
       const gradeBadge = sub.status === 'graded' && sub.grade
-        ? `<span class="badge badge-success">${sub.grade}</span>`
-        : `<span class="badge" style="background:rgba(245,158,11,0.15);color:#f59e0b;border:1px solid rgba(245,158,11,0.3);">Pendiente</span>`;
+        ? `<span class="badge badge-success">${sub.grade}</span>${avgHtml}`
+        : `<span class="badge" style="background:rgba(245,158,11,0.15);color:#f59e0b;border:1px solid rgba(245,158,11,0.3);">Pendiente</span>${avgHtml}`;
 
       const linksHtml = `
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
@@ -6465,7 +6551,7 @@ async function loadInstructorHomeworkSubmissions() {
 window.loadInstructorHomeworkSubmissions = loadInstructorHomeworkSubmissions;
 
 window.gradeHomeworkHandler = async function(id, studentName, currentGrade, currentFeedback) {
-  const grade = prompt(`Calificación para ${studentName} (ej. 10, 95/100, Aprobado):`, currentGrade || '10');
+  const grade = prompt(`Calificación de 0 a 100 para ${studentName} (ej. 95):`, currentGrade || '100');
   if (grade === null) return;
   const feedback = prompt(`Comentarios / retroalimentación para ${studentName} (opcional):`, currentFeedback || '');
   if (feedback === null) return;
