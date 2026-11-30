@@ -991,6 +991,15 @@ async function checkUserSession() {
         if (session && session.user) {
           const users = await db.getUsers();
           const student = users.find(u => u.id === session.user.id);
+          if (student && (student.isBlocked || student.is_blocked)) {
+            await db.supabase.auth.signOut().catch(() => {});
+            currentUser = null;
+            localStorage.removeItem('edutrack_current_user');
+            setupLoggedOutUI();
+            showView('view-auth');
+            alert('Tu acceso ha sido suspendido temporalmente. Comunícate con administración para reactivarlo.');
+            return;
+          }
           if (student) {
             currentUser = student;
             localStorage.setItem('edutrack_current_user', JSON.stringify(student));
@@ -1029,6 +1038,15 @@ async function checkUserSession() {
       if (session && session.user) {
         const users = await db.getUsers();
         const student = users.find(u => u.id === session.user.id);
+        if (student && (student.isBlocked || student.is_blocked)) {
+          await db.supabase.auth.signOut().catch(() => {});
+          currentUser = null;
+          localStorage.removeItem('edutrack_current_user');
+          setupLoggedOutUI();
+          showView('view-auth');
+          alert('Tu acceso ha sido suspendido temporalmente. Comunícate con administración para reactivarlo.');
+          return;
+        }
         if (student) {
           currentUser = student;
           localStorage.setItem('edutrack_current_user', JSON.stringify(student));
@@ -3858,12 +3876,22 @@ async function renderStudentsTableRows(studentsList) {
     const initial = displayName.charAt(0).toUpperCase();
     const safeName = displayName.replace(/'/g, "\\'");
 
+    const isBlocked = Boolean(student.isBlocked || student.is_blocked);
     let roleBadge = '';
     if (student.role === 'admin') {
       roleBadge = '<span class="badge" style="font-size:0.7rem;margin-left:6px;background:rgba(99,102,241,0.15);color:#6366f1;border:1px solid rgba(99,102,241,0.3);"><i class="fas fa-shield-alt"></i> Admin</span>';
     } else if (student.role === 'instructor') {
       roleBadge = '<span class="badge badge-success" style="font-size:0.7rem;margin-left:6px;"><i class="fas fa-chalkboard-teacher"></i> Instructor</span>';
     }
+    if (isBlocked) {
+      roleBadge += '<span class="badge" style="font-size:0.7rem;margin-left:6px;background:rgba(239,68,68,0.15);color:#ef4444;border:1px solid rgba(239,68,68,0.35);"><i class="fas fa-ban"></i> Suspendido</span>';
+    }
+
+    const blockBtnHtml = student.role !== 'admin'
+      ? `<button type="button" class="btn ${isBlocked ? 'btn-secondary' : 'btn-danger'} btn-sm" onclick="event.stopPropagation(); toggleStudentBlock('${student.id}', '${safeName}', ${isBlocked})" style="padding:4px 10px;font-size:0.75rem;${isBlocked ? 'color:#34d399;border-color:rgba(52,211,153,0.4);' : ''}" title="${isBlocked ? 'Reactivar acceso del alumno' : 'Bloquear acceso por falta de pago o baja'}">
+          <i class="fas ${isBlocked ? 'fa-unlock' : 'fa-ban'}"></i> ${isBlocked ? 'Reactivar' : 'Bloquear'}
+        </button>`
+      : '';
 
     let coursesTags = '<span class="badge" style="background:rgba(16,185,129,0.15);color:#34d399;border:1px solid rgba(52,211,153,0.3);font-size:0.75rem;"><i class="fas fa-seedling"></i> Principiante (Todos)</span>';
     let coursesBadgesMobile = '<span class="badge" style="background:rgba(16,185,129,0.15);color:#34d399;border:1px solid rgba(52,211,153,0.3);font-size:0.75rem;"><i class="fas fa-seedling"></i> Principiante (Todos)</span>';
@@ -3897,9 +3925,12 @@ async function renderStudentsTableRows(studentsList) {
         <td>${regDate}</td>
         <td>${coursesTags}</td>
         <td style="text-align:center;white-space:nowrap;">
-          <button type="button" class="btn btn-primary btn-sm" onclick="event.stopPropagation(); openAssignCoursesModal('${student.id}', event)" style="padding:4px 10px;font-size:0.75rem;">
-            <i class="fas fa-book-reader"></i> Asignar Cursos
-          </button>
+          <div style="display:inline-flex;gap:6px;flex-wrap:wrap;justify-content:center;">
+            <button type="button" class="btn btn-primary btn-sm" onclick="event.stopPropagation(); openAssignCoursesModal('${student.id}', event)" style="padding:4px 10px;font-size:0.75rem;">
+              <i class="fas fa-book-reader"></i> Asignar Cursos
+            </button>
+            ${blockBtnHtml}
+          </div>
         </td>
       </tr>`;
 
@@ -3935,6 +3966,7 @@ async function renderStudentsTableRows(studentsList) {
           <button type="button" class="btn btn-secondary btn-sm" onclick="event.stopPropagation(); editStudentName('${student.id}', '${safeName}', event)">
             <i class="fas fa-edit" style="color:var(--accent-color);"></i> Editar Nombre
           </button>
+          ${blockBtnHtml}
         </div>
       </div>`;
   });
@@ -4002,6 +4034,25 @@ window.toggleUserRole = async function(userId, evt) {
       if (typeof loadInstructorStudentsTable === 'function') await loadInstructorStudentsTable();
       if (typeof loadAdminPanel === 'function') await loadAdminPanel();
     }
+  }
+};
+
+window.toggleStudentBlock = async function(userId, studentName, currentlyBlocked) {
+  const actionText = currentlyBlocked ? 'reactivar' : 'bloquear (suspender acceso por falta de pago o baja)';
+  if (!confirm(`¿Seguro que deseas ${actionText} a "${studentName}"?`)) return;
+
+  try {
+    await db.setUserBlocked(userId, !currentlyBlocked);
+    alert(
+      currentlyBlocked
+        ? `¡Acceso de "${studentName}" reactivado con éxito!`
+        : `Acceso de "${studentName}" suspendido. Sus avances y datos permanecen guardados.`
+    );
+    await loadInstructorStudentsTable();
+    if (typeof loadAdminPanel === 'function') await loadAdminPanel();
+  } catch (err) {
+    console.error('Error al cambiar estado de bloqueo:', err);
+    alert('No se pudo actualizar el estado del alumno (verifica que la columna is_blocked exista en Supabase): ' + (err.message || err));
   }
 };
 
@@ -6040,7 +6091,7 @@ async function sendAnnouncementEmailNotification(announcementData) {
   const recipients = Array.from(
     new Set(
       (users || [])
-        .filter(u => u && u.role === 'student' && typeof u.email === 'string' && u.email.includes('@'))
+        .filter(u => u && u.role === 'student' && !u.isBlocked && !u.is_blocked && typeof u.email === 'string' && u.email.includes('@'))
         .map(u => u.email.trim().toLowerCase())
         .filter(email => email !== 'test@edutrack.com' && !email.endsWith('@edutrack.com'))
     )

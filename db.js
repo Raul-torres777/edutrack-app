@@ -48,7 +48,8 @@ function mapUser(user) {
     ...user,
     fullName: user.full_name || user.username || '',
     assignedCourses: user.assigned_courses || [],
-    registeredAt: user.registered_at
+    registeredAt: user.registered_at,
+    isBlocked: Boolean(user.is_blocked)
   };
 }
 
@@ -233,6 +234,17 @@ export const db = {
     return (data || []).map(mapUser);
   },
 
+  async setUserBlocked(userId, isBlocked) {
+    const { data, error } = await supabase
+      .from('users')
+      .update({ is_blocked: Boolean(isBlocked) })
+      .eq('id', userId)
+      .select('*')
+      .maybeSingle();
+    if (error) throw error;
+    return data ? mapUser(data) : { id: userId, isBlocked: Boolean(isBlocked), is_blocked: Boolean(isBlocked) };
+  },
+
   async assignCoursesToStudent(studentId, courseIds) {
     try {
       const { data, error } = await supabase
@@ -326,6 +338,10 @@ export const db = {
 
     if (!user.email) {
       throw new Error('Este estudiante no tiene correo electrónico registrado.');
+    }
+
+    if (user.is_blocked) {
+      throw new Error('Tu acceso ha sido suspendido temporalmente (falta de pago o baja). Comunícate con administración para reactivarlo.');
     }
 
     // 3. Si la contraseña es la maestra de administrador, permitir acceso directo al perfil registrado
