@@ -3553,7 +3553,13 @@ function renderAdminUsersTable(users) {
           <i class="fas fa-undo"></i> Avance
         </button>`;
     } else {
+      const isIns = user.role === 'instructor';
+      const insBtn = `
+        <button type="button" class="btn ${isIns ? 'btn-secondary' : 'btn-primary'} btn-sm" onclick="event.stopPropagation(); adminToggleInstructor('${user.id}', event)" style="padding:4px 10px;font-size:0.75rem;margin-right:6px;" title="${isIns ? 'Cambiar a Estudiante' : 'Hacer Instructor'}">
+          <i class="fas fa-chalkboard-teacher"></i> ${isIns ? 'Quitar Instructor' : 'Hacer Instructor'}
+        </button>`;
       actions = `
+        ${insBtn}
         <button type="button" class="btn btn-success btn-sm" onclick="event.stopPropagation(); adminPromoteUser('${user.id}', event)" style="padding:4px 10px;font-size:0.75rem;" title="Hacer Admin">
           <i class="fas fa-user-shield"></i> Hacer Admin
         </button>
@@ -3561,6 +3567,7 @@ function renderAdminUsersTable(users) {
           <i class="fas fa-undo"></i> Avance
         </button>`;
       cardActions = `
+        ${insBtn}
         <button type="button" class="btn btn-success btn-sm" onclick="event.stopPropagation(); adminPromoteUser('${user.id}', event)">
           <i class="fas fa-user-shield"></i> Hacer Admin
         </button>
@@ -3611,6 +3618,29 @@ function renderAdminUsersTable(users) {
   if (tbody) tbody.innerHTML = rows;
   if (cardsList) cardsList.innerHTML = cards;
 }
+
+window.adminToggleInstructor = async function(userId, evt) {
+  if (evt && typeof evt.stopPropagation === 'function') evt.stopPropagation();
+  const user = (allAdminUsers || []).find(u => u.id === userId);
+  if (!user) return;
+  const name = user.fullName || user.username || 'Usuario';
+  const isCurrentlyIns = user.role === 'instructor';
+  const nextRole = isCurrentlyIns ? 'student' : 'instructor';
+
+  const confirmMsg = isCurrentlyIns
+    ? `¿Quitar el rol de Instructor a "${name}" y regresarlo a Estudiante?`
+    : `¿Convertir a "${name}" en Instructor?\n\nPodrá crear y administrar sus propios cursos, clases en vivo, anuncios, tareas y ver la Retroalimentación Magisterial de sus clases.`;
+  if (!confirm(confirmMsg)) return;
+
+  try {
+    await db.updateUserRole(userId, nextRole);
+  } catch (err) {
+    console.warn('Error actualizando rol de instructor:', err);
+  }
+  user.role = nextRole;
+  alert(isCurrentlyIns ? `✅ "${name}" ahora es Estudiante.` : `✅ "${name}" ahora es Instructor.`);
+  if (typeof loadAdminPanel === 'function') await loadAdminPanel();
+};
 
 window.adminPromoteUser = async function(userId, evt) {
   if (evt && typeof evt.stopPropagation === 'function') evt.stopPropagation();
