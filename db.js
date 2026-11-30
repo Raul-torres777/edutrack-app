@@ -1299,5 +1299,131 @@ export const db = {
     } catch (e) {}
 
     return true;
+  },
+
+  // ==================== ENTREGAS DE TAREAS (PDF Y GOOGLE DRIVE) ====================
+  async uploadHomeworkPdf(file, userId, courseId, lessonId) {
+    if (!file) throw new Error('No se seleccionó ningún archivo PDF.');
+    const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+    if (!isPdf) throw new Error('El archivo debe ser formato PDF (.pdf).');
+    if (file.size > 10 * 1024 * 1024) throw new Error('El archivo PDF no debe superar los 10 MB.');
+
+    const safeUser = String(userId || 'anon').replace(/[^a-zA-Z0-9_-]/g, '_');
+    const safeCourse = String(courseId || 'course').replace(/[^a-zA-Z0-9_-]/g, '_');
+    const safeLesson = String(lessonId || 'lesson').replace(/[^a-zA-Z0-9_-]/g, '_');
+    const filePath = `${safeUser}/${safeCourse}/${safeLesson}-${Date.now()}.pdf`;
+
+    const { error: uploadError } = await supabase.storage
+      .from('homework-submissions')
+      .upload(filePath, file, { upsert: true, contentType: 'application/pdf' });
+
+    if (uploadError) {
+      throw new Error('No se pudo subir el PDF a Supabase Storage: ' + uploadError.message);
+    }
+
+    const { data: urlData } = supabase.storage
+      .from('homework-submissions')
+      .getPublicUrl(filePath);
+
+    return {
+      publicUrl: urlData?.publicUrl || '',
+      fileName: file.name
+    };
+  },
+
+  async getHomeworkSubmissions(filters = {}) {
+    try {
+      let query = supabase
+        .from('homework_submissions')
+        .select('*')
+        .order('submitted_at', { ascending: false });
+
+      if (filters.userId) query = query.eq('user_id', String(filters.userId));
+      if (filters.courseId) query = query.eq('course_id', String(filters.courseId));
+      if (filters.lessonId) query = query.eq('lesson_id', String(filters.lessonId));
+
+      const { data, error } = await query;
+      if (!error && Array.isArray(data)) {
+        if (!filters.userId && !filters.courseId && !filters.lessonId) {
+          localStorage.setItem('edutrack_homework_cache', JSON.stringify(data));
+        }
+        return data;
+      }
+    } catch (e) {
+      console.warn('Consulta a Supabase homework_submissions falló:', e);
+    }
+
+    try {
+      const local = localStorage.getItem('edutrack_homework_cache');
+      if (local) {
+        let list = JSON.parse(local);
+        if (filters.userId) list = list.filter(item => item.user_id === String(filters.userId));
+        if (filters.courseId) list = list.filter(item => item.course_id === String(filters.courseId));
+        if (filters.lessonId) list = list.filter(item => item.lesson_id === String(filters.lessonId));
+        return list;
+      }
+    } catch (e) {}
+
+    return [];
+  },
+
+  async saveHomeworkSubmission(submission) {
+    const record = {
+      id: submission.id || `hw-${submission.user_id}-${submission.lesson_id}`,
+      user_id: String(submission.user_id),
+      student_name: (submission.student_name || 'Estudiante').trim(),
+      student_email: (submission.student_email || '').trim(),
+      course_id: String(submission.course_id),
+      course_title: (submission.course_title || '').trim(),
+      lesson_id: String(submission.lesson_id),
+      lesson_title: (submission.lesson_title || '').trim(),
+      pdf_url: (submission.pdf_url || '').trim(),
+      pdf_name: (submission.pdf_name || '').trim(),
+      drive_url: (submission.drive_url || '').trim(),
+      notes: (submission.notes || '').trim(),
+      status: submission.status || 'submitted',
+      grade: submission.grade || '',
+      instructor_feedback: submission.instructor_feedback || '',
+      submitted_at: submission.submitted_at || new Date().toISOString()
+    };
+
+    try {
+      const local = localStorage.getItem('edutrack_homework_cache');
+      let list = local ? JSON.parse(local) : [];
+      const idx = list.findIndex(item => item.id === record.id);
+      if (idx >= 0) list[idx] = record;
+      else list.unshift(record);
+      localStorage.setItem('edutrack_homework_cache', JSON.stringify(list));
+    } catch (e) {}
+
+    const { error } = await supabase.from('homework_submissions').upsert(record);
+    if (error) {
+      throw new Error('Error al guardar entrega en Supabase: ' + error.message);
+    }
+    return record;
+  },
+
+  async gradeHomeworkSubmission(id, grade, feedback) {
+    const updates = {
+      grade: (grade || '').trim(),
+      instructor_feedback: (feedback || '').trim(),
+      status: 'graded',
+      graded_at: new Date().toISOString()
+    };
+
+    try {
+      const local = localStorage.getItem('edutrack_homework_cache');
+      if (local) {
+        const list = JSON.parse(local).map(item => item.id === id ? { ...item, ...updates } : item);
+        localStorage.setItem('edutrack_homework_cache', JSON.stringify(list));
+      }
+    } catch (e) {}
+
+    const { error } = await supabase
+      .from('homework_submissions')
+      .update(updates)
+      .eq('id', id);
+    if (error) throw error;
+    return true;
   }
 };

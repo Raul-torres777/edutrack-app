@@ -626,6 +626,10 @@ function populateDOM() {
   DOM.insAnnouncementsSection = document.getElementById('ins-announcements-section');
   DOM.insAnnouncementsTableBody = document.getElementById('ins-announcements-table-body');
   DOM.insAnnouncementsCardsMobile = document.getElementById('ins-announcements-cards-mobile');
+  DOM.btnInsHomeworkTab = document.getElementById('btn-ins-homework-tab');
+  DOM.insHomeworkSection = document.getElementById('ins-homework-section');
+  DOM.insHomeworkTableBody = document.getElementById('ins-homework-table-body');
+  DOM.insHomeworkCardsMobile = document.getElementById('ins-homework-cards-mobile');
 
   DOM.modalAnnouncement = document.getElementById('modal-announcement');
   DOM.modalAnnouncementTitle = document.getElementById('modal-announcement-title');
@@ -701,6 +705,7 @@ function initApp() {
   if (DOM.btnInsStudentsTab) DOM.btnInsStudentsTab.addEventListener('click', () => switchInstructorTab('students'));
   if (DOM.btnInsLiveTab) DOM.btnInsLiveTab.addEventListener('click', () => switchInstructorTab('live'));
   if (DOM.btnInsAnnouncementsTab) DOM.btnInsAnnouncementsTab.addEventListener('click', () => switchInstructorTab('announcements'));
+  if (DOM.btnInsHomeworkTab) DOM.btnInsHomeworkTab.addEventListener('click', () => switchInstructorTab('homework'));
   if (DOM.btnNewLiveSession) DOM.btnNewLiveSession.addEventListener('click', () => openLiveSessionModal());
   if (DOM.btnSubmitLiveSession) DOM.btnSubmitLiveSession.addEventListener('click', submitLiveSession);
   if (DOM.btnCancelLiveSession) DOM.btnCancelLiveSession.addEventListener('click', closeLiveSessionModal);
@@ -2069,6 +2074,7 @@ function selectPlayerLesson(lesson, mIdx, lIdx) {
   
   // Limpiar recursos
   DOM.playerResourcesList.innerHTML = '';
+  loadLessonHomeworkState(activeCourse, lesson);
   
   // Configurar recursos/documentos de apoyo
   let resourcesHtml = '';
@@ -3773,6 +3779,7 @@ function switchInstructorTab(tab) {
   if (DOM.btnInsStudentsTab) DOM.btnInsStudentsTab.classList.remove('active');
   if (DOM.btnInsLiveTab) DOM.btnInsLiveTab.classList.remove('active');
   if (DOM.btnInsAnnouncementsTab) DOM.btnInsAnnouncementsTab.classList.remove('active');
+  if (DOM.btnInsHomeworkTab) DOM.btnInsHomeworkTab.classList.remove('active');
 
   if (DOM.insCoursesSection) {
     DOM.insCoursesSection.classList.remove('active');
@@ -3789,6 +3796,10 @@ function switchInstructorTab(tab) {
   if (DOM.insAnnouncementsSection) {
     DOM.insAnnouncementsSection.classList.remove('active');
     DOM.insAnnouncementsSection.style.display = 'none';
+  }
+  if (DOM.insHomeworkSection) {
+    DOM.insHomeworkSection.classList.remove('active');
+    DOM.insHomeworkSection.style.display = 'none';
   }
 
   if (tab === 'courses') {
@@ -3818,6 +3829,13 @@ function switchInstructorTab(tab) {
       DOM.insAnnouncementsSection.style.display = 'block';
     }
     loadInstructorAnnouncements();
+  } else if (tab === 'homework') {
+    if (DOM.btnInsHomeworkTab) DOM.btnInsHomeworkTab.classList.add('active');
+    if (DOM.insHomeworkSection) {
+      DOM.insHomeworkSection.classList.add('active');
+      DOM.insHomeworkSection.style.display = 'block';
+    }
+    loadInstructorHomeworkSubmissions();
   }
 }
 
@@ -6232,4 +6250,232 @@ async function deleteAnnouncementHandler(id, title) {
   }
 }
 window.deleteAnnouncementHandler = deleteAnnouncementHandler;
+
+// ==================== ENTREGAS DE TAREAS (PDF Y GOOGLE DRIVE) ====================
+let currentLessonSubmission = null;
+
+async function loadLessonHomeworkState(course, lesson) {
+  const statusBox = document.getElementById('homework-existing-status');
+  const pdfInput = document.getElementById('homework-pdf-input');
+  const driveInput = document.getElementById('homework-drive-url');
+  const notesInput = document.getElementById('homework-notes');
+
+  currentLessonSubmission = null;
+  if (pdfInput) pdfInput.value = '';
+  if (driveInput) driveInput.value = '';
+  if (notesInput) notesInput.value = '';
+  if (statusBox) {
+    statusBox.style.display = 'none';
+    statusBox.innerHTML = '';
+  }
+
+  if (!currentUser || !course || !lesson || !statusBox) return;
+
+  try {
+    const list = await db.getHomeworkSubmissions({
+      userId: currentUser.id,
+      courseId: course.id,
+      lessonId: lesson.id
+    });
+    const sub = list && list[0] ? list[0] : null;
+    if (!sub) return;
+
+    currentLessonSubmission = sub;
+    if (driveInput && sub.drive_url) driveInput.value = sub.drive_url;
+    if (notesInput && sub.notes) notesInput.value = sub.notes;
+
+    const dateStr = sub.submitted_at ? new Date(sub.submitted_at).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' }) : '';
+    const isGraded = sub.status === 'graded' && sub.grade;
+
+    statusBox.style.display = 'block';
+    statusBox.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;">
+        <strong style="color:#34d399;"><i class="fas fa-check-circle"></i> Tarea enviada (${dateStr})</strong>
+        ${isGraded
+          ? `<span class="badge badge-success">Calificación: ${sub.grade}</span>`
+          : `<span class="badge" style="background:rgba(245,158,11,0.15);color:#f59e0b;border:1px solid rgba(245,158,11,0.3);">Pendiente de revisión</span>`}
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px;">
+        ${sub.pdf_url ? `<a href="${sub.pdf_url}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm"><i class="fas fa-file-pdf" style="color:#ef4444;"></i> Ver PDF (${sub.pdf_name || 'Archivo'})</a>` : ''}
+        ${sub.drive_url ? `<a href="${sub.drive_url}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm"><i class="fab fa-google-drive" style="color:#34d399;"></i> Ver Video en Drive</a>` : ''}
+      </div>
+      ${sub.instructor_feedback ? `<p style="margin:10px 0 0 0;font-size:0.86rem;color:var(--text-primary);"><strong>Retroalimentación:</strong> ${sub.instructor_feedback}</p>` : ''}
+    `;
+  } catch (e) {
+    console.warn('No se pudo cargar estado de tarea:', e);
+  }
+}
+
+async function submitLessonHomework() {
+  if (!currentUser || !activeCourse || !activeLesson) {
+    alert('Debes iniciar sesión y tener una clase abierta para enviar tu tarea.');
+    return;
+  }
+
+  const pdfInput = document.getElementById('homework-pdf-input');
+  const driveInput = document.getElementById('homework-drive-url');
+  const notesInput = document.getElementById('homework-notes');
+  const btn = document.getElementById('btn-submit-homework');
+
+  const file = pdfInput && pdfInput.files ? pdfInput.files[0] : null;
+  const driveUrl = driveInput ? driveInput.value.trim() : '';
+  const notes = notesInput ? notesInput.value.trim() : '';
+
+  if (!file && !driveUrl && !(currentLessonSubmission && currentLessonSubmission.pdf_url)) {
+    alert('Sube un archivo PDF o pega el enlace de tu video en Google Drive.');
+    return;
+  }
+
+  try {
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Enviando...';
+    }
+
+    let pdfUrl = currentLessonSubmission ? (currentLessonSubmission.pdf_url || '') : '';
+    let pdfName = currentLessonSubmission ? (currentLessonSubmission.pdf_name || '') : '';
+
+    if (file) {
+      const uploaded = await db.uploadHomeworkPdf(file, currentUser.id, activeCourse.id, activeLesson.id);
+      pdfUrl = uploaded.publicUrl;
+      pdfName = uploaded.fileName;
+    }
+
+    await db.saveHomeworkSubmission({
+      id: currentLessonSubmission ? currentLessonSubmission.id : undefined,
+      user_id: currentUser.id,
+      student_name: currentUser.fullName || currentUser.username || 'Estudiante',
+      student_email: currentUser.email || '',
+      course_id: activeCourse.id,
+      course_title: activeCourse.title || '',
+      lesson_id: activeLesson.id,
+      lesson_title: activeLesson.title || '',
+      pdf_url: pdfUrl,
+      pdf_name: pdfName,
+      drive_url: driveUrl,
+      notes
+    });
+
+    alert('¡Tarea enviada con éxito!');
+    await loadLessonHomeworkState(activeCourse, activeLesson);
+  } catch (err) {
+    console.error('Error al enviar tarea:', err);
+    alert('No se pudo enviar la tarea: ' + (err.message || err));
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fas fa-paper-plane"></i> Enviar Tarea';
+    }
+  }
+}
+window.submitLessonHomework = submitLessonHomework;
+
+async function loadInstructorHomeworkSubmissions() {
+  const tbody = DOM.insHomeworkTableBody;
+  const cardsMobile = DOM.insHomeworkCardsMobile;
+  if (!tbody) return;
+
+  tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:25px;color:var(--text-secondary);"><i class="fas fa-spinner fa-spin"></i> Cargando entregas...</td></tr>`;
+
+  try {
+    const [allSubs, allCourses] = await Promise.all([
+      db.getHomeworkSubmissions(),
+      db.getCourses()
+    ]);
+
+    const myCourses = (allCourses || []).filter(c => isOwnedByCurrentInstructor(c.instructor));
+    const myCourseIds = new Set(myCourses.map(c => c.id));
+    const isAdmin = currentUser && (currentUser.role === 'admin' || currentUser.id === 'admin');
+    const subs = isAdmin ? (allSubs || []) : (allSubs || []).filter(s => myCourseIds.has(s.course_id));
+
+    if (subs.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:30px;color:var(--text-secondary);">Aún no hay tareas entregadas.</td></tr>`;
+      if (cardsMobile) cardsMobile.innerHTML = `<p style="text-align:center;padding:20px;color:var(--text-secondary);">Aún no hay tareas entregadas.</p>`;
+      return;
+    }
+
+    let rowsHtml = '';
+    let cardsHtml = '';
+
+    subs.forEach(sub => {
+      const dateStr = sub.submitted_at ? new Date(sub.submitted_at).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+      const safeName = (sub.student_name || 'Estudiante').replace(/'/g, "\\'");
+      const safeGrade = (sub.grade || '').replace(/'/g, "\\'");
+      const safeFeedback = (sub.instructor_feedback || '').replace(/'/g, "\\'");
+      const gradeBadge = sub.status === 'graded' && sub.grade
+        ? `<span class="badge badge-success">${sub.grade}</span>`
+        : `<span class="badge" style="background:rgba(245,158,11,0.15);color:#f59e0b;border:1px solid rgba(245,158,11,0.3);">Pendiente</span>`;
+
+      const linksHtml = `
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          ${sub.pdf_url ? `<a href="${sub.pdf_url}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm"><i class="fas fa-file-pdf" style="color:#ef4444;"></i> PDF</a>` : ''}
+          ${sub.drive_url ? `<a href="${sub.drive_url}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm"><i class="fab fa-google-drive" style="color:#34d399;"></i> Drive</a>` : ''}
+        </div>
+      `;
+
+      rowsHtml += `
+        <tr>
+          <td>${dateStr}</td>
+          <td>
+            <strong>${sub.student_name || 'Estudiante'}</strong>
+            <div style="font-size:0.76rem;color:var(--text-secondary);">${sub.student_email || ''}</div>
+          </td>
+          <td>
+            <strong>${sub.course_title || 'Curso'}</strong>
+            <div style="font-size:0.78rem;color:var(--text-secondary);">${sub.lesson_title || ''}</div>
+            ${sub.notes ? `<div style="font-size:0.76rem;color:var(--text-secondary);font-style:italic;margin-top:2px;">"${sub.notes}"</div>` : ''}
+          </td>
+          <td>${linksHtml}</td>
+          <td>${gradeBadge}</td>
+          <td style="text-align:right;">
+            <button type="button" class="btn btn-primary btn-sm" onclick="gradeHomeworkHandler('${sub.id}', '${safeName}', '${safeGrade}', '${safeFeedback}')">
+              <i class="fas fa-check"></i> Calificar
+            </button>
+          </td>
+        </tr>
+      `;
+
+      cardsHtml += `
+        <div class="ins-student-card">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+            <div>
+              <strong>${sub.student_name || 'Estudiante'}</strong>
+              <div style="font-size:0.78rem;color:var(--text-secondary);">${sub.course_title || ''} · ${sub.lesson_title || ''}</div>
+            </div>
+            ${gradeBadge}
+          </div>
+          ${sub.notes ? `<p style="font-size:0.82rem;color:var(--text-secondary);margin:8px 0;">"${sub.notes}"</p>` : ''}
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;">
+            ${linksHtml}
+            <button type="button" class="btn btn-primary btn-sm" onclick="gradeHomeworkHandler('${sub.id}', '${safeName}', '${safeGrade}', '${safeFeedback}')">
+              <i class="fas fa-check"></i> Calificar
+            </button>
+          </div>
+        </div>
+      `;
+    });
+
+    tbody.innerHTML = rowsHtml;
+    if (cardsMobile) cardsMobile.innerHTML = cardsHtml;
+  } catch (err) {
+    console.error('Error al cargar entregas:', err);
+    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:25px;color:var(--danger-color);">Error al cargar entregas: ${err.message}</td></tr>`;
+  }
+}
+window.loadInstructorHomeworkSubmissions = loadInstructorHomeworkSubmissions;
+
+window.gradeHomeworkHandler = async function(id, studentName, currentGrade, currentFeedback) {
+  const grade = prompt(`Calificación para ${studentName} (ej. 10, 95/100, Aprobado):`, currentGrade || '10');
+  if (grade === null) return;
+  const feedback = prompt(`Comentarios / retroalimentación para ${studentName} (opcional):`, currentFeedback || '');
+  if (feedback === null) return;
+
+  try {
+    await db.gradeHomeworkSubmission(id, grade, feedback);
+    alert('¡Calificación guardada!');
+    await loadInstructorHomeworkSubmissions();
+  } catch (err) {
+    alert('Error al guardar calificación: ' + (err.message || err));
+  }
+};
 
