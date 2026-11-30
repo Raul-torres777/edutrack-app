@@ -2143,6 +2143,7 @@ function selectPlayerLesson(lesson, mIdx, lIdx) {
   // Limpiar recursos
   DOM.playerResourcesList.innerHTML = '';
   loadLessonHomeworkState(activeCourse, lesson);
+  loadLessonInstructorReply(activeCourse, lesson);
   
   // Configurar recursos/documentos de apoyo
   let resourcesHtml = '';
@@ -6783,7 +6784,7 @@ async function loadInstructorFeedbacks() {
     });
 
     if (feedbacks.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;padding:30px;color:var(--text-secondary);">Aún no hay evaluaciones de clases registradas.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:30px;color:var(--text-secondary);">Aún no hay evaluaciones de clases registradas.</td></tr>`;
       if (cardsMobile) cardsMobile.innerHTML = `<p style="text-align:center;padding:20px;color:var(--text-secondary);">Aún no hay evaluaciones registradas.</p>`;
       return;
     }
@@ -6803,6 +6804,12 @@ async function loadInstructorFeedbacks() {
       const starsCount = Math.max(1, Math.min(5, parseInt(fb.rating || 5, 10)));
       const starsHtml = '<span style="color:#f59e0b;">' + '★'.repeat(starsCount) + '</span>' +
                         '<span style="color:var(--text-secondary);opacity:0.4;">' + '★'.repeat(5 - starsCount) + '</span>';
+      const safeName = studentName.replace(/'/g, "\\'");
+      const safeReply = (fb.instructor_reply || '').replace(/'/g, "\\'").replace(/\n/g, ' ');
+      const replyBlock = fb.instructor_reply
+        ? `<div style="font-size:0.82rem;color:#34d399;margin-top:6px;padding:6px 10px;border-radius:6px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.25);"><strong>Tu respuesta:</strong> ${fb.instructor_reply}</div>`
+        : '';
+      const replyBtn = `<button type="button" class="btn ${fb.instructor_reply ? 'btn-secondary' : 'btn-primary'} btn-sm" onclick="replyLessonFeedbackHandler('${fb.id}', '${safeName}', '${safeReply}')"><i class="fas fa-reply"></i> ${fb.instructor_reply ? 'Editar' : 'Responder'}</button>`;
 
       rowsHtml += `
         <tr>
@@ -6819,7 +6826,9 @@ async function loadInstructorFeedbacks() {
           <td>
             <div style="font-size:0.88rem;color:var(--text-primary);"><strong>Aprendizaje:</strong> ${fb.summary || '—'}</div>
             ${fb.comments ? `<div style="font-size:0.82rem;color:var(--text-secondary);margin-top:4px;"><strong>Dudas / Comentarios:</strong> ${fb.comments}</div>` : ''}
+            ${replyBlock}
           </td>
+          <td style="text-align:right;white-space:nowrap;">${replyBtn}</td>
         </tr>
       `;
 
@@ -6834,6 +6843,8 @@ async function loadInstructorFeedbacks() {
           </div>
           <p style="font-size:0.85rem;color:var(--text-primary);margin:8px 0 4px 0;"><strong>Aprendizaje:</strong> ${fb.summary || '—'}</p>
           ${fb.comments ? `<p style="font-size:0.82rem;color:var(--text-secondary);margin:0;"><strong>Dudas:</strong> ${fb.comments}</p>` : ''}
+          ${replyBlock}
+          <div style="margin-top:10px;display:flex;justify-content:flex-end;">${replyBtn}</div>
         </div>
       `;
     });
@@ -6842,8 +6853,46 @@ async function loadInstructorFeedbacks() {
     if (cardsMobile) cardsMobile.innerHTML = cardsHtml;
   } catch (err) {
     console.error('Error al cargar evaluaciones:', err);
-    tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;padding:25px;color:var(--danger-color);">Error al cargar evaluaciones: ${err.message}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:25px;color:var(--danger-color);">Error al cargar evaluaciones: ${err.message}</td></tr>`;
   }
 }
 window.loadInstructorFeedbacks = loadInstructorFeedbacks;
+
+window.replyLessonFeedbackHandler = async function(feedbackId, studentName, currentReply) {
+  const reply = prompt(`Respuesta para ${studentName}:`, currentReply || '');
+  if (reply === null) return;
+  if (!reply.trim()) {
+    alert('Escribe una respuesta antes de guardar.');
+    return;
+  }
+  try {
+    await db.replyToLessonFeedback(feedbackId, reply);
+    alert('¡Respuesta enviada al alumno!');
+    await loadInstructorFeedbacks();
+  } catch (err) {
+    alert('Error al guardar respuesta (verifica la columna instructor_reply en Supabase): ' + (err.message || err));
+  }
+};
+
+async function loadLessonInstructorReply(course, lesson) {
+  const box = document.getElementById('player-instructor-reply-box');
+  if (!box) return;
+  box.style.display = 'none';
+  box.innerHTML = '';
+
+  if (!currentUser || !course || !lesson) return;
+  try {
+    const feedbacks = await db.getCourseLessonFeedbacks(course.id, currentUser.id);
+    const match = (feedbacks || []).find(fb => fb.lesson_id === lesson.id && fb.instructor_reply);
+    if (!match) return;
+
+    box.style.display = 'block';
+    box.innerHTML = `
+      <div style="font-size:0.86rem;color:#34d399;font-weight:600;margin-bottom:4px;">
+        <i class="fas fa-reply"></i> Respuesta del Instructor a tu duda:
+      </div>
+      <div style="font-size:0.9rem;color:var(--text-primary);white-space:pre-line;">${match.instructor_reply}</div>
+    `;
+  } catch (e) {}
+}
 

@@ -937,6 +937,41 @@ export const db = {
     return combined;
   },
 
+  async replyToLessonFeedback(feedbackId, replyText) {
+    const cleanReply = (replyText || '').trim();
+    const updates = {
+      instructor_reply: cleanReply,
+      replied_at: new Date().toISOString()
+    };
+
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (key && key.startsWith('edutrack_feedbacks_')) {
+          const items = JSON.parse(localStorage.getItem(key) || '[]');
+          if (Array.isArray(items)) {
+            let changed = false;
+            const updated = items.map(item => {
+              if (item.id === feedbackId) {
+                changed = true;
+                return { ...item, ...updates };
+              }
+              return item;
+            });
+            if (changed) localStorage.setItem(key, JSON.stringify(updated));
+          }
+        }
+      }
+    } catch (e) {}
+
+    const { error } = await supabase
+      .from('lesson_feedbacks')
+      .update(updates)
+      .eq('id', feedbackId);
+    if (error) throw error;
+    return true;
+  },
+
   // --- EXÁMENES (AISLADO POR USUARIO) ---
 
   async getQuizResults(userId) {
