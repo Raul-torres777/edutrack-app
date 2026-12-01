@@ -133,7 +133,7 @@ export const db = {
   },
 
   async updateUserRole(userId, newRole) {
-    if (!['instructor', 'student', 'admin'].includes(newRole)) throw new Error('Rol no válido.');
+    if (!['instructor', 'student', 'admin', 'coordinator'].includes(newRole)) throw new Error('Rol no válido.');
 
     try {
       const { data, error } = await supabase

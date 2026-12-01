@@ -1,4 +1,4 @@
-import { db } from './db.js?v=2038';
+import { db } from './db.js?v=2043';
 
 // Asegurar que las funciones de live_sessions existan en db aún si el navegador cacheó db.js
 if (!db.saveLiveSession) {
@@ -1096,14 +1096,20 @@ function setupAuthenticatedUI() {
 
   const isAdmin = currentUser.role === 'admin' || currentUser.id === 'admin';
   const isInstructor = currentUser.role === 'instructor';
+  const isCoordinator = currentUser.role === 'coordinator';
 
   // Mostrar u ocultar pestañas según rol
-  if (isAdmin || isInstructor) {
+  if (isAdmin || isInstructor || isCoordinator) {
     if (DOM.navigationTabs) DOM.navigationTabs.style.display = 'flex';
-    // Tab instructor: visible para instructores y admins
-    if (DOM.tabInstructor) DOM.tabInstructor.style.display = '';
-    // Tab admin: solo visible para admins
-    if (DOM.tabAdmin) DOM.tabAdmin.style.display = isAdmin ? '' : 'none';
+    // Tab instructor: visible para instructores y admins (oculto para coordinador)
+    if (DOM.tabInstructor) DOM.tabInstructor.style.display = (isAdmin || isInstructor) ? '' : 'none';
+    // Tab admin / coordinación: visible para admins y coordinadores
+    if (DOM.tabAdmin) {
+      DOM.tabAdmin.style.display = (isAdmin || isCoordinator) ? '' : 'none';
+      DOM.tabAdmin.innerHTML = isCoordinator
+        ? '<i class="fas fa-user-check"></i> Coordinación'
+        : '<i class="fas fa-shield-alt"></i> Admin';
+    }
   } else {
     // Estudiantes no ven navegación de rol
     if (DOM.navigationTabs) DOM.navigationTabs.style.display = 'none';
@@ -1135,6 +1141,7 @@ function switchRole(role) {
 
   const isAdmin = currentUser.role === 'admin' || currentUser.id === 'admin';
   const isInstructor = currentUser.role === 'instructor';
+  const isCoordinator = currentUser.role === 'coordinator';
 
   // Seguridad: verificar que el usuario tiene permiso para la vista solicitada
   if (role === 'instructor' && !isInstructor && !isAdmin) {
@@ -1142,8 +1149,8 @@ function switchRole(role) {
     switchRole('student');
     return;
   }
-  if (role === 'admin' && !isAdmin) {
-    alert('Acceso no autorizado. Solo administradores.');
+  if (role === 'admin' && !isAdmin && !isCoordinator) {
+    alert('Acceso no autorizado. Solo administradores o coordinadores.');
     switchRole('student');
     return;
   }
@@ -1174,7 +1181,8 @@ function navigateToDashboard() {
 function navigateToDashboardInternal() {
   if (!currentUser) return;
   const isAdmin = currentUser.role === 'admin' || currentUser.id === 'admin';
-  if (isAdmin) {
+  const isCoordinator = currentUser.role === 'coordinator';
+  if (isAdmin || isCoordinator) {
     currentRole = 'admin';
     if (DOM.tabAdmin) DOM.tabAdmin.classList.add('active');
     if (DOM.tabStudent) DOM.tabStudent.classList.remove('active');
@@ -1261,7 +1269,7 @@ async function submitLogin() {
     setupAuthenticatedUI();
     
     const isAdmin = user.role === 'admin' || user.id === 'admin';
-    if (isAdmin) {
+    if (isAdmin || user.role === 'coordinator') {
       switchRole('admin');
     } else if (user.role === 'instructor') {
       switchRole('instructor');
@@ -3466,11 +3474,23 @@ async function loadAdminPanel() {
     `;
   }
 
-  // --- Lista de administradores activos ---
-  renderAdminList(allAdminUsers.filter(u => u.role === 'admin'));
+  const isCoordinator = currentUser && currentUser.role === 'coordinator';
+  const visibleUsers = isCoordinator
+    ? allAdminUsers.filter(u => u.role === 'student')
+    : allAdminUsers;
 
-  // --- Tabla de todos los usuarios ---
-  renderAdminUsersTable(allAdminUsers);
+  // --- Lista de administradores activos ---
+  const adminsSection = document.getElementById('admin-admins-list');
+  if (isCoordinator) {
+    if (adminsSection) {
+      adminsSection.innerHTML = '<p style="color: var(--text-secondary); font-size: 0.9rem;"><i class="fas fa-user-check" style="color:#06b6d4;margin-right:6px;"></i> Modo <strong>Coordinador</strong>: puedes reiniciar el avance individual de los estudiantes.</p>';
+    }
+  } else {
+    renderAdminList(allAdminUsers.filter(u => u.role === 'admin'));
+  }
+
+  // --- Tabla de usuarios ---
+  renderAdminUsersTable(visibleUsers);
 
   // --- Buscador ---
   const searchInput = document.getElementById('admin-user-search');
@@ -3478,12 +3498,12 @@ async function loadAdminPanel() {
     searchInput.oninput = function() {
       const q = this.value.toLowerCase().trim();
       const filtered = q
-        ? allAdminUsers.filter(u =>
-            (u.username || '').toLowerCase().includes(q) ||
+        ? visibleUsers.filter(u =>
+            (u.fullName || u.username || '').toLowerCase().includes(q) ||
             (u.email || '').toLowerCase().includes(q) ||
             (u.phone || '').includes(q)
           )
-        : allAdminUsers;
+        : visibleUsers;
       renderAdminUsersTable(filtered);
     };
   }
@@ -3525,6 +3545,7 @@ function renderAdminUsersTable(users) {
 
   const ROLE_LABELS = {
     admin: '<span class="badge" style="background:rgba(99,102,241,0.15);color:#6366f1;border:1px solid rgba(99,102,241,0.3);"><i class="fas fa-shield-alt"></i> Admin</span>',
+    coordinator: '<span class="badge" style="background:rgba(6,182,212,0.15);color:#06b6d4;border:1px solid rgba(6,182,212,0.3);"><i class="fas fa-user-check"></i> Coordinador</span>',
     instructor: '<span class="badge badge-success"><i class="fas fa-chalkboard-teacher"></i> Instructor</span>',
     student: '<span class="badge" style="background:rgba(245,158,11,0.15);color:#f59e0b;border:1px solid rgba(245,158,11,0.3);"><i class="fas fa-user-graduate"></i> Estudiante</span>'
   };
@@ -3549,7 +3570,18 @@ function renderAdminUsersTable(users) {
     let actions = '';
     let cardActions = '';
 
-    if (isProtected) {
+    const viewerIsCoordinator = currentUser && currentUser.role === 'coordinator';
+
+    if (viewerIsCoordinator) {
+      actions = `
+        <button type="button" class="btn btn-warning btn-sm" onclick="event.stopPropagation(); adminResetStudentProgress('${user.id}', '${safeName}')" style="padding:4px 10px;font-size:0.75rem;" title="Reiniciar Avance del alumno">
+          <i class="fas fa-undo"></i> Avance
+        </button>`;
+      cardActions = `
+        <button type="button" class="btn btn-warning btn-sm" onclick="event.stopPropagation(); adminResetStudentProgress('${user.id}', '${safeName}')">
+          <i class="fas fa-undo"></i> Avance
+        </button>`;
+    } else if (isProtected) {
       actions = '<span style="color:var(--text-secondary);font-size:0.8rem;"><i class="fas fa-lock"></i> Super Admin</span>';
       cardActions = '<span style="color:var(--text-secondary);font-size:0.8rem;"><i class="fas fa-lock"></i> Super Admin protegido</span>';
     } else if (user.role === 'admin') {
@@ -3569,12 +3601,18 @@ function renderAdminUsersTable(users) {
         </button>`;
     } else {
       const isIns = user.role === 'instructor';
+      const isCoord = user.role === 'coordinator';
       const insBtn = `
         <button type="button" class="btn ${isIns ? 'btn-secondary' : 'btn-primary'} btn-sm" onclick="event.stopPropagation(); adminToggleInstructor('${user.id}', event)" style="padding:4px 10px;font-size:0.75rem;margin-right:6px;" title="${isIns ? 'Cambiar a Estudiante' : 'Hacer Instructor'}">
           <i class="fas fa-chalkboard-teacher"></i> ${isIns ? 'Quitar Instructor' : 'Hacer Instructor'}
         </button>`;
+      const coordBtn = `
+        <button type="button" class="btn btn-secondary btn-sm" onclick="event.stopPropagation(); adminToggleCoordinator('${user.id}', event)" style="padding:4px 10px;font-size:0.75rem;margin-right:6px;${isCoord ? 'border-color:#06b6d4;color:#06b6d4;' : ''}" title="${isCoord ? 'Quitar Coordinador' : 'Hacer Coordinador'}">
+          <i class="fas fa-user-check"></i> ${isCoord ? 'Quitar Coord.' : 'Coordinador'}
+        </button>`;
       actions = `
         ${insBtn}
+        ${coordBtn}
         <button type="button" class="btn btn-success btn-sm" onclick="event.stopPropagation(); adminPromoteUser('${user.id}', event)" style="padding:4px 10px;font-size:0.75rem;" title="Hacer Admin">
           <i class="fas fa-user-shield"></i> Hacer Admin
         </button>
@@ -3583,6 +3621,7 @@ function renderAdminUsersTable(users) {
         </button>`;
       cardActions = `
         ${insBtn}
+        ${coordBtn}
         <button type="button" class="btn btn-success btn-sm" onclick="event.stopPropagation(); adminPromoteUser('${user.id}', event)">
           <i class="fas fa-user-shield"></i> Hacer Admin
         </button>
@@ -3788,11 +3827,45 @@ window.adminDemoteUser = async function(userId, evt) {
   });
 };
 
+window.adminToggleCoordinator = async function(userId, evt) {
+  if (evt && typeof evt.stopPropagation === 'function') evt.stopPropagation();
+  const user = (allAdminUsers || []).find(u => u.id === userId);
+  if (!user) return;
+  const name = user.fullName || user.username || 'Usuario';
+  const isCurrentlyCoord = user.role === 'coordinator';
+  const nextRole = isCurrentlyCoord ? 'student' : 'coordinator';
+
+  openConfirmActionModal({
+    title: isCurrentlyCoord ? 'Quitar rol de Coordinador' : 'Asignar rol de Coordinador',
+    iconClass: 'fas fa-user-check',
+    iconColor: '#06b6d4',
+    message: isCurrentlyCoord
+      ? `¿Quitar el rol de Coordinador a "${name}" y regresarlo a Estudiante?`
+      : `¿Convertir a "${name}" en Coordinador?`,
+    details: isCurrentlyCoord
+      ? 'Dejará de ver la pestaña de Coordinación.'
+      : 'Podrá ver la lista de estudiantes y reiniciar el avance individual por alumno, pero NO podrá cambiar roles, editar cursos ni reiniciar el avance global.',
+    confirmText: isCurrentlyCoord ? 'Quitar rol' : 'Hacer Coordinador',
+    confirmBtnClass: isCurrentlyCoord ? 'btn-danger' : 'btn-primary',
+    onConfirm: async () => {
+      try {
+        await db.updateUserRole(userId, nextRole);
+      } catch (err) {
+        console.warn('Error actualizando rol de coordinador:', err);
+      }
+      user.role = nextRole;
+      alert(isCurrentlyCoord ? `✅ "${name}" ahora es Estudiante.` : `✅ "${name}" ahora es Coordinador.`);
+      if (typeof loadAdminPanel === 'function') await loadAdminPanel();
+    }
+  });
+};
+
 let pendingResetProgressState = null;
 
 window.adminResetStudentProgress = async function(userId, userName) {
-  if (currentRole !== 'admin' && currentUser?.role !== 'admin') {
-    alert('Acceso restringido: Únicamente los administradores pueden reiniciar el avance de un estudiante.');
+  const canResetIndividual = currentRole === 'admin' || currentUser?.role === 'admin' || currentUser?.role === 'coordinator';
+  if (!canResetIndividual) {
+    alert('Acceso restringido: Únicamente administradores o coordinadores pueden reiniciar el avance de un estudiante.');
     return;
   }
 
