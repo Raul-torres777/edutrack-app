@@ -3628,16 +3628,11 @@ function renderAdminUsersTable(users) {
         </button>`;
     }
 
-    const matHtml = user.matricula
-      ? `<div style="font-size:0.75rem;color:var(--primary-color);font-family:monospace;margin-top:2px;"><i class="fas fa-id-card"></i> ${escapeChatHtml(user.matricula)}</div>`
-      : '';
-
     // ── Fila de tabla (desktop) ──
     rows += `
       <tr>
         <td style="padding: 16px 24px;">
           <strong style="color:var(--text-primary); font-size:0.95rem;">${name}</strong>
-          ${matHtml}
         </td>
         <td style="padding: 16px 24px; color:var(--text-secondary); font-size:0.9rem; white-space:nowrap;">${user.email || '—'}</td>
         <td style="padding: 16px 24px; color:var(--text-secondary); font-size:0.9rem; white-space:nowrap;">${user.phone || '—'}</td>
@@ -3653,7 +3648,6 @@ function renderAdminUsersTable(users) {
           <div class="admin-user-card-avatar">${initial}</div>
           <div style="flex:1; min-width:0;">
             <div class="admin-user-card-name">${name}</div>
-            ${matHtml}
             <div class="admin-user-card-role">${roleLabel}</div>
           </div>
         </div>
