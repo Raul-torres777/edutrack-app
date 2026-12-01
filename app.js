@@ -3584,47 +3584,23 @@ function renderAdminUsersTable(users) {
     } else if (isProtected) {
       actions = '<span style="color:var(--text-secondary);font-size:0.8rem;"><i class="fas fa-lock"></i> Super Admin</span>';
       cardActions = '<span style="color:var(--text-secondary);font-size:0.8rem;"><i class="fas fa-lock"></i> Super Admin protegido</span>';
-    } else if (user.role === 'admin') {
-      actions = `
-        <button type="button" class="btn btn-danger btn-sm" onclick="event.stopPropagation(); adminDemoteUser('${user.id}', event)" style="padding:4px 10px;font-size:0.75rem;" title="Quitar Admin">
-          <i class="fas fa-user-minus"></i> Quitar Admin
-        </button>
-        <button type="button" class="btn btn-warning btn-sm" onclick="event.stopPropagation(); adminResetStudentProgress('${user.id}', '${safeName}')" style="padding:4px 8px;font-size:0.75rem;margin-left:6px;" title="Reiniciar Avance para pruebas">
-          <i class="fas fa-undo"></i> Avance
-        </button>`;
-      cardActions = `
-        <button type="button" class="btn btn-danger btn-sm" onclick="event.stopPropagation(); adminDemoteUser('${user.id}', event)">
-          <i class="fas fa-user-minus"></i> Quitar Admin
-        </button>
-        <button type="button" class="btn btn-warning btn-sm" onclick="event.stopPropagation(); adminResetStudentProgress('${user.id}', '${safeName}')">
-          <i class="fas fa-undo"></i> Avance
-        </button>`;
     } else {
-      const isIns = user.role === 'instructor';
-      const isCoord = user.role === 'coordinator';
-      const insBtn = `
-        <button type="button" class="btn ${isIns ? 'btn-secondary' : 'btn-primary'} btn-sm" onclick="event.stopPropagation(); adminToggleInstructor('${user.id}', event)" style="padding:4px 10px;font-size:0.75rem;margin-right:6px;" title="${isIns ? 'Cambiar a Estudiante' : 'Hacer Instructor'}">
-          <i class="fas fa-chalkboard-teacher"></i> ${isIns ? 'Quitar Instructor' : 'Hacer Instructor'}
-        </button>`;
-      const coordBtn = `
-        <button type="button" class="btn btn-secondary btn-sm" onclick="event.stopPropagation(); adminToggleCoordinator('${user.id}', event)" style="padding:4px 10px;font-size:0.75rem;margin-right:6px;${isCoord ? 'border-color:#06b6d4;color:#06b6d4;' : ''}" title="${isCoord ? 'Quitar Coordinador' : 'Hacer Coordinador'}">
-          <i class="fas fa-user-check"></i> ${isCoord ? 'Quitar Coord.' : 'Coordinador'}
-        </button>`;
+      const roleSelect = `
+        <select class="form-control" onclick="event.stopPropagation();" onchange="adminChangeUserRole('${user.id}', this.value, this)" style="padding:5px 10px;font-size:0.78rem;height:auto;min-width:128px;width:auto;">
+          <option value="student" ${user.role === 'student' ? 'selected' : ''}>Estudiante</option>
+          <option value="instructor" ${user.role === 'instructor' ? 'selected' : ''}>Instructor</option>
+          <option value="coordinator" ${user.role === 'coordinator' ? 'selected' : ''}>Coordinador</option>
+          <option value="admin" ${user.role === 'admin' ? 'selected' : ''}>Administrador</option>
+        </select>`;
       actions = `
-        ${insBtn}
-        ${coordBtn}
-        <button type="button" class="btn btn-success btn-sm" onclick="event.stopPropagation(); adminPromoteUser('${user.id}', event)" style="padding:4px 10px;font-size:0.75rem;" title="Hacer Admin">
-          <i class="fas fa-user-shield"></i> Hacer Admin
-        </button>
-        <button type="button" class="btn btn-warning btn-sm" onclick="event.stopPropagation(); adminResetStudentProgress('${user.id}', '${safeName}')" style="padding:4px 8px;font-size:0.75rem;margin-left:6px;" title="Reiniciar Avance para pruebas">
-          <i class="fas fa-undo"></i> Avance
-        </button>`;
+        <div style="display:inline-flex;align-items:center;gap:6px;">
+          ${roleSelect}
+          <button type="button" class="btn btn-warning btn-sm" onclick="event.stopPropagation(); adminResetStudentProgress('${user.id}', '${safeName}')" style="padding:5px 10px;font-size:0.78rem;" title="Reiniciar Avance para pruebas">
+            <i class="fas fa-undo"></i> Avance
+          </button>
+        </div>`;
       cardActions = `
-        ${insBtn}
-        ${coordBtn}
-        <button type="button" class="btn btn-success btn-sm" onclick="event.stopPropagation(); adminPromoteUser('${user.id}', event)">
-          <i class="fas fa-user-shield"></i> Hacer Admin
-        </button>
+        ${roleSelect}
         <button type="button" class="btn btn-warning btn-sm" onclick="event.stopPropagation(); adminResetStudentProgress('${user.id}', '${safeName}')">
           <i class="fas fa-undo"></i> Avance
         </button>`;
@@ -3734,6 +3710,70 @@ window.executePendingConfirmAction = async function() {
       okBtn.textContent = origText;
     }
   }
+};
+
+window.adminChangeUserRole = function(userId, nextRole, selectEl) {
+  if (userId === 'admin') {
+    alert('No se puede modificar el rol del Super Administrador del sistema.');
+    return;
+  }
+  const user = (allAdminUsers || []).find(u => u.id === userId);
+  if (!user || !nextRole || user.role === nextRole) return;
+  const previousRole = user.role || 'student';
+  if (selectEl) selectEl.value = previousRole;
+
+  const name = user.fullName || user.username || 'Usuario';
+  const roleMeta = {
+    student: {
+      label: 'Estudiante',
+      icon: 'fas fa-user-graduate',
+      color: '#f59e0b',
+      btnClass: 'btn-secondary',
+      details: 'Tendrá acceso únicamente al panel de estudiante y sus cursos asignados.'
+    },
+    instructor: {
+      label: 'Instructor',
+      icon: 'fas fa-chalkboard-teacher',
+      color: 'var(--primary-color)',
+      btnClass: 'btn-primary',
+      details: 'Podrá crear y administrar sus propios cursos, clases en vivo, tareas, retroalimentación y chat con sus alumnos.'
+    },
+    coordinator: {
+      label: 'Coordinador',
+      icon: 'fas fa-user-check',
+      color: '#06b6d4',
+      btnClass: 'btn-primary',
+      details: 'Podrá ver la lista de estudiantes y reiniciar el avance individual por alumno, sin cambiar roles ni editar cursos.'
+    },
+    admin: {
+      label: 'Administrador',
+      icon: 'fas fa-user-shield',
+      color: '#10b981',
+      btnClass: 'btn-success',
+      details: 'Podrá gestionar roles de usuario, crear cursos y ver todos los paneles (excepto el reinicio global de pruebas).'
+    }
+  };
+  const meta = roleMeta[nextRole] || roleMeta.student;
+
+  openConfirmActionModal({
+    title: `Cambiar rol a ${meta.label}`,
+    iconClass: meta.icon,
+    iconColor: meta.color,
+    message: `¿Cambiar el perfil de "${name}" a ${meta.label}?`,
+    details: meta.details,
+    confirmText: `Asignar ${meta.label}`,
+    confirmBtnClass: meta.btnClass,
+    onConfirm: async () => {
+      try {
+        await db.updateUserRole(userId, nextRole);
+      } catch (err) {
+        console.warn('Error actualizando rol:', err);
+      }
+      user.role = nextRole;
+      alert(`✅ "${name}" ahora tiene el perfil de ${meta.label}.`);
+      if (typeof loadAdminPanel === 'function') await loadAdminPanel();
+    }
+  });
 };
 
 window.adminToggleInstructor = async function(userId, evt) {
