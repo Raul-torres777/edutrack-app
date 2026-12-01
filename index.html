@@ -1609,10 +1609,41 @@
     </div>
   </div>
 
+  <!-- MODAL: REINICIAR AVANCE DE ESTUDIANTE -->
+  <div class="modal-overlay" id="modal-reset-progress">
+    <div class="modal-content" style="max-width: 480px;">
+      <div class="modal-header">
+        <h3><i class="fas fa-undo-alt" style="color: #f59e0b;"></i> Reiniciar Avance</h3>
+        <button type="button" class="modal-close-btn"><i class="fas fa-times"></i></button>
+      </div>
+      <div class="modal-body">
+        <p style="color: var(--text-primary); font-size: 0.94rem; margin-bottom: 14px;">
+          Selecciona qué curso deseas reiniciar para <strong id="reset-progress-student-name">el estudiante</strong>:
+        </p>
+        <div class="form-group" style="margin-bottom: 14px;">
+          <label for="reset-progress-course-select"><strong>Curso a reiniciar</strong></label>
+          <select id="reset-progress-course-select" class="form-control">
+            <option value="__all__">TODOS los cursos (reinicio general)</option>
+          </select>
+        </div>
+        <div style="padding: 10px 12px; border-radius: 10px; background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.28); font-size: 0.82rem; color: var(--text-secondary); line-height: 1.45;">
+          <strong style="color: #f59e0b;"><i class="fas fa-exclamation-triangle"></i> Se reiniciarán:</strong> lecciones vistas, formularios respondidos, tareas entregadas y calificaciones.<br>
+          <span style="opacity: 0.9;">Su cuenta, contraseña y cursos asignados se mantienen intactos.</span>
+        </div>
+      </div>
+      <div class="modal-footer" style="display: flex; justify-content: flex-end; gap: 10px;">
+        <button type="button" class="btn btn-secondary modal-close-btn">Cancelar</button>
+        <button type="button" class="btn btn-danger" id="btn-confirm-reset-progress" onclick="confirmAdminResetProgress()">
+          <i class="fas fa-undo-alt"></i> Reiniciar Avance
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- HTML5 Canvas Oculto para exportación del certificado en alta definición -->
   <canvas id="cert-canvas" style="display: none;" width="2000" height="1414"></canvas>
 
   <!-- Custom App Logic -->
-  <script type="module" src="app.js?v=2038"></script>
+  <script type="module" src="app.js?v=2039"></script>
 </body>
 </html>

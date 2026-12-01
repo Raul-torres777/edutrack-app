@@ -3698,6 +3698,8 @@ window.adminDemoteUser = async function(userId, evt) {
   }
 };
 
+let pendingResetProgressState = null;
+
 window.adminResetStudentProgress = async function(userId, userName) {
   if (currentRole !== 'admin' && currentUser?.role !== 'admin') {
     alert('Acceso restringido: Únicamente los administradores pueden reiniciar el avance de un estudiante.');
@@ -3705,58 +3707,87 @@ window.adminResetStudentProgress = async function(userId, userName) {
   }
 
   let courses = [];
+  let users = [];
   try {
-    courses = await db.getCourses();
-  } catch (e) {
-    courses = [];
+    [courses, users] = await Promise.all([
+      db.getCourses().catch(() => []),
+      db.getUsers().catch(() => [])
+    ]);
+  } catch (e) {}
+
+  const student = (users || []).find(u => u.id === userId);
+  const assignedIds = Array.isArray(student?.assignedCourses) ? student.assignedCourses : [];
+
+  const modal = document.getElementById('modal-reset-progress');
+  const nameEl = document.getElementById('reset-progress-student-name');
+  const selectEl = document.getElementById('reset-progress-course-select');
+
+  if (!modal || !selectEl) return;
+
+  if (nameEl) nameEl.textContent = userName || 'el estudiante';
+
+  const sortedCourses = [...(courses || [])].sort((a, b) => {
+    const aAsg = assignedIds.includes(a.id) ? 0 : 1;
+    const bAsg = assignedIds.includes(b.id) ? 0 : 1;
+    if (aAsg !== bAsg) return aAsg - bAsg;
+    return (a.title || '').localeCompare(b.title || '');
+  });
+
+  selectEl.innerHTML = [
+    `<option value="__all__">TODOS los cursos (reinicio general)</option>`,
+    ...sortedCourses.map(c => {
+      const tag = assignedIds.includes(c.id) ? ' (Asignado)' : '';
+      return `<option value="${c.id}">${escapeChatHtml(c.title)}${tag}</option>`;
+    })
+  ].join('');
+
+  pendingResetProgressState = { userId, userName, courses: sortedCourses };
+  modal.classList.add('active');
+};
+
+window.confirmAdminResetProgress = async function() {
+  if (!pendingResetProgressState) return;
+  const { userId, userName, courses } = pendingResetProgressState;
+  const modal = document.getElementById('modal-reset-progress');
+  const selectEl = document.getElementById('reset-progress-course-select');
+  const btn = document.getElementById('btn-confirm-reset-progress');
+
+  const val = selectEl ? selectEl.value : '__all__';
+  const targetCourseId = val === '__all__' ? null : val;
+  const selectedCourse = (courses || []).find(c => c.id === targetCourseId);
+  const targetCourseTitle = targetCourseId
+    ? `el curso "${selectedCourse ? selectedCourse.title : targetCourseId}"`
+    : 'TODOS los cursos';
+
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Reiniciando...';
   }
 
-  let targetCourseId = null;
-  let targetCourseTitle = 'TODOS los cursos';
-
-  if (courses && courses.length > 0) {
-    const menuLines = courses.map((c, idx) => `${idx + 1}. ${c.title}`).join('\n');
-    const choice = prompt(
-      `¿Qué avance deseas reiniciar para "${userName}"?\n\n` +
-      `0. TODOS los cursos (reinicio general)\n` +
-      `${menuLines}\n\n` +
-      `Escribe el número de la opción:`,
-      '0'
-    );
-    if (choice === null) return;
-
-    const num = parseInt(choice.trim(), 10);
-    if (Number.isNaN(num) || num < 0 || num > courses.length) {
-      alert('Opción no válida. Operación cancelada.');
-      return;
-    }
-
-    if (num > 0) {
-      const selected = courses[num - 1];
-      targetCourseId = selected.id;
-      targetCourseTitle = `el curso "${selected.title}"`;
+  try {
+    await db.resetUserCourseProgress(userId, targetCourseId);
+    if (modal) modal.classList.remove('active');
+    pendingResetProgressState = null;
+    alert(`✅ El avance de "${userName}" en ${targetCourseTitle} ha sido reiniciado a 0%.`);
+  } catch (resetError) {
+    console.error('[ADMIN RESET] ❌ Error durante el reset:', resetError);
+    alert(`❌ Hubo un error al reiniciar el avance: ${resetError.message || resetError}`);
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fas fa-undo-alt"></i> Reiniciar Avance';
     }
   }
 
-  if (confirm(`¿Deseas reiniciar ÚNICAMENTE las lecciones vistas, formularios respondidos, tareas entregadas y notas de "${userName}" en ${targetCourseTitle}?\n\n(Su cuenta, contraseña, cursos asignados y el avance en otras materias NO se borrarán).`)) {
-    try {
-      await db.resetUserCourseProgress(userId, targetCourseId);
-      alert(`✅ El avance de "${userName}" en ${targetCourseTitle} ha sido reiniciado a 0%.`);
-    } catch (resetError) {
-      console.error('[ADMIN RESET] ❌ Error durante el reset:', resetError);
-      alert(`❌ Hubo un error al reiniciar el avance: ${resetError.message || resetError}`);
+  if (currentUser && (currentUser.id === userId || currentUser.email === userId || currentUser.email === 'raultorresrios@hotmail.com')) {
+    if (activeCourse && (!targetCourseId || activeCourse.id === targetCourseId)) {
+      await loadPlayerCourseData(activeCourse.id);
     }
-    
-    if (currentUser && (currentUser.id === userId || currentUser.email === userId || currentUser.email === 'raultorresrios@hotmail.com')) {
-      if (activeCourse && (!targetCourseId || activeCourse.id === targetCourseId)) {
-        await loadPlayerCourseData(activeCourse.id);
-      }
-    }
-
-    if (typeof loadAdminPanel === 'function' && currentRole === 'admin') await loadAdminPanel();
-    if (typeof loadInstructorStudentsTable === 'function' && currentRole === 'instructor') await loadInstructorStudentsTable();
-    if (typeof loadStudentDashboard === 'function' && currentRole === 'student') await loadStudentDashboard();
   }
+
+  if (typeof loadAdminPanel === 'function' && currentRole === 'admin') await loadAdminPanel();
+  if (typeof loadInstructorStudentsTable === 'function' && currentRole === 'instructor') await loadInstructorStudentsTable();
+  if (typeof loadStudentDashboard === 'function' && currentRole === 'student') await loadStudentDashboard();
 };
 
 window.adminResetAllStudentsProgress = async function() {
