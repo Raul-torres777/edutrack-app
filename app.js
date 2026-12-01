@@ -1,4 +1,4 @@
-import { db } from './db.js?v=2000';
+import { db } from './db.js?v=2036';
 
 // Asegurar que las funciones de live_sessions existan en db aún si el navegador cacheó db.js
 if (!db.saveLiveSession) {
@@ -219,6 +219,12 @@ let activeLessonIndex = 0;
 let activeStudentCategory = 'Todos';
 let activeInstructorCategory = 'Todos';
 let selectedCategory = 'Programación';
+let chatRealtimeChannel = null;
+let cachedChatMessages = [];
+let cachedChatUsers = [];
+let cachedChatCourses = [];
+let activeStudentChatPartnerId = null;
+let activeInstructorChatStudentId = null;
 
 let quizState = {
   courseId: null,
@@ -7521,13 +7527,6 @@ async function loadLessonInstructorReply(course, lesson) {
 }
 
 // === CHAT PRIVADO 1 A 1 (OPCIÓN A) Y SEGUIMIENTO DE DUDAS (OPCIÓN C) ===
-let chatRealtimeChannel = null;
-let cachedChatMessages = [];
-let cachedChatUsers = [];
-let cachedChatCourses = [];
-let activeStudentChatPartnerId = null;
-let activeInstructorChatStudentId = null;
-
 function escapeChatHtml(str) {
   return String(str || '')
     .replace(/&/g, '&amp;')
