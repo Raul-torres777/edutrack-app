@@ -3630,6 +3630,69 @@ function renderAdminUsersTable(users) {
   if (cardsList) cardsList.innerHTML = cards;
 }
 
+let pendingConfirmActionCallback = null;
+
+function openConfirmActionModal({
+  title = 'Confirmar acción',
+  iconClass = 'fas fa-shield-alt',
+  iconColor = 'var(--primary-color)',
+  message = '',
+  details = '',
+  confirmText = 'Confirmar',
+  confirmBtnClass = 'btn-primary',
+  onConfirm
+}) {
+  const modal = document.getElementById('modal-confirm-action');
+  const titleEl = document.getElementById('confirm-action-title');
+  const msgEl = document.getElementById('confirm-action-message');
+  const detailsEl = document.getElementById('confirm-action-details');
+  const okBtn = document.getElementById('btn-confirm-action-ok');
+  if (!modal || !okBtn) return;
+
+  if (titleEl) titleEl.innerHTML = `<i class="${iconClass}" style="color: ${iconColor};"></i> ${escapeChatHtml(title)}`;
+  if (msgEl) msgEl.textContent = message;
+  if (detailsEl) {
+    if (details) {
+      detailsEl.textContent = details;
+      detailsEl.style.display = 'block';
+    } else {
+      detailsEl.style.display = 'none';
+      detailsEl.textContent = '';
+    }
+  }
+  okBtn.className = `btn ${confirmBtnClass}`;
+  okBtn.textContent = confirmText;
+  okBtn.disabled = false;
+
+  pendingConfirmActionCallback = typeof onConfirm === 'function' ? onConfirm : null;
+  modal.classList.add('active');
+}
+
+window.executePendingConfirmAction = async function() {
+  const modal = document.getElementById('modal-confirm-action');
+  const okBtn = document.getElementById('btn-confirm-action-ok');
+  const cb = pendingConfirmActionCallback;
+  if (!cb) {
+    if (modal) modal.classList.remove('active');
+    return;
+  }
+  const origText = okBtn ? okBtn.textContent : 'Confirmar';
+  if (okBtn) {
+    okBtn.disabled = true;
+    okBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Procesando...';
+  }
+  try {
+    await cb();
+    if (modal) modal.classList.remove('active');
+    pendingConfirmActionCallback = null;
+  } finally {
+    if (okBtn) {
+      okBtn.disabled = false;
+      okBtn.textContent = origText;
+    }
+  }
+};
+
 window.adminToggleInstructor = async function(userId, evt) {
   if (evt && typeof evt.stopPropagation === 'function') evt.stopPropagation();
   const user = (allAdminUsers || []).find(u => u.id === userId);
@@ -3638,19 +3701,29 @@ window.adminToggleInstructor = async function(userId, evt) {
   const isCurrentlyIns = user.role === 'instructor';
   const nextRole = isCurrentlyIns ? 'student' : 'instructor';
 
-  const confirmMsg = isCurrentlyIns
-    ? `¿Quitar el rol de Instructor a "${name}" y regresarlo a Estudiante?`
-    : `¿Convertir a "${name}" en Instructor?\n\nPodrá crear y administrar sus propios cursos, clases en vivo, anuncios, tareas y ver la Retroalimentación Magisterial de sus clases.`;
-  if (!confirm(confirmMsg)) return;
-
-  try {
-    await db.updateUserRole(userId, nextRole);
-  } catch (err) {
-    console.warn('Error actualizando rol de instructor:', err);
-  }
-  user.role = nextRole;
-  alert(isCurrentlyIns ? `✅ "${name}" ahora es Estudiante.` : `✅ "${name}" ahora es Instructor.`);
-  if (typeof loadAdminPanel === 'function') await loadAdminPanel();
+  openConfirmActionModal({
+    title: isCurrentlyIns ? 'Quitar rol de Instructor' : 'Asignar rol de Instructor',
+    iconClass: 'fas fa-chalkboard-teacher',
+    iconColor: isCurrentlyIns ? '#f59e0b' : 'var(--primary-color)',
+    message: isCurrentlyIns
+      ? `¿Quitar el rol de Instructor a "${name}" y regresarlo a Estudiante?`
+      : `¿Convertir a "${name}" en Instructor?`,
+    details: isCurrentlyIns
+      ? 'Dejará de tener acceso al Panel del Instructor y volverá a ver únicamente su panel de estudiante.'
+      : 'Podrá crear y administrar sus propios cursos, clases en vivo, anuncios, tareas y ver la Retroalimentación Magisterial de sus clases.',
+    confirmText: isCurrentlyIns ? 'Quitar rol' : 'Convertir en Instructor',
+    confirmBtnClass: isCurrentlyIns ? 'btn-danger' : 'btn-primary',
+    onConfirm: async () => {
+      try {
+        await db.updateUserRole(userId, nextRole);
+      } catch (err) {
+        console.warn('Error actualizando rol de instructor:', err);
+      }
+      user.role = nextRole;
+      alert(isCurrentlyIns ? `✅ "${name}" ahora es Estudiante.` : `✅ "${name}" ahora es Instructor.`);
+      if (typeof loadAdminPanel === 'function') await loadAdminPanel();
+    }
+  });
 };
 
 window.adminPromoteUser = async function(userId, evt) {
@@ -3659,19 +3732,25 @@ window.adminPromoteUser = async function(userId, evt) {
   if (!user) return;
   const name = user.fullName || user.username || 'Usuario';
 
-  if (!confirm(`¿Promover a "${name}" como Administrador?\n\nPodrá gestionar roles de usuario, crear cursos y ver todos los paneles.`)) return;
-
-  try {
-    await db.updateUserRole(userId, 'admin');
-    user.role = 'admin';
-    alert(`✅ "${name}" ahora es Administrador.`);
-    if (typeof loadAdminPanel === 'function') await loadAdminPanel();
-  } catch (err) {
-    console.error('Error al promover usuario:', err);
-    user.role = 'admin';
-    alert(`✅ "${name}" ahora es Administrador.`);
-    if (typeof loadAdminPanel === 'function') await loadAdminPanel();
-  }
+  openConfirmActionModal({
+    title: 'Promover a Administrador',
+    iconClass: 'fas fa-user-shield',
+    iconColor: '#10b981',
+    message: `¿Promover a "${name}" como Administrador?`,
+    details: 'Podrá gestionar roles de usuario, crear cursos y ver todos los paneles.',
+    confirmText: 'Promover a Admin',
+    confirmBtnClass: 'btn-success',
+    onConfirm: async () => {
+      try {
+        await db.updateUserRole(userId, 'admin');
+      } catch (err) {
+        console.error('Error al promover usuario:', err);
+      }
+      user.role = 'admin';
+      alert(`✅ "${name}" ahora es Administrador.`);
+      if (typeof loadAdminPanel === 'function') await loadAdminPanel();
+    }
+  });
 };
 
 window.adminDemoteUser = async function(userId, evt) {
@@ -3684,18 +3763,25 @@ window.adminDemoteUser = async function(userId, evt) {
   if (!user) return;
   const name = user.fullName || user.username || 'Usuario';
 
-  if (!confirm(`¿Quitar los permisos de Administrador a "${name}"?\n\nVolverá a ser Estudiante.`)) return;
-
-  try {
-    await db.updateUserRole(userId, 'student');
-    user.role = 'student';
-    alert(`ℹ️ "${name}" ya no tiene permisos de Administrador.`);
-    if (typeof loadAdminPanel === 'function') await loadAdminPanel();
-  } catch (err) {
-    console.error('Error al quitar permisos de admin:', err);
-    user.role = 'student';
-    alert(`ℹ️ "${name}" ya no tiene permisos de Administrador.`);
-  }
+  openConfirmActionModal({
+    title: 'Quitar permisos de Administrador',
+    iconClass: 'fas fa-user-minus',
+    iconColor: '#f59e0b',
+    message: `¿Quitar los permisos de Administrador a "${name}"?`,
+    details: 'Volverá a tener rol de Estudiante y perderá acceso a la gestión de roles y paneles administrativos.',
+    confirmText: 'Quitar permisos',
+    confirmBtnClass: 'btn-danger',
+    onConfirm: async () => {
+      try {
+        await db.updateUserRole(userId, 'student');
+      } catch (err) {
+        console.error('Error al quitar permisos de admin:', err);
+      }
+      user.role = 'student';
+      alert(`ℹ️ "${name}" ya no tiene permisos de Administrador.`);
+      if (typeof loadAdminPanel === 'function') await loadAdminPanel();
+    }
+  });
 };
 
 let pendingResetProgressState = null;

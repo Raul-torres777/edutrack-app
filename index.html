@@ -1640,10 +1640,28 @@
     </div>
   </div>
 
+  <!-- MODAL REUTILIZABLE DE CONFIRMACIÓN -->
+  <div class="modal-overlay" id="modal-confirm-action">
+    <div class="modal-content" style="max-width: 460px;">
+      <div class="modal-header">
+        <h3 id="confirm-action-title"><i class="fas fa-shield-alt" style="color: var(--primary-color);"></i> Confirmar acción</h3>
+        <button type="button" class="modal-close-btn"><i class="fas fa-times"></i></button>
+      </div>
+      <div class="modal-body">
+        <p id="confirm-action-message" style="color: var(--text-primary); font-size: 0.96rem; font-weight: 600; margin-bottom: 10px;"></p>
+        <div id="confirm-action-details" style="padding: 10px 12px; border-radius: 10px; background: var(--bg-tertiary); border: 1px solid var(--border-color); font-size: 0.84rem; color: var(--text-secondary); line-height: 1.45; display: none;"></div>
+      </div>
+      <div class="modal-footer" style="display: flex; justify-content: flex-end; gap: 10px;">
+        <button type="button" class="btn btn-secondary modal-close-btn">Cancelar</button>
+        <button type="button" class="btn btn-primary" id="btn-confirm-action-ok" onclick="executePendingConfirmAction()">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
   <!-- HTML5 Canvas Oculto para exportación del certificado en alta definición -->
   <canvas id="cert-canvas" style="display: none;" width="2000" height="1414"></canvas>
 
   <!-- Custom App Logic -->
-  <script type="module" src="app.js?v=2039"></script>
+  <script type="module" src="app.js?v=2040"></script>
 </body>
 </html>
