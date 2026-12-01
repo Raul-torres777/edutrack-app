@@ -580,7 +580,7 @@
         <div class="section-header" style="margin-top: 30px;">
           <h3><i class="fas fa-users" style="color: var(--primary-color); margin-right: 8px;"></i> Gestión de Usuarios</h3>
           <div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
-            <button class="btn btn-secondary btn-sm" onclick="adminResetAllStudentsProgress()" title="Reiniciar avance de todos los estudiantes para realizar pruebas">
+            <button class="btn btn-secondary btn-sm" id="btn-admin-reset-all-progress" style="display: none;" onclick="adminResetAllStudentsProgress()" title="Reiniciar avance de todos los estudiantes para realizar pruebas">
               <i class="fas fa-undo" style="color: var(--warning-color);"></i> Reiniciar Avance (Pruebas)
             </button>
             <div class="search-bar-container">
@@ -1658,10 +1658,36 @@
     </div>
   </div>
 
+  <!-- MODAL PROTEGIDO: REINICIO GLOBAL DE PRUEBAS (SOLO SUPER ADMIN) -->
+  <div class="modal-overlay" id="modal-reset-all-progress">
+    <div class="modal-content" style="max-width: 480px;">
+      <div class="modal-header">
+        <h3><i class="fas fa-exclamation-triangle" style="color: #ef4444;"></i> Reinicio Global de Pruebas</h3>
+        <button type="button" class="modal-close-btn"><i class="fas fa-times"></i></button>
+      </div>
+      <div class="modal-body">
+        <div style="padding: 12px; border-radius: 10px; background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.35); color: var(--text-primary); font-size: 0.88rem; line-height: 1.45; margin-bottom: 14px;">
+          <strong style="color: #ef4444;">Atención:</strong> Esta acción reiniciará a <strong>0%</strong> el avance, formularios, exámenes, tareas entregadas y certificados de <strong>TODOS los estudiantes</strong>.<br>
+          <span style="color: var(--text-secondary); font-size: 0.82rem;">Las cuentas de usuario, contraseñas y cursos no se borrarán.</span>
+        </div>
+        <div class="form-group">
+          <label for="reset-all-confirm-input">Escribe <strong>REINICIAR TODO</strong> para habilitar el botón:</label>
+          <input type="text" id="reset-all-confirm-input" class="form-control" placeholder="REINICIAR TODO" autocomplete="off" oninput="validateResetAllInput()">
+        </div>
+      </div>
+      <div class="modal-footer" style="display: flex; justify-content: flex-end; gap: 10px;">
+        <button type="button" class="btn btn-secondary modal-close-btn">Cancelar</button>
+        <button type="button" class="btn btn-danger" id="btn-confirm-reset-all" onclick="confirmAdminResetAllProgress()" disabled>
+          <i class="fas fa-trash-restore"></i> Confirmar Reinicio Global
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- HTML5 Canvas Oculto para exportación del certificado en alta definición -->
   <canvas id="cert-canvas" style="display: none;" width="2000" height="1414"></canvas>
 
   <!-- Custom App Logic -->
-  <script type="module" src="app.js?v=2041"></script>
+  <script type="module" src="app.js?v=2042"></script>
 </body>
 </html>

@@ -3425,6 +3425,10 @@ window.filterInstructorCategory = function(category) {
 let allAdminUsers = [];
 
 async function loadAdminPanel() {
+  const btnResetAll = document.getElementById('btn-admin-reset-all-progress');
+  if (btnResetAll) {
+    btnResetAll.style.display = (currentUser && currentUser.id === 'admin') ? 'inline-flex' : 'none';
+  }
   try {
     allAdminUsers = await db.getUsers();
   } catch (e) {
@@ -3876,13 +3880,43 @@ window.confirmAdminResetProgress = async function() {
   if (typeof loadStudentDashboard === 'function' && currentRole === 'student') await loadStudentDashboard();
 };
 
-window.adminResetAllStudentsProgress = async function() {
-  if (currentRole !== 'admin' && currentUser?.role !== 'admin') {
-    alert('Acceso restringido: Únicamente los administradores pueden reiniciar el avance global.');
+window.adminResetAllStudentsProgress = function() {
+  if (!currentUser || currentUser.id !== 'admin') {
+    alert('Acceso restringido: Únicamente el Super Administrador principal puede reiniciar el avance global.');
     return;
   }
-  if (confirm('⚠️ ATENCIÓN DE PRUEBAS:\n\n¿Estás seguro de reiniciar el avance de TODOS los estudiantes en el sistema? Esto dejará el progreso de todos los cursos a 0% para poder realizar pruebas nuevamente.')) {
+  const modal = document.getElementById('modal-reset-all-progress');
+  const input = document.getElementById('reset-all-confirm-input');
+  const btn = document.getElementById('btn-confirm-reset-all');
+  if (input) input.value = '';
+  if (btn) btn.disabled = true;
+  if (modal) modal.classList.add('active');
+};
+
+window.validateResetAllInput = function() {
+  const input = document.getElementById('reset-all-confirm-input');
+  const btn = document.getElementById('btn-confirm-reset-all');
+  if (!input || !btn) return;
+  btn.disabled = input.value.trim() !== 'REINICIAR TODO';
+};
+
+window.confirmAdminResetAllProgress = async function() {
+  if (!currentUser || currentUser.id !== 'admin') {
+    alert('Acceso restringido: Únicamente el Super Administrador principal puede ejecutar esta acción.');
+    return;
+  }
+  const input = document.getElementById('reset-all-confirm-input');
+  const btn = document.getElementById('btn-confirm-reset-all');
+  const modal = document.getElementById('modal-reset-all-progress');
+  if (!input || input.value.trim() !== 'REINICIAR TODO') return;
+
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Reiniciando...';
+  }
+  try {
     await db.resetAllStudentsProgress();
+    if (modal) modal.classList.remove('active');
     alert('✅ Todo el avance de los estudiantes ha sido reiniciado a 0%.');
     if (activeCourse) {
       await loadPlayerCourseData(activeCourse.id);
@@ -3890,6 +3924,13 @@ window.adminResetAllStudentsProgress = async function() {
     if (typeof loadStudentDashboard === 'function' && currentRole === 'student') await loadStudentDashboard();
     if (typeof loadAdminPanel === 'function' && currentRole === 'admin') await loadAdminPanel();
     if (typeof loadInstructorStudentsTable === 'function' && currentRole === 'instructor') await loadInstructorStudentsTable();
+  } catch (err) {
+    alert('❌ Error al reiniciar el avance global: ' + (err.message || err));
+  } finally {
+    if (btn) {
+      btn.innerHTML = '<i class="fas fa-trash-restore"></i> Confirmar Reinicio Global';
+      btn.disabled = true;
+    }
   }
 };
 
