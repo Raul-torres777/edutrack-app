@@ -10,6 +10,7 @@
   --accent-color: #e4e4e7;
   --accent-hover: #a1a1aa;
   --accent-gradient: linear-gradient(135deg, #27272a 0%, #09090b 100%);
+  --primary-color: #3b82f6;
   --success-color: #10b981;
   --warning-color: #f59e0b;
   --danger-color: #ef4444;
@@ -33,6 +34,7 @@ body.light-theme {
   --accent-color: #18181b;
   --accent-hover: #000000;
   --accent-gradient: linear-gradient(135deg, #27272a 0%, #09090b 100%);
+  --primary-color: #2563eb;
   --border-color: rgba(0, 0, 0, 0.08);
   --glass-bg: rgba(255, 255, 255, 0.8);
   --glass-border: rgba(0, 0, 0, 0.05);
@@ -2081,7 +2083,7 @@ body.light-theme .assigned-course-badge {
 
 .category-filter-btn {
   background: var(--bg-secondary);
-  color: var(--text-secondary);
+  color: var(--text-primary);
   border: 1px solid var(--border-color);
   padding: 8px 18px;
   border-radius: 30px;
@@ -2092,20 +2094,20 @@ body.light-theme .assigned-course-badge {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .category-filter-btn:hover {
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--bg-tertiary);
   color: var(--text-primary);
-  border-color: rgba(255, 255, 255, 0.15);
+  border-color: var(--text-secondary);
 }
 
 .category-filter-btn.active {
   background: var(--primary-color);
   color: #ffffff;
   border-color: var(--primary-color);
-  box-shadow: 0 4px 12px rgba(255, 255, 255, 0.35);
+  font-weight: 600;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.28);
 }
 
 /* --- DROPDOWN DE CATEGORÍAS PERSONALIZADO --- */
