@@ -126,7 +126,7 @@
             <span class="announcement-pill-badge" id="student-announcements-badge" style="display: none;">0</span>
           </button>
           <button class="student-subtab" id="btn-subtab-homework" onclick="switchStudentSubtab('homework')">
-            <i class="fas fa-tasks"></i> Mis Tareas
+            <i class="fas fa-tasks"></i> Tareas & Dudas
             <span class="announcement-pill-badge" id="student-homework-badge" style="display: none;">0</span>
           </button>
         </div>
@@ -227,13 +227,22 @@
         <!-- Subsección 4: Mis Tareas y Retroalimentación -->
         <div id="subview-student-homework" class="student-subview" style="display: none;">
           <div class="section-header" style="flex-direction: column; align-items: flex-start; gap: 6px; margin-bottom: 18px;">
-            <h2>Mis Tareas y Retroalimentación</h2>
-            <p style="color: var(--text-secondary); font-size: 0.9rem; margin: 0;">Consulta tus tareas enviadas, calificaciones finales por materia y comentarios de tus instructores.</p>
+            <h2>Mis Tareas y Dudas</h2>
+            <p style="color: var(--text-secondary); font-size: 0.9rem; margin: 0;">Consulta tus tareas enviadas, calificaciones finales por materia y respuestas de tus instructores.</p>
           </div>
           <div class="category-filters-container" id="student-homework-filters" style="margin-bottom: 20px;"></div>
           <div id="student-final-grades-summary" style="display: none; margin-bottom: 24px;"></div>
           <div id="student-homework-grid" style="display: flex; flex-direction: column; gap: 24px;">
             <!-- Dinámico -->
+          </div>
+
+          <div id="student-qna-section" style="margin-top: 32px; padding-top: 24px; border-top: 1px solid var(--border-color);">
+            <h3 style="font-size: 1.1rem; margin-bottom: 14px; color: var(--text-primary); display: flex; align-items: center; gap: 8px;">
+              <i class="fas fa-comments" style="color: #60a5fa;"></i> Mis Dudas y Respuestas del Instructor
+            </h3>
+            <div id="student-qna-list" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px;">
+              <!-- Dinámico -->
+            </div>
           </div>
         </div>
       </section>
@@ -1525,6 +1534,6 @@
   <canvas id="cert-canvas" style="display: none;" width="2000" height="1414"></canvas>
 
   <!-- Custom App Logic -->
-  <script type="module" src="app.js?v=2033"></script>
+  <script type="module" src="app.js?v=2034"></script>
 </body>
 </html>

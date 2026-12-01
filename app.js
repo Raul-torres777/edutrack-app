@@ -6863,6 +6863,23 @@ async function notifyStudentAboutHomework(sub, type, grade, feedback) {
   }
 }
 
+function getSeenReplyIds(userId) {
+  try {
+    const raw = localStorage.getItem(`edutrack_seen_replies_${userId}`);
+    return new Set(raw ? JSON.parse(raw) : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function markRepliesAsSeen(userId, replyIds) {
+  try {
+    const seen = getSeenReplyIds(userId);
+    (replyIds || []).forEach(id => seen.add(id));
+    localStorage.setItem(`edutrack_seen_replies_${userId}`, JSON.stringify(Array.from(seen)));
+  } catch {}
+}
+
 async function renderStudentHomeworkNotificationBanner() {
   const banner = document.getElementById('student-homework-alert-banner');
   const badgeEl = document.getElementById('student-homework-badge');
@@ -6873,13 +6890,23 @@ async function renderStudentHomeworkNotificationBanner() {
   }
 
   try {
-    const subs = await db.getHomeworkSubmissions({ userId: currentUser.id });
+    const [subs, allFeedbacks, allCourses] = await Promise.all([
+      db.getHomeworkSubmissions({ userId: currentUser.id }),
+      db.getAllLessonFeedbacks().catch(() => []),
+      db.getCourses().catch(() => [])
+    ]);
     const needsRev = (subs || []).filter(s => s.status === 'needs_revision');
     const gradedWithFeedback = (subs || []).filter(s => s.status === 'graded' && s.instructor_feedback);
 
+    const seenSet = getSeenReplyIds(currentUser.id);
+    const unreadReplies = (allFeedbacks || []).filter(
+      fb => fb.user_id === currentUser.id && fb.instructor_reply && !seenSet.has(fb.id)
+    );
+
+    const totalAlertCount = needsRev.length + unreadReplies.length;
     if (badgeEl) {
-      if (needsRev.length > 0) {
-        badgeEl.textContent = needsRev.length;
+      if (totalAlertCount > 0) {
+        badgeEl.textContent = totalAlertCount;
         badgeEl.style.display = 'inline-flex';
       } else {
         badgeEl.style.display = 'none';
@@ -6888,7 +6915,30 @@ async function renderStudentHomeworkNotificationBanner() {
 
     if (!banner) return;
 
-    if (needsRev.length > 0) {
+    if (unreadReplies.length > 0) {
+      const firstReply = unreadReplies[0];
+      const courseObj = (allCourses || []).find(c => c.id === firstReply.course_id);
+      let lessonTitle = 'Clase';
+      if (courseObj && courseObj.modules) {
+        courseObj.modules.forEach(m => {
+          const found = (m.lessons || []).find(l => l.id === firstReply.lesson_id);
+          if (found) lessonTitle = found.title;
+        });
+      }
+      banner.style.display = 'block';
+      banner.innerHTML = `
+        <div onclick="switchStudentSubtab('homework')" style="cursor:pointer;padding:14px 18px;border-radius:12px;background:rgba(59,130,246,0.12);border:1px solid rgba(59,130,246,0.35);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+          <div style="display:flex;align-items:center;gap:12px;">
+            <i class="fas fa-comments" style="color:#60a5fa;font-size:1.25rem;"></i>
+            <div>
+              <strong style="color:var(--text-primary);font-size:0.95rem;">Tu instructor respondió ${unreadReplies.length} duda(s) nueva(s)</strong>
+              <div style="font-size:0.82rem;color:var(--text-secondary);margin-top:2px;">${courseObj ? courseObj.title : ''} · ${lessonTitle}: "${firstReply.instructor_reply}"</div>
+            </div>
+          </div>
+          <span class="btn btn-primary btn-sm">Ver Respuesta</span>
+        </div>
+      `;
+    } else if (needsRev.length > 0) {
       const first = needsRev[0];
       banner.style.display = 'block';
       banner.innerHTML = `
@@ -6900,7 +6950,7 @@ async function renderStudentHomeworkNotificationBanner() {
               <div style="font-size:0.82rem;color:var(--text-secondary);margin-top:2px;">${first.course_title || ''} · ${first.lesson_title || ''}: "${first.instructor_feedback}"</div>
             </div>
           </div>
-          <span class="btn btn-primary btn-sm">Ir a Mis Tareas</span>
+          <span class="btn btn-primary btn-sm">Ir a Tareas & Dudas</span>
         </div>
       `;
     } else if (gradedWithFeedback.length > 0) {
@@ -6915,7 +6965,7 @@ async function renderStudentHomeworkNotificationBanner() {
               <div style="font-size:0.82rem;color:var(--text-secondary);margin-top:2px;">"${latest.instructor_feedback}"</div>
             </div>
           </div>
-          <span class="btn btn-secondary btn-sm">Ver en Mis Tareas</span>
+          <span class="btn btn-secondary btn-sm">Ver en Tareas & Dudas</span>
         </div>
       `;
     }
@@ -6942,11 +6992,65 @@ async function loadStudentHomeworkTab() {
   }
 
   try {
-    const [subs, allCourses, quizResults] = await Promise.all([
+    const [subs, allCourses, quizResults, allFeedbacks] = await Promise.all([
       db.getHomeworkSubmissions({ userId: currentUser.id }),
       db.getCourses(),
-      db.getQuizResults(currentUser.id).catch(() => ({}))
+      db.getQuizResults(currentUser.id).catch(() => ({})),
+      db.getAllLessonFeedbacks().catch(() => [])
     ]);
+
+    const qnaListEl = document.getElementById('student-qna-list');
+    if (qnaListEl) {
+      const myFeedbacks = (allFeedbacks || []).filter(fb => fb.user_id === currentUser.id && (fb.comments || fb.instructor_reply));
+      const repliedIds = myFeedbacks.filter(fb => fb.instructor_reply).map(fb => fb.id);
+      if (repliedIds.length > 0) {
+        markRepliesAsSeen(currentUser.id, repliedIds);
+        const badgeEl = document.getElementById('student-homework-badge');
+        const needsRevCount = (subs || []).filter(s => s.status === 'needs_revision').length;
+        if (badgeEl) {
+          if (needsRevCount > 0) {
+            badgeEl.textContent = needsRevCount;
+            badgeEl.style.display = 'inline-flex';
+          } else {
+            badgeEl.style.display = 'none';
+          }
+        }
+      }
+
+      if (myFeedbacks.length === 0) {
+        qnaListEl.innerHTML = `<p style="grid-column:1/-1;color:var(--text-secondary);font-size:0.86rem;">Aún no has enviado dudas al finalizar tus clases.</p>`;
+      } else {
+        const courseLookup = {};
+        const lessonLookup = {};
+        (allCourses || []).forEach(c => {
+          courseLookup[c.id] = c.title;
+          (c.modules || []).forEach(m => {
+            (m.lessons || []).forEach(l => { lessonLookup[l.id] = l.title; });
+          });
+        });
+
+        qnaListEl.innerHTML = myFeedbacks.map(fb => {
+          const cTitle = courseLookup[fb.course_id] || 'Curso';
+          const lTitle = lessonLookup[fb.lesson_id] || 'Clase';
+          const dateStr = fb.created_at ? new Date(fb.created_at).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+          return `
+            <div style="background:var(--bg-secondary);border:1px solid var(--border-color);border-radius:12px;padding:15px;display:flex;flex-direction:column;gap:8px;">
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+                <div>
+                  <strong style="color:var(--text-primary);font-size:0.94rem;">${cTitle}</strong>
+                  <div style="font-size:0.78rem;color:var(--text-secondary);">${lTitle} · ${dateStr}</div>
+                </div>
+                <span class="badge ${fb.instructor_reply ? 'badge-success' : ''}" style="${!fb.instructor_reply ? 'background:rgba(245,158,11,0.15);color:#f59e0b;border:1px solid rgba(245,158,11,0.3);' : ''}">
+                  ${fb.instructor_reply ? 'Respondida' : 'En espera'}
+                </span>
+              </div>
+              <div style="font-size:0.84rem;color:var(--text-secondary);"><strong>Tu duda:</strong> ${fb.comments || fb.summary || '—'}</div>
+              ${fb.instructor_reply ? `<div style="padding:8px 10px;border-radius:8px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.25);font-size:0.85rem;color:var(--text-primary);"><strong>Respuesta del Instructor:</strong><br>${fb.instructor_reply}</div>` : ''}
+            </div>
+          `;
+        }).join('');
+      }
+    }
 
     const courseMap = {};
     const lessonOrderMap = {};
@@ -7132,6 +7236,8 @@ window.gradeHomeworkHandler = async function(id, studentName, currentGrade, curr
 };
 
 // ==================== VISOR DE EVALUACIONES DE CLASES (INSTRUCTOR) ====================
+let cachedInstructorFeedbacks = [];
+
 async function loadInstructorFeedbacks() {
   const tbody = DOM.insFeedbacksTableBody;
   const cardsMobile = DOM.insFeedbacksCardsMobile;
@@ -7163,6 +7269,17 @@ async function loadInstructorFeedbacks() {
       if (isAdmin) return true;
       const c = courseMap[fb.course_id];
       return c ? isOwnedByCurrentInstructor(c.instructor) : false;
+    });
+    cachedInstructorFeedbacks = feedbacks.map(fb => {
+      const st = userMap[fb.user_id];
+      const co = courseMap[fb.course_id];
+      const le = lessonMap[fb.lesson_id];
+      return {
+        ...fb,
+        studentEmail: st ? (st.email || '') : '',
+        courseTitle: co ? co.title : (fb.course_id || 'Curso'),
+        lessonTitle: le ? le.title : (fb.lesson_id || 'Clase')
+      };
     });
 
     if (feedbacks.length === 0) {
@@ -7240,6 +7357,49 @@ async function loadInstructorFeedbacks() {
 }
 window.loadInstructorFeedbacks = loadInstructorFeedbacks;
 
+async function notifyStudentAboutFeedbackReply(fb, replyText) {
+  if (!fb) return;
+  const title = `💬 Respuesta a tu duda: ${fb.lessonTitle || 'Clase'}`;
+  const bodyText = `${fb.courseTitle || 'CentralEdu'}: ${replyText}`;
+
+  try {
+    await sendAnnouncementPushNotification({
+      title,
+      content: bodyText,
+      category: 'Dudas',
+      target_user_id: fb.user_id
+    });
+  } catch (e) {
+    console.warn('No se pudo enviar push de respuesta a duda:', e);
+  }
+
+  const email = (fb.studentEmail || '').trim().toLowerCase();
+  if (email && email.includes('@') && !email.endsWith('@edutrack.com')) {
+    try {
+      const fallbackUrl = (typeof window !== 'undefined' && window.location)
+        ? (window.location.origin + window.location.pathname)
+        : 'https://raul-torres777.github.io/edutrack-app/';
+      await fetch(ANNOUNCEMENT_EMAIL_WEBHOOK_URL, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          token: ANNOUNCEMENT_EMAIL_TOKEN,
+          title,
+          category: 'Dudas',
+          content: `${bodyText}\n\nEntra a CentralEdu en "Tareas & Dudas" para ver los detalles.`,
+          action_url: fallbackUrl,
+          action_label: 'Ver respuesta en CentralEdu',
+          instructor_name: currentUser ? (currentUser.fullName || currentUser.username) : 'Instructor',
+          recipients: [email]
+        })
+      });
+    } catch (e) {
+      console.warn('No se pudo enviar correo de respuesta a duda:', e);
+    }
+  }
+}
+
 window.replyLessonFeedbackHandler = async function(feedbackId, studentName, currentReply) {
   const reply = prompt(`Respuesta para ${studentName}:`, currentReply || '');
   if (reply === null) return;
@@ -7249,7 +7409,9 @@ window.replyLessonFeedbackHandler = async function(feedbackId, studentName, curr
   }
   try {
     await db.replyToLessonFeedback(feedbackId, reply);
-    alert('¡Respuesta enviada al alumno!');
+    const fb = cachedInstructorFeedbacks.find(item => item.id === feedbackId);
+    await notifyStudentAboutFeedbackReply(fb, reply.trim());
+    alert('¡Respuesta enviada y alumno notificado!');
     await loadInstructorFeedbacks();
   } catch (err) {
     alert('Error al guardar respuesta (verifica la columna instructor_reply en Supabase): ' + (err.message || err));
