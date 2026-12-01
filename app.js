@@ -4575,24 +4575,64 @@ window.toggleStudentBlock = async function(userId, studentName, currentlyBlocked
   }
 };
 
-window.editStudentName = async function(userId, currentName) {
-  const newName = prompt(`Corregir el nombre del alumno "${currentName}" a:`, currentName);
-  if (newName && newName.trim() && newName.trim() !== currentName) {
-    const cleanName = newName.trim();
-    try {
-      await db.updateStudentName(userId, cleanName);
-      alert(`Nombre actualizado a "${cleanName}" correctamente.`);
-      
-      if (currentUser && currentUser.id === userId) {
-        currentUser.username = cleanName;
-        if (DOM.userDisplayName) DOM.userDisplayName.textContent = cleanName;
-      }
+let pendingEditStudentNameState = null;
 
-      await loadInstructorDashboard();
-      await loadInstructorStudentsTable();
-    } catch (err) {
-      console.error(err);
-      alert('Error al actualizar el nombre del estudiante: ' + err.message);
+window.editStudentName = function(userId, currentName) {
+  const modal = document.getElementById('modal-edit-student-name');
+  const input = document.getElementById('edit-student-name-input');
+  if (!modal || !input) return;
+
+  pendingEditStudentNameState = { userId, currentName };
+  input.value = currentName || '';
+  modal.classList.add('active');
+  setTimeout(() => {
+    input.focus();
+    input.select();
+  }, 50);
+};
+
+window.confirmEditStudentName = async function(event) {
+  if (event) event.preventDefault();
+  if (!pendingEditStudentNameState) return;
+
+  const { userId, currentName } = pendingEditStudentNameState;
+  const modal = document.getElementById('modal-edit-student-name');
+  const input = document.getElementById('edit-student-name-input');
+  const btn = document.getElementById('btn-save-student-name');
+  const cleanName = input ? input.value.trim() : '';
+
+  if (!cleanName) return;
+  if (cleanName === currentName) {
+    if (modal) modal.classList.remove('active');
+    pendingEditStudentNameState = null;
+    return;
+  }
+
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Guardando...';
+  }
+  try {
+    await db.updateStudentName(userId, cleanName);
+    if (modal) modal.classList.remove('active');
+    pendingEditStudentNameState = null;
+
+    if (currentUser && currentUser.id === userId) {
+      currentUser.username = cleanName;
+      currentUser.fullName = cleanName;
+      if (DOM.userDisplayName) DOM.userDisplayName.textContent = cleanName;
+    }
+
+    await loadInstructorDashboard();
+    await loadInstructorStudentsTable();
+    alert(`✅ Nombre actualizado a "${cleanName}" correctamente.`);
+  } catch (err) {
+    console.error(err);
+    alert('Error al actualizar el nombre del estudiante: ' + err.message);
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fas fa-check"></i> Guardar Nombre';
     }
   }
 };

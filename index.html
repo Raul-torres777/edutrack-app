@@ -1678,10 +1678,37 @@
     </div>
   </div>
 
+  <!-- MODAL: EDITAR NOMBRE DE ALUMNO -->
+  <div class="modal-overlay" id="modal-edit-student-name">
+    <div class="modal-content" style="max-width: 450px;">
+      <div class="modal-header">
+        <h3><i class="fas fa-user-edit" style="color: var(--primary-color);"></i> Corregir Nombre</h3>
+        <button type="button" class="modal-close-btn"><i class="fas fa-times"></i></button>
+      </div>
+      <form onsubmit="confirmEditStudentName(event)">
+        <div class="modal-body">
+          <div class="form-group" style="margin-bottom: 10px;">
+            <label for="edit-student-name-input"><strong>Nombre completo del alumno</strong></label>
+            <input type="text" id="edit-student-name-input" class="form-control" placeholder="Escribe el nombre correcto..." required autocomplete="off">
+          </div>
+          <p style="font-size: 0.82rem; color: var(--text-secondary); margin: 0;">
+            Este nombre se actualizará en su perfil, listas y certificados.
+          </p>
+        </div>
+        <div class="modal-footer" style="display: flex; justify-content: flex-end; gap: 10px;">
+          <button type="button" class="btn btn-secondary modal-close-btn">Cancelar</button>
+          <button type="submit" class="btn btn-primary" id="btn-save-student-name">
+            <i class="fas fa-check"></i> Guardar Nombre
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- HTML5 Canvas Oculto para exportación del certificado en alta definición -->
   <canvas id="cert-canvas" style="display: none;" width="2000" height="1414"></canvas>
 
   <!-- Custom App Logic -->
-  <script type="module" src="app.js?v=2050"></script>
+  <script type="module" src="app.js?v=2051"></script>
 </body>
 </html>
