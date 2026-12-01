@@ -5147,6 +5147,7 @@ async function saveCourseFromEditor() {
 }
 
 function closeAllModals() {
+  document.querySelectorAll('.modal-overlay.active').forEach(m => m.classList.remove('active'));
   if (DOM.modalAddModule) DOM.modalAddModule.classList.remove('active');
   if (DOM.modalAddLesson) DOM.modalAddLesson.classList.remove('active');
   if (DOM.modalAssignCourses) DOM.modalAssignCourses.classList.remove('active');
@@ -5156,6 +5157,8 @@ function closeAllModals() {
   const modalGeneric = document.getElementById('modal-generic-install');
   if (modalGeneric) modalGeneric.classList.remove('active');
   if (DOM.modalAnnouncement) DOM.modalAnnouncement.classList.remove('active');
+  pendingResetProgressState = null;
+  pendingConfirmActionCallback = null;
 }
 window.closeAllModals = closeAllModals;
 
