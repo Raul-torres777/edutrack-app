@@ -1316,6 +1316,13 @@ async function submitRegister() {
     return;
   }
 
+  const submitBtn = DOM.authRegisterForm ? DOM.authRegisterForm.querySelector('button[type="submit"]') : null;
+  if (submitBtn) {
+    if (submitBtn.disabled) return;
+    submitBtn.disabled = true;
+    submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Creando cuenta...';
+  }
+
   try {
     const registeredUser = await db.registerStudent({ fullName, username: fullName, email, phone, birthDate, password });
     
@@ -1356,6 +1363,11 @@ async function submitRegister() {
   } catch (err) {
     DOM.authErrorText.textContent = err.message;
     DOM.authErrorMsg.style.display = 'flex';
+  } finally {
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.innerHTML = 'Crear Cuenta de Estudiante <i class="fas fa-user-plus"></i>';
+    }
   }
 }
 window.submitRegister = submitRegister;
