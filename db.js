@@ -1509,5 +1509,117 @@ export const db = {
       .eq('id', id);
     if (error) throw error;
     return true;
+  },
+
+  // --- CHAT PRIVADO 1 A 1 Y HILOS DE DUDAS ---
+
+  async getChatMessages({ userId, feedbackId } = {}) {
+    try {
+      let query = supabase
+        .from('chat_messages')
+        .select('*')
+        .order('created_at', { ascending: true });
+
+      if (feedbackId) {
+        query = query.eq('feedback_id', feedbackId);
+      } else if (userId) {
+        query = query.or(`sender_id.eq.${userId},receiver_id.eq.${userId}`);
+      }
+
+      const { data, error } = await query;
+      if (error) throw error;
+
+      const list = data || [];
+      if (!feedbackId && !userId) {
+        try { localStorage.setItem('edutrack_chat_cache', JSON.stringify(list)); } catch (e) {}
+      }
+      return list;
+    } catch (err) {
+      console.warn('Error cargando chat_messages desde Supabase:', err);
+      try {
+        const cached = JSON.parse(localStorage.getItem('edutrack_chat_cache') || '[]');
+        return cached.filter(m => {
+          if (feedbackId) return m.feedback_id === feedbackId;
+          if (userId) return m.sender_id === userId || m.receiver_id === userId;
+          return true;
+        });
+      } catch (e) {
+        return [];
+      }
+    }
+  },
+
+  async sendChatMessage({ senderId, senderName, senderRole, receiverId, message, courseId = null, feedbackId = null }) {
+    const record = {
+      id: 'msg_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+      sender_id: senderId,
+      sender_name: senderName || 'Usuario',
+      sender_role: senderRole || 'student',
+      receiver_id: receiverId,
+      course_id: courseId || null,
+      feedback_id: feedbackId || null,
+      message: (message || '').trim(),
+      is_read: false,
+      created_at: new Date().toISOString()
+    };
+
+    try {
+      const cached = JSON.parse(localStorage.getItem('edutrack_chat_cache') || '[]');
+      cached.push(record);
+      localStorage.setItem('edutrack_chat_cache', JSON.stringify(cached.slice(-300)));
+    } catch (e) {}
+
+    const { error } = await supabase.from('chat_messages').insert([record]);
+    if (error) throw new Error('Error al enviar mensaje en Supabase: ' + error.message);
+    return record;
+  },
+
+  async markChatMessagesRead(receiverId, senderId) {
+    if (!receiverId || !senderId) return false;
+    try {
+      const cached = JSON.parse(localStorage.getItem('edutrack_chat_cache') || '[]');
+      const updated = cached.map(m =>
+        (m.receiver_id === receiverId && m.sender_id === senderId && !m.is_read)
+          ? { ...m, is_read: true }
+          : m
+      );
+      localStorage.setItem('edutrack_chat_cache', JSON.stringify(updated));
+    } catch (e) {}
+
+    const { error } = await supabase
+      .from('chat_messages')
+      .update({ is_read: true })
+      .eq('receiver_id', receiverId)
+      .eq('sender_id', senderId)
+      .eq('is_read', false);
+    if (error) console.warn('Error marcando mensajes como leídos:', error);
+    return !error;
+  },
+
+  subscribeToChatMessages(onInsert) {
+    try {
+      return supabase
+        .channel('edutrack_chat_realtime_' + Date.now())
+        .on(
+          'postgres_changes',
+          { event: 'INSERT', schema: 'public', table: 'chat_messages' },
+          payload => {
+            if (payload && payload.new && typeof onInsert === 'function') {
+              onInsert(payload.new);
+            }
+          }
+        )
+        .subscribe();
+    } catch (e) {
+      console.warn('No se pudo suscribir a Realtime chat_messages:', e);
+      return null;
+    }
+  },
+
+  unsubscribeChatMessages(channel) {
+    if (!channel) return;
+    try {
+      supabase.removeChannel(channel);
+    } catch (e) {}
   }
 };

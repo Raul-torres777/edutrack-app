@@ -19,7 +19,7 @@
   <link rel="apple-touch-icon" href="icon-192.png?v=2">
 
   <!-- Custom Styling -->
-  <link rel="stylesheet" href="style.css?v=20">
+  <link rel="stylesheet" href="style.css?v=21">
 </head>
 <body>
   <!-- Splash Screen de Inicio -->
@@ -128,6 +128,10 @@
           <button class="student-subtab" id="btn-subtab-homework" onclick="switchStudentSubtab('homework')">
             <i class="fas fa-tasks"></i> Tareas & Dudas
             <span class="announcement-pill-badge" id="student-homework-badge" style="display: none;">0</span>
+          </button>
+          <button class="student-subtab" id="btn-subtab-chat" onclick="switchStudentSubtab('chat')">
+            <i class="fas fa-comments"></i> Chat con Instructor
+            <span class="announcement-pill-badge" id="student-chat-badge" style="display: none;">0</span>
           </button>
         </div>
 
@@ -242,6 +246,39 @@
             </h3>
             <div id="student-qna-list" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px;">
               <!-- Dinámico -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Subsección 5: Chat 1 a 1 con el Instructor -->
+        <div id="subview-student-chat" class="student-subview" style="display: none;">
+          <div style="margin-bottom: 18px;">
+            <h2 style="font-size: 1.5rem; margin-bottom: 5px;">Chat con tu Instructor</h2>
+            <p style="color: var(--text-secondary); font-size: 0.9rem;">Envía mensajes directos en tiempo real a tus instructores.</p>
+          </div>
+          <div class="chat-shell">
+            <div class="chat-sidebar">
+              <div class="chat-sidebar-header">Instructores</div>
+              <div id="student-chat-contacts" class="chat-contacts-list">
+                <!-- Dinámico -->
+              </div>
+            </div>
+            <div class="chat-main">
+              <div id="student-chat-header" class="chat-main-header">
+                <span style="color: var(--text-secondary);">Selecciona un instructor para iniciar</span>
+              </div>
+              <div id="student-chat-messages" class="chat-messages">
+                <div class="chat-empty-state">
+                  <i class="fas fa-comments"></i>
+                  <p>Selecciona un instructor en la lista para ver o iniciar la conversación.</p>
+                </div>
+              </div>
+              <form id="student-chat-form" class="chat-input-bar" onsubmit="sendStudentChatMessage(event)">
+                <input type="text" id="student-chat-input" class="form-control" placeholder="Escribe un mensaje..." autocomplete="off" disabled>
+                <button type="submit" id="student-chat-send-btn" class="btn btn-primary" disabled>
+                  <i class="fas fa-paper-plane"></i> Enviar
+                </button>
+              </form>
             </div>
           </div>
         </div>
@@ -609,6 +646,10 @@
           <button class="instructor-tab" id="btn-ins-feedbacks-tab" onclick="switchInstructorTab('feedbacks')">
             <i class="fas fa-star"></i> Retroalimentación Magisterial
           </button>
+          <button class="instructor-tab" id="btn-ins-chat-tab" onclick="switchInstructorTab('chat')">
+            <i class="fas fa-comments"></i> Chat con Alumnos
+            <span class="announcement-pill-badge" id="ins-chat-badge" style="display: none;">0</span>
+          </button>
         </div>
 
         <!-- Sección 1: Cursos Administrados y Estadísticas -->
@@ -853,6 +894,44 @@
           </div>
           <!-- Cards móvil: evaluaciones -->
           <div class="instructor-cards-mobile" id="ins-feedbacks-cards-mobile"></div>
+        </div>
+
+        <!-- Sección 7: Chat 1 a 1 con Alumnos -->
+        <div id="ins-chat-section" class="instructor-section" style="display: none;">
+          <div class="section-header instructor-panel-header" style="margin-bottom: 20px;">
+            <div>
+              <h3>Chat con Alumnos</h3>
+              <p style="color: var(--text-secondary); font-size: 0.9rem;">Conversaciones directas en tiempo real con tus estudiantes.</p>
+            </div>
+          </div>
+          <div class="chat-shell">
+            <div class="chat-sidebar">
+              <div class="chat-sidebar-header" style="display:flex;flex-direction:column;gap:8px;">
+                <span>Alumnos</span>
+                <input type="text" id="ins-chat-search" class="form-control" placeholder="Buscar alumno..." style="padding:7px 10px;font-size:0.84rem;" oninput="renderInstructorChatContacts()">
+              </div>
+              <div id="ins-chat-contacts" class="chat-contacts-list">
+                <!-- Dinámico -->
+              </div>
+            </div>
+            <div class="chat-main">
+              <div id="ins-chat-header" class="chat-main-header">
+                <span style="color: var(--text-secondary);">Selecciona un alumno para chatear</span>
+              </div>
+              <div id="ins-chat-messages" class="chat-messages">
+                <div class="chat-empty-state">
+                  <i class="fas fa-comments"></i>
+                  <p>Selecciona un alumno de la lista para ver sus mensajes y responderle.</p>
+                </div>
+              </div>
+              <form id="ins-chat-form" class="chat-input-bar" onsubmit="sendInstructorChatMessage(event)">
+                <input type="text" id="ins-chat-input" class="form-control" placeholder="Escribe una respuesta para el alumno..." autocomplete="off" disabled>
+                <button type="submit" id="ins-chat-send-btn" class="btn btn-primary" disabled>
+                  <i class="fas fa-paper-plane"></i> Enviar
+                </button>
+              </form>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -1534,6 +1613,6 @@
   <canvas id="cert-canvas" style="display: none;" width="2000" height="1414"></canvas>
 
   <!-- Custom App Logic -->
-  <script type="module" src="app.js?v=2034"></script>
+  <script type="module" src="app.js?v=2035"></script>
 </body>
 </html>

@@ -1103,9 +1103,12 @@ function setupAuthenticatedUI() {
     if (DOM.navigationTabs) DOM.navigationTabs.style.display = 'none';
     if (DOM.tabAdmin) DOM.tabAdmin.style.display = 'none';
   }
+
+  if (typeof startChatRealtime === 'function') startChatRealtime();
 }
 
 function setupLoggedOutUI() {
+  if (typeof stopChatRealtime === 'function') stopChatRealtime();
   if (DOM.userProfileBadge) DOM.userProfileBadge.style.display = 'none';
   if (DOM.btnLogout) DOM.btnLogout.style.display = 'none';
   if (DOM.navigationTabs) DOM.navigationTabs.style.display = 'none';
@@ -3918,6 +3921,9 @@ function switchInstructorTab(tab) {
   if (DOM.btnInsAnnouncementsTab) DOM.btnInsAnnouncementsTab.classList.remove('active');
   if (DOM.btnInsHomeworkTab) DOM.btnInsHomeworkTab.classList.remove('active');
   if (DOM.btnInsFeedbacksTab) DOM.btnInsFeedbacksTab.classList.remove('active');
+  const btnInsChatTab = document.getElementById('btn-ins-chat-tab');
+  const insChatSection = document.getElementById('ins-chat-section');
+  if (btnInsChatTab) btnInsChatTab.classList.remove('active');
 
   if (DOM.insCoursesSection) {
     DOM.insCoursesSection.classList.remove('active');
@@ -3942,6 +3948,10 @@ function switchInstructorTab(tab) {
   if (DOM.insFeedbacksSection) {
     DOM.insFeedbacksSection.classList.remove('active');
     DOM.insFeedbacksSection.style.display = 'none';
+  }
+  if (insChatSection) {
+    insChatSection.classList.remove('active');
+    insChatSection.style.display = 'none';
   }
 
   if (tab === 'courses') {
@@ -3990,6 +4000,13 @@ function switchInstructorTab(tab) {
       DOM.insFeedbacksSection.style.display = 'block';
     }
     loadInstructorFeedbacks();
+  } else if (tab === 'chat') {
+    if (btnInsChatTab) btnInsChatTab.classList.add('active');
+    if (insChatSection) {
+      insChatSection.classList.add('active');
+      insChatSection.style.display = 'block';
+    }
+    loadInstructorChatView();
   }
 }
 
@@ -5268,16 +5285,20 @@ let cachedLiveSessions = [];
 function switchStudentSubtab(subtab) {
   const btnHw = document.getElementById('btn-subtab-homework');
   const subviewHw = document.getElementById('subview-student-homework');
+  const btnChat = document.getElementById('btn-subtab-chat');
+  const subviewChat = document.getElementById('subview-student-chat');
 
   if (DOM.btnSubtabCourses) DOM.btnSubtabCourses.classList.remove('active');
   if (DOM.btnSubtabCalendar) DOM.btnSubtabCalendar.classList.remove('active');
   if (DOM.btnSubtabAnnouncements) DOM.btnSubtabAnnouncements.classList.remove('active');
   if (btnHw) btnHw.classList.remove('active');
+  if (btnChat) btnChat.classList.remove('active');
 
   if (DOM.subviewStudentCourses) DOM.subviewStudentCourses.style.display = 'none';
   if (DOM.subviewStudentCalendar) DOM.subviewStudentCalendar.style.display = 'none';
   if (DOM.subviewStudentAnnouncements) DOM.subviewStudentAnnouncements.style.display = 'none';
   if (subviewHw) subviewHw.style.display = 'none';
+  if (subviewChat) subviewChat.style.display = 'none';
 
   if (subtab === 'courses') {
     if (DOM.btnSubtabCourses) DOM.btnSubtabCourses.classList.add('active');
@@ -5294,6 +5315,10 @@ function switchStudentSubtab(subtab) {
     if (btnHw) btnHw.classList.add('active');
     if (subviewHw) subviewHw.style.display = 'block';
     loadStudentHomeworkTab();
+  } else if (subtab === 'chat') {
+    if (btnChat) btnChat.classList.add('active');
+    if (subviewChat) subviewChat.style.display = 'block';
+    loadStudentChatView();
   }
 }
 window.switchStudentSubtab = switchStudentSubtab;
@@ -6992,11 +7017,12 @@ async function loadStudentHomeworkTab() {
   }
 
   try {
-    const [subs, allCourses, quizResults, allFeedbacks] = await Promise.all([
+    const [subs, allCourses, quizResults, allFeedbacks, chatMsgs] = await Promise.all([
       db.getHomeworkSubmissions({ userId: currentUser.id }),
       db.getCourses(),
       db.getQuizResults(currentUser.id).catch(() => ({})),
-      db.getAllLessonFeedbacks().catch(() => [])
+      db.getAllLessonFeedbacks().catch(() => []),
+      db.getChatMessages({ userId: currentUser.id }).catch(() => [])
     ]);
 
     const qnaListEl = document.getElementById('student-qna-list');
@@ -7029,23 +7055,49 @@ async function loadStudentHomeworkTab() {
           });
         });
 
+        const threadByFb = {};
+        (chatMsgs || []).forEach(m => {
+          if (m.feedback_id) {
+            if (!threadByFb[m.feedback_id]) threadByFb[m.feedback_id] = [];
+            threadByFb[m.feedback_id].push(m);
+          }
+        });
+
         qnaListEl.innerHTML = myFeedbacks.map(fb => {
           const cTitle = courseLookup[fb.course_id] || 'Curso';
           const lTitle = lessonLookup[fb.lesson_id] || 'Clase';
           const dateStr = fb.created_at ? new Date(fb.created_at).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+          const followUps = threadByFb[fb.id] || [];
+          const threadHtml = followUps.length > 0
+            ? `<div class="qna-thread-box">
+                ${followUps.map(m => `
+                  <div class="qna-thread-msg ${m.sender_id === currentUser.id ? 'student' : 'instructor'}">
+                    <strong>${m.sender_id === currentUser.id ? 'Tú' : escapeChatHtml(m.sender_name || 'Instructor')}:</strong>
+                    ${escapeChatHtml(m.message)}
+                  </div>
+                `).join('')}
+              </div>`
+            : '';
+
           return `
             <div style="background:var(--bg-secondary);border:1px solid var(--border-color);border-radius:12px;padding:15px;display:flex;flex-direction:column;gap:8px;">
               <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
                 <div>
-                  <strong style="color:var(--text-primary);font-size:0.94rem;">${cTitle}</strong>
-                  <div style="font-size:0.78rem;color:var(--text-secondary);">${lTitle} · ${dateStr}</div>
+                  <strong style="color:var(--text-primary);font-size:0.94rem;">${escapeChatHtml(cTitle)}</strong>
+                  <div style="font-size:0.78rem;color:var(--text-secondary);">${escapeChatHtml(lTitle)} · ${dateStr}</div>
                 </div>
                 <span class="badge ${fb.instructor_reply ? 'badge-success' : ''}" style="${!fb.instructor_reply ? 'background:rgba(245,158,11,0.15);color:#f59e0b;border:1px solid rgba(245,158,11,0.3);' : ''}">
                   ${fb.instructor_reply ? 'Respondida' : 'En espera'}
                 </span>
               </div>
-              <div style="font-size:0.84rem;color:var(--text-secondary);"><strong>Tu duda:</strong> ${fb.comments || fb.summary || '—'}</div>
-              ${fb.instructor_reply ? `<div style="padding:8px 10px;border-radius:8px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.25);font-size:0.85rem;color:var(--text-primary);"><strong>Respuesta del Instructor:</strong><br>${fb.instructor_reply}</div>` : ''}
+              <div style="font-size:0.84rem;color:var(--text-secondary);"><strong>Tu duda:</strong> ${escapeChatHtml(fb.comments || fb.summary || '—')}</div>
+              ${fb.instructor_reply ? `<div style="padding:8px 10px;border-radius:8px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.25);font-size:0.85rem;color:var(--text-primary);"><strong>Respuesta del Instructor:</strong><br>${escapeChatHtml(fb.instructor_reply)}</div>` : ''}
+              ${threadHtml}
+              <form class="qna-reply-form" onsubmit="sendQnaFollowup(event, '${fb.id}', '${fb.course_id || ''}')">
+                <input type="text" class="form-control" placeholder="Repreguntar sobre esta clase..." required>
+                <button type="submit" class="btn btn-primary btn-sm" title="Enviar repregunta"><i class="fas fa-paper-plane"></i></button>
+                <button type="button" class="btn btn-secondary btn-sm" title="Abrir chat directo con instructor" onclick="openChatFromQna('${fb.course_id || ''}')"><i class="fas fa-comments"></i></button>
+              </form>
             </div>
           `;
         }).join('');
@@ -7246,11 +7298,20 @@ async function loadInstructorFeedbacks() {
   tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;padding:25px;color:var(--text-secondary);"><i class="fas fa-spinner fa-spin"></i> Cargando evaluaciones...</td></tr>`;
 
   try {
-    const [allFeedbacks, allCourses, allUsers] = await Promise.all([
+    const [allFeedbacks, allCourses, allUsers, allChatMsgs] = await Promise.all([
       db.getAllLessonFeedbacks(),
       db.getCourses(),
-      db.getUsers()
+      db.getUsers(),
+      db.getChatMessages().catch(() => [])
     ]);
+
+    const threadByFb = {};
+    (allChatMsgs || []).forEach(m => {
+      if (m.feedback_id) {
+        if (!threadByFb[m.feedback_id]) threadByFb[m.feedback_id] = [];
+        threadByFb[m.feedback_id].push(m);
+      }
+    });
 
     const userMap = {};
     (allUsers || []).forEach(u => { userMap[u.id] = u; });
@@ -7306,9 +7367,26 @@ async function loadInstructorFeedbacks() {
       const safeName = studentName.replace(/'/g, "\\'");
       const safeReply = (fb.instructor_reply || '').replace(/'/g, "\\'").replace(/\n/g, ' ');
       const replyBlock = fb.instructor_reply
-        ? `<div style="font-size:0.82rem;color:#34d399;margin-top:6px;padding:6px 10px;border-radius:6px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.25);"><strong>Tu respuesta:</strong> ${fb.instructor_reply}</div>`
+        ? `<div style="font-size:0.82rem;color:#34d399;margin-top:6px;padding:6px 10px;border-radius:6px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.25);"><strong>Tu respuesta:</strong> ${escapeChatHtml(fb.instructor_reply)}</div>`
         : '';
-      const replyBtn = `<button type="button" class="btn ${fb.instructor_reply ? 'btn-secondary' : 'btn-primary'} btn-sm" onclick="replyLessonFeedbackHandler('${fb.id}', '${safeName}', '${safeReply}')"><i class="fas fa-reply"></i> ${fb.instructor_reply ? 'Editar' : 'Responder'}</button>`;
+      const followUps = threadByFb[fb.id] || [];
+      const threadBlock = followUps.length > 0
+        ? `<div class="qna-thread-box" style="margin-top:6px;">
+            ${followUps.map(m => `
+              <div class="qna-thread-msg ${m.sender_id === fb.user_id ? 'student' : 'instructor'}">
+                <strong>${m.sender_id === fb.user_id ? escapeChatHtml(studentName) : 'Tú'}:</strong>
+                ${escapeChatHtml(m.message)}
+              </div>
+            `).join('')}
+          </div>`
+        : '';
+      const replyBtn = `
+        <div style="display:inline-flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
+          <button type="button" class="btn ${fb.instructor_reply ? 'btn-secondary' : 'btn-primary'} btn-sm" onclick="replyLessonFeedbackHandler('${fb.id}', '${safeName}', '${safeReply}')"><i class="fas fa-reply"></i> ${fb.instructor_reply ? 'Editar' : 'Responder'}</button>
+          <button type="button" class="btn btn-secondary btn-sm" title="Responder en hilo" onclick="replyQnaFollowupInstructor('${fb.id}', '${fb.user_id}', '${safeName}', '${fb.course_id || ''}')"><i class="fas fa-comment-dots"></i> Hilo</button>
+          <button type="button" class="btn btn-secondary btn-sm" title="Abrir chat con alumno" onclick="openStudentInInstructorChat('${fb.user_id}')"><i class="fas fa-comments"></i></button>
+        </div>
+      `;
 
       rowsHtml += `
         <tr>
@@ -7324,8 +7402,9 @@ async function loadInstructorFeedbacks() {
           <td style="white-space:nowrap;">${starsHtml} <span style="font-size:0.8rem;color:var(--text-secondary);">(${starsCount}/5)</span></td>
           <td>
             <div style="font-size:0.88rem;color:var(--text-primary);"><strong>Aprendizaje:</strong> ${fb.summary || '—'}</div>
-            ${fb.comments ? `<div style="font-size:0.82rem;color:var(--text-secondary);margin-top:4px;"><strong>Dudas / Comentarios:</strong> ${fb.comments}</div>` : ''}
+            ${fb.comments ? `<div style="font-size:0.82rem;color:var(--text-secondary);margin-top:4px;"><strong>Dudas / Comentarios:</strong> ${escapeChatHtml(fb.comments)}</div>` : ''}
             ${replyBlock}
+            ${threadBlock}
           </td>
           <td style="text-align:right;white-space:nowrap;">${replyBtn}</td>
         </tr>
@@ -7341,8 +7420,9 @@ async function loadInstructorFeedbacks() {
             <div style="white-space:nowrap;">${starsHtml}</div>
           </div>
           <p style="font-size:0.85rem;color:var(--text-primary);margin:8px 0 4px 0;"><strong>Aprendizaje:</strong> ${fb.summary || '—'}</p>
-          ${fb.comments ? `<p style="font-size:0.82rem;color:var(--text-secondary);margin:0;"><strong>Dudas:</strong> ${fb.comments}</p>` : ''}
+          ${fb.comments ? `<p style="font-size:0.82rem;color:var(--text-secondary);margin:0;"><strong>Dudas:</strong> ${escapeChatHtml(fb.comments)}</p>` : ''}
           ${replyBlock}
+          ${threadBlock}
           <div style="margin-top:10px;display:flex;justify-content:flex-end;">${replyBtn}</div>
         </div>
       `;
@@ -7439,4 +7519,547 @@ async function loadLessonInstructorReply(course, lesson) {
     `;
   } catch (e) {}
 }
+
+// === CHAT PRIVADO 1 A 1 (OPCIÓN A) Y SEGUIMIENTO DE DUDAS (OPCIÓN C) ===
+let chatRealtimeChannel = null;
+let cachedChatMessages = [];
+let cachedChatUsers = [];
+let cachedChatCourses = [];
+let activeStudentChatPartnerId = null;
+let activeInstructorChatStudentId = null;
+
+function escapeChatHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+async function sendChatPushNotification(receiverId, title, body) {
+  if (!receiverId || !db || !db.supabase) return;
+  try {
+    await db.supabase.functions.invoke('send-push', {
+      body: {
+        title: title || 'Nuevo mensaje en CentralEdu',
+        body: (body || '').slice(0, 140),
+        url: window.location.origin,
+        target_user_id: receiverId
+      }
+    });
+  } catch (e) {
+    console.warn('No se pudo enviar notificación Push de chat:', e);
+  }
+}
+
+function updateChatBadges() {
+  if (!currentUser) return;
+  const unreadCount = cachedChatMessages.filter(
+    m => !m.feedback_id && m.receiver_id === currentUser.id && !m.is_read
+  ).length;
+
+  const studentBadge = document.getElementById('student-chat-badge');
+  const insBadge = document.getElementById('ins-chat-badge');
+
+  [studentBadge, insBadge].forEach(badge => {
+    if (!badge) return;
+    if (unreadCount > 0) {
+      badge.textContent = unreadCount;
+      badge.style.display = 'inline-flex';
+    } else {
+      badge.style.display = 'none';
+    }
+  });
+}
+
+async function startChatRealtime() {
+  if (!currentUser) return;
+  stopChatRealtime();
+  try {
+    cachedChatMessages = await db.getChatMessages({ userId: currentUser.id });
+    updateChatBadges();
+  } catch (e) {}
+
+  chatRealtimeChannel = db.subscribeToChatMessages(async (newMsg) => {
+    if (!currentUser || !newMsg) return;
+    if (newMsg.sender_id !== currentUser.id && newMsg.receiver_id !== currentUser.id) return;
+    if (cachedChatMessages.some(m => m.id === newMsg.id)) return;
+
+    cachedChatMessages.push(newMsg);
+    updateChatBadges();
+
+    if (newMsg.feedback_id) {
+      const qnaEl = document.getElementById('student-qna-list');
+      const insFbBody = document.getElementById('ins-feedbacks-table-body');
+      const subviewHw = document.getElementById('subview-student-homework');
+      const insFbSec = document.getElementById('ins-feedbacks-section');
+      if (qnaEl && subviewHw && subviewHw.style.display !== 'none') {
+        loadStudentHomeworkTab();
+      }
+      if (insFbBody && insFbSec && insFbSec.style.display !== 'none') {
+        loadInstructorFeedbacks();
+      }
+      return;
+    }
+
+    const subviewStudentChat = document.getElementById('subview-student-chat');
+    if (subviewStudentChat && subviewStudentChat.style.display !== 'none') {
+      if (activeStudentChatPartnerId && newMsg.sender_id === activeStudentChatPartnerId && newMsg.receiver_id === currentUser.id) {
+        newMsg.is_read = true;
+        await db.markChatMessagesRead(currentUser.id, activeStudentChatPartnerId);
+        updateChatBadges();
+      }
+      renderStudentChatContacts();
+      renderStudentChatMessages();
+    }
+
+    const insChatSec = document.getElementById('ins-chat-section');
+    if (insChatSec && insChatSec.style.display !== 'none') {
+      if (activeInstructorChatStudentId && newMsg.sender_id === activeInstructorChatStudentId && newMsg.receiver_id === currentUser.id) {
+        newMsg.is_read = true;
+        await db.markChatMessagesRead(currentUser.id, activeInstructorChatStudentId);
+        updateChatBadges();
+      }
+      renderInstructorChatContacts();
+      renderInstructorChatMessages();
+    }
+  });
+}
+
+function stopChatRealtime() {
+  if (chatRealtimeChannel) {
+    db.unsubscribeChatMessages(chatRealtimeChannel);
+    chatRealtimeChannel = null;
+  }
+  cachedChatMessages = [];
+  activeStudentChatPartnerId = null;
+  activeInstructorChatStudentId = null;
+}
+
+function formatChatTime(iso) {
+  if (!iso) return '';
+  try {
+    return new Date(iso).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
+  } catch (e) {
+    return '';
+  }
+}
+
+async function resolveDefaultInstructorId(courseId) {
+  const users = cachedChatUsers.length ? cachedChatUsers : await db.getUsers().catch(() => []);
+  cachedChatUsers = users;
+  const courses = cachedChatCourses.length ? cachedChatCourses : await db.getCourses().catch(() => []);
+  cachedChatCourses = courses;
+
+  if (courseId) {
+    const course = courses.find(c => c.id === courseId);
+    if (course && course.instructor) {
+      const match = users.find(u =>
+        (u.role === 'instructor' || u.role === 'admin') &&
+        ((u.fullName || '').toLowerCase() === course.instructor.toLowerCase() ||
+         (u.username || '').toLowerCase() === course.instructor.toLowerCase())
+      );
+      if (match) return match.id;
+    }
+  }
+  const firstStaff = users.find(u => u.role === 'instructor') || users.find(u => u.role === 'admin');
+  return firstStaff ? firstStaff.id : null;
+}
+
+// --- Chat Estudiante ---
+async function loadStudentChatView() {
+  if (!currentUser) return;
+  try {
+    const [users, msgs, courses] = await Promise.all([
+      db.getUsers().catch(() => []),
+      db.getChatMessages({ userId: currentUser.id }).catch(() => []),
+      db.getCourses().catch(() => [])
+    ]);
+    cachedChatUsers = users;
+    cachedChatMessages = msgs;
+    cachedChatCourses = courses;
+    updateChatBadges();
+
+    const staff = getStudentChatPartners();
+    if (!activeStudentChatPartnerId && staff.length > 0) {
+      activeStudentChatPartnerId = staff[0].id;
+    }
+    renderStudentChatContacts();
+    if (activeStudentChatPartnerId) {
+      await selectStudentChatPartner(activeStudentChatPartnerId);
+    }
+  } catch (e) {
+    console.warn('Error cargando chat del estudiante:', e);
+  }
+}
+
+function getStudentChatPartners() {
+  const staff = (cachedChatUsers || []).filter(u =>
+    u.id !== currentUser.id && (u.role === 'instructor' || u.role === 'admin')
+  );
+  return staff.sort((a, b) => {
+    const uA = cachedChatMessages.filter(m => !m.feedback_id && m.sender_id === a.id && m.receiver_id === currentUser.id && !m.is_read).length;
+    const uB = cachedChatMessages.filter(m => !m.feedback_id && m.sender_id === b.id && m.receiver_id === currentUser.id && !m.is_read).length;
+    if (uA !== uB) return uB - uA;
+    return (a.fullName || a.username || '').localeCompare(b.fullName || b.username || '');
+  });
+}
+
+function renderStudentChatContacts() {
+  const listEl = document.getElementById('student-chat-contacts');
+  if (!listEl || !currentUser) return;
+  const partners = getStudentChatPartners();
+  if (partners.length === 0) {
+    listEl.innerHTML = `<div style="padding:14px;font-size:0.84rem;color:var(--text-secondary);">No hay instructores disponibles aún.</div>`;
+    return;
+  }
+  listEl.innerHTML = partners.map(p => {
+    const unread = cachedChatMessages.filter(m => !m.feedback_id && m.sender_id === p.id && m.receiver_id === currentUser.id && !m.is_read).length;
+    const isActive = activeStudentChatPartnerId === p.id;
+    const name = p.fullName || p.username || 'Instructor';
+    const roleLabel = p.role === 'admin' ? 'Administrador' : 'Instructor';
+    return `
+      <button type="button" class="chat-contact-item ${isActive ? 'active' : ''}" onclick="selectStudentChatPartner('${p.id}')">
+        <div class="chat-contact-meta">
+          <div class="chat-contact-name">${escapeChatHtml(name)}</div>
+          <div class="chat-contact-sub">${roleLabel}</div>
+        </div>
+        ${unread > 0 ? `<span class="chat-unread-dot">${unread}</span>` : ''}
+      </button>
+    `;
+  }).join('');
+}
+
+window.selectStudentChatPartner = async function(partnerId) {
+  if (!currentUser || !partnerId) return;
+  activeStudentChatPartnerId = partnerId;
+  const partner = (cachedChatUsers || []).find(u => u.id === partnerId);
+  const headerEl = document.getElementById('student-chat-header');
+  const inputEl = document.getElementById('student-chat-input');
+  const sendBtn = document.getElementById('student-chat-send-btn');
+
+  if (headerEl) {
+    headerEl.innerHTML = `
+      <div>
+        <i class="fas fa-chalkboard-teacher" style="color:var(--primary-color);margin-right:8px;"></i>
+        <span>${escapeChatHtml(partner ? (partner.fullName || partner.username) : 'Instructor')}</span>
+      </div>
+    `;
+  }
+  if (inputEl) inputEl.disabled = false;
+  if (sendBtn) sendBtn.disabled = false;
+
+  const hadUnread = cachedChatMessages.some(m => !m.feedback_id && m.sender_id === partnerId && m.receiver_id === currentUser.id && !m.is_read);
+  if (hadUnread) {
+    cachedChatMessages.forEach(m => {
+      if (!m.feedback_id && m.sender_id === partnerId && m.receiver_id === currentUser.id) m.is_read = true;
+    });
+    await db.markChatMessagesRead(currentUser.id, partnerId);
+    updateChatBadges();
+  }
+
+  renderStudentChatContacts();
+  renderStudentChatMessages();
+};
+
+function renderStudentChatMessages() {
+  const box = document.getElementById('student-chat-messages');
+  if (!box || !currentUser || !activeStudentChatPartnerId) return;
+  const convo = cachedChatMessages.filter(m =>
+    !m.feedback_id &&
+    ((m.sender_id === currentUser.id && m.receiver_id === activeStudentChatPartnerId) ||
+     (m.sender_id === activeStudentChatPartnerId && m.receiver_id === currentUser.id))
+  );
+  if (convo.length === 0) {
+    box.innerHTML = `
+      <div class="chat-empty-state">
+        <i class="fas fa-paper-plane"></i>
+        <p>Aún no hay mensajes. Escribe tu primera duda o comentario abajo.</p>
+      </div>
+    `;
+    return;
+  }
+  box.innerHTML = convo.map(m => {
+    const mine = m.sender_id === currentUser.id;
+    return `
+      <div class="chat-bubble ${mine ? 'mine' : 'theirs'}">
+        <div>${escapeChatHtml(m.message)}</div>
+        <div class="chat-bubble-time">${formatChatTime(m.created_at)}</div>
+      </div>
+    `;
+  }).join('');
+  box.scrollTop = box.scrollHeight;
+}
+
+window.sendStudentChatMessage = async function(event) {
+  event.preventDefault();
+  if (!currentUser || !activeStudentChatPartnerId) return;
+  const input = document.getElementById('student-chat-input');
+  const text = input ? input.value.trim() : '';
+  if (!text) return;
+
+  input.value = '';
+  try {
+    const msg = await db.sendChatMessage({
+      senderId: currentUser.id,
+      senderName: currentUser.fullName || currentUser.username,
+      senderRole: currentUser.role || 'student',
+      receiverId: activeStudentChatPartnerId,
+      message: text
+    });
+    if (!cachedChatMessages.some(m => m.id === msg.id)) {
+      cachedChatMessages.push(msg);
+    }
+    renderStudentChatMessages();
+    renderStudentChatContacts();
+    sendChatPushNotification(
+      activeStudentChatPartnerId,
+      `Mensaje de ${currentUser.fullName || currentUser.username}`,
+      text
+    );
+  } catch (err) {
+    alert('No se pudo enviar el mensaje: ' + (err.message || err));
+  }
+};
+
+// --- Chat Instructor ---
+async function loadInstructorChatView() {
+  if (!currentUser) return;
+  try {
+    const [users, msgs] = await Promise.all([
+      db.getUsers().catch(() => []),
+      db.getChatMessages({ userId: currentUser.id }).catch(() => [])
+    ]);
+    cachedChatUsers = users;
+    cachedChatMessages = msgs;
+    updateChatBadges();
+    renderInstructorChatContacts();
+    if (activeInstructorChatStudentId) {
+      await selectInstructorChatStudent(activeInstructorChatStudentId);
+    }
+  } catch (e) {
+    console.warn('Error cargando chat del instructor:', e);
+  }
+}
+
+window.renderInstructorChatContacts = function() {
+  const listEl = document.getElementById('ins-chat-contacts');
+  if (!listEl || !currentUser) return;
+  const searchEl = document.getElementById('ins-chat-search');
+  const q = searchEl ? searchEl.value.trim().toLowerCase() : '';
+
+  const students = (cachedChatUsers || []).filter(u =>
+    u.id !== currentUser.id && u.role !== 'admin' && u.role !== 'instructor'
+  ).filter(u => {
+    if (!q) return true;
+    const full = `${u.fullName || ''} ${u.username || ''} ${u.email || ''}`.toLowerCase();
+    return full.includes(q);
+  });
+
+  students.sort((a, b) => {
+    const uA = cachedChatMessages.filter(m => !m.feedback_id && m.sender_id === a.id && m.receiver_id === currentUser.id && !m.is_read).length;
+    const uB = cachedChatMessages.filter(m => !m.feedback_id && m.sender_id === b.id && m.receiver_id === currentUser.id && !m.is_read).length;
+    if (uA !== uB) return uB - uA;
+    const lastA = cachedChatMessages.filter(m => !m.feedback_id && (m.sender_id === a.id || m.receiver_id === a.id)).slice(-1)[0];
+    const lastB = cachedChatMessages.filter(m => !m.feedback_id && (m.sender_id === b.id || m.receiver_id === b.id)).slice(-1)[0];
+    const tA = lastA ? new Date(lastA.created_at).getTime() : 0;
+    const tB = lastB ? new Date(lastB.created_at).getTime() : 0;
+    if (tA !== tB) return tB - tA;
+    return (a.fullName || a.username || '').localeCompare(b.fullName || b.username || '');
+  });
+
+  if (students.length === 0) {
+    listEl.innerHTML = `<div style="padding:14px;font-size:0.84rem;color:var(--text-secondary);">No hay alumnos que coincidan.</div>`;
+    return;
+  }
+
+  listEl.innerHTML = students.map(st => {
+    const unread = cachedChatMessages.filter(m => !m.feedback_id && m.sender_id === st.id && m.receiver_id === currentUser.id && !m.is_read).length;
+    const lastMsg = cachedChatMessages.filter(m => !m.feedback_id && (m.sender_id === st.id || m.receiver_id === st.id)).slice(-1)[0];
+    const isActive = activeInstructorChatStudentId === st.id;
+    const name = st.fullName || st.username || 'Alumno';
+    return `
+      <button type="button" class="chat-contact-item ${isActive ? 'active' : ''}" onclick="selectInstructorChatStudent('${st.id}')">
+        <div class="chat-contact-meta">
+          <div class="chat-contact-name">${escapeChatHtml(name)}</div>
+          <div class="chat-contact-sub">${lastMsg ? escapeChatHtml(lastMsg.message) : escapeChatHtml(st.email || 'Sin mensajes aún')}</div>
+        </div>
+        ${unread > 0 ? `<span class="chat-unread-dot">${unread}</span>` : ''}
+      </button>
+    `;
+  }).join('');
+};
+
+window.selectInstructorChatStudent = async function(studentId) {
+  if (!currentUser || !studentId) return;
+  activeInstructorChatStudentId = studentId;
+  const student = (cachedChatUsers || []).find(u => u.id === studentId);
+  const headerEl = document.getElementById('ins-chat-header');
+  const inputEl = document.getElementById('ins-chat-input');
+  const sendBtn = document.getElementById('ins-chat-send-btn');
+
+  if (headerEl) {
+    headerEl.innerHTML = `
+      <div>
+        <i class="fas fa-user-graduate" style="color:var(--primary-color);margin-right:8px;"></i>
+        <span>${escapeChatHtml(student ? (student.fullName || student.username) : 'Alumno')}</span>
+        ${student && student.email ? `<span style="font-size:0.78rem;color:var(--text-secondary);font-weight:400;margin-left:8px;">${escapeChatHtml(student.email)}</span>` : ''}
+      </div>
+    `;
+  }
+  if (inputEl) inputEl.disabled = false;
+  if (sendBtn) sendBtn.disabled = false;
+
+  const hadUnread = cachedChatMessages.some(m => !m.feedback_id && m.sender_id === studentId && m.receiver_id === currentUser.id && !m.is_read);
+  if (hadUnread) {
+    cachedChatMessages.forEach(m => {
+      if (!m.feedback_id && m.sender_id === studentId && m.receiver_id === currentUser.id) m.is_read = true;
+    });
+    await db.markChatMessagesRead(currentUser.id, studentId);
+    updateChatBadges();
+  }
+
+  renderInstructorChatContacts();
+  renderInstructorChatMessages();
+};
+
+function renderInstructorChatMessages() {
+  const box = document.getElementById('ins-chat-messages');
+  if (!box || !currentUser || !activeInstructorChatStudentId) return;
+  const convo = cachedChatMessages.filter(m =>
+    !m.feedback_id &&
+    ((m.sender_id === currentUser.id && m.receiver_id === activeInstructorChatStudentId) ||
+     (m.sender_id === activeInstructorChatStudentId && m.receiver_id === currentUser.id))
+  );
+  if (convo.length === 0) {
+    box.innerHTML = `
+      <div class="chat-empty-state">
+        <i class="fas fa-comment-dots"></i>
+        <p>Sin mensajes previos con este alumno. Escribe abajo para iniciar la conversación.</p>
+      </div>
+    `;
+    return;
+  }
+  box.innerHTML = convo.map(m => {
+    const mine = m.sender_id === currentUser.id;
+    return `
+      <div class="chat-bubble ${mine ? 'mine' : 'theirs'}">
+        <div>${escapeChatHtml(m.message)}</div>
+        <div class="chat-bubble-time">${formatChatTime(m.created_at)}</div>
+      </div>
+    `;
+  }).join('');
+  box.scrollTop = box.scrollHeight;
+}
+
+window.sendInstructorChatMessage = async function(event) {
+  event.preventDefault();
+  if (!currentUser || !activeInstructorChatStudentId) return;
+  const input = document.getElementById('ins-chat-input');
+  const text = input ? input.value.trim() : '';
+  if (!text) return;
+
+  input.value = '';
+  try {
+    const msg = await db.sendChatMessage({
+      senderId: currentUser.id,
+      senderName: currentUser.fullName || currentUser.username,
+      senderRole: currentUser.role || 'instructor',
+      receiverId: activeInstructorChatStudentId,
+      message: text
+    });
+    if (!cachedChatMessages.some(m => m.id === msg.id)) {
+      cachedChatMessages.push(msg);
+    }
+    renderInstructorChatMessages();
+    renderInstructorChatContacts();
+    sendChatPushNotification(
+      activeInstructorChatStudentId,
+      `Respuesta de ${currentUser.fullName || currentUser.username}`,
+      text
+    );
+  } catch (err) {
+    alert('No se pudo enviar el mensaje: ' + (err.message || err));
+  }
+};
+
+// --- Opción C: Hilos de seguimiento en Tareas & Dudas y Retroalimentación ---
+window.sendQnaFollowup = async function(event, feedbackId, courseId) {
+  event.preventDefault();
+  if (!currentUser || !feedbackId) return;
+  const form = event.target;
+  const input = form.querySelector('input');
+  const text = input ? input.value.trim() : '';
+  if (!text) return;
+
+  const receiverId = await resolveDefaultInstructorId(courseId);
+  if (!receiverId) {
+    alert('No se encontró un instructor para recibir tu duda.');
+    return;
+  }
+
+  input.value = '';
+  try {
+    const msg = await db.sendChatMessage({
+      senderId: currentUser.id,
+      senderName: currentUser.fullName || currentUser.username,
+      senderRole: currentUser.role || 'student',
+      receiverId,
+      courseId: courseId || null,
+      feedbackId,
+      message: text
+    });
+    if (!cachedChatMessages.some(m => m.id === msg.id)) {
+      cachedChatMessages.push(msg);
+    }
+    await loadStudentHomeworkTab();
+    sendChatPushNotification(
+      receiverId,
+      `Nueva repregunta de ${currentUser.fullName || currentUser.username}`,
+      text
+    );
+  } catch (err) {
+    alert('Error al enviar repregunta: ' + (err.message || err));
+  }
+};
+
+window.replyQnaFollowupInstructor = async function(feedbackId, studentId, studentName, courseId) {
+  if (!currentUser || !feedbackId || !studentId) return;
+  const reply = prompt(`Responder en hilo a ${studentName}:`, '');
+  if (reply === null || !reply.trim()) return;
+  try {
+    const msg = await db.sendChatMessage({
+      senderId: currentUser.id,
+      senderName: currentUser.fullName || currentUser.username,
+      senderRole: currentUser.role || 'instructor',
+      receiverId: studentId,
+      courseId: courseId || null,
+      feedbackId,
+      message: reply.trim()
+    });
+    if (!cachedChatMessages.some(m => m.id === msg.id)) {
+      cachedChatMessages.push(msg);
+    }
+    await loadInstructorFeedbacks();
+    sendChatPushNotification(
+      studentId,
+      `Tu instructor respondió tu duda`,
+      reply.trim()
+    );
+  } catch (err) {
+    alert('Error al responder en el hilo: ' + (err.message || err));
+  }
+};
+
+window.openChatFromQna = async function(courseId) {
+  const partnerId = await resolveDefaultInstructorId(courseId);
+  if (partnerId) activeStudentChatPartnerId = partnerId;
+  switchStudentSubtab('chat');
+};
+
+window.openStudentInInstructorChat = function(studentId) {
+  if (studentId) activeInstructorChatStudentId = studentId;
+  switchInstructorTab('chat');
+};
 
