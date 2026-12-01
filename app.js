@@ -7697,7 +7697,24 @@ function getStudentChatPartners() {
   const staff = (cachedChatUsers || []).filter(u =>
     u.id !== currentUser.id && (u.role === 'instructor' || u.role === 'admin')
   );
-  return staff.sort((a, b) => {
+  const assignedIds = Array.isArray(currentUser.assignedCourses) ? currentUser.assignedCourses : [];
+  let filteredStaff = staff;
+  if (assignedIds.length > 0 && cachedChatCourses.length > 0) {
+    const myCourseOwners = new Set(
+      cachedChatCourses
+        .filter(c => assignedIds.includes(c.id))
+        .map(c => (c.instructor || '').trim().toLowerCase())
+        .filter(Boolean)
+    );
+    const matched = staff.filter(u => {
+      const n = (u.fullName || '').trim().toLowerCase();
+      const un = (u.username || '').trim().toLowerCase();
+      const hasChatted = cachedChatMessages.some(m => !m.feedback_id && (m.sender_id === u.id || m.receiver_id === u.id));
+      return hasChatted || myCourseOwners.has(n) || myCourseOwners.has(un);
+    });
+    if (matched.length > 0) filteredStaff = matched;
+  }
+  return filteredStaff.sort((a, b) => {
     const uA = cachedChatMessages.filter(m => !m.feedback_id && m.sender_id === a.id && m.receiver_id === currentUser.id && !m.is_read).length;
     const uB = cachedChatMessages.filter(m => !m.feedback_id && m.sender_id === b.id && m.receiver_id === currentUser.id && !m.is_read).length;
     if (uA !== uB) return uB - uA;
@@ -7826,12 +7843,14 @@ window.sendStudentChatMessage = async function(event) {
 async function loadInstructorChatView() {
   if (!currentUser) return;
   try {
-    const [users, msgs] = await Promise.all([
+    const [users, msgs, courses] = await Promise.all([
       db.getUsers().catch(() => []),
-      db.getChatMessages({ userId: currentUser.id }).catch(() => [])
+      db.getChatMessages({ userId: currentUser.id }).catch(() => []),
+      db.getCourses().catch(() => [])
     ]);
     cachedChatUsers = users;
     cachedChatMessages = msgs;
+    cachedChatCourses = courses;
     updateChatBadges();
     renderInstructorChatContacts();
     if (activeInstructorChatStudentId) {
@@ -7848,9 +7867,21 @@ window.renderInstructorChatContacts = function() {
   const searchEl = document.getElementById('ins-chat-search');
   const q = searchEl ? searchEl.value.trim().toLowerCase() : '';
 
+  const isAdmin = currentUser.role === 'admin' || currentUser.id === 'admin';
+  const myCourses = (cachedChatCourses || []).filter(c => isOwnedByCurrentInstructor(c.instructor));
+  const myCourseIds = new Set(myCourses.map(c => c.id));
+  const courseTitleMap = {};
+  myCourses.forEach(c => { courseTitleMap[c.id] = c.title; });
+
   const students = (cachedChatUsers || []).filter(u =>
     u.id !== currentUser.id && u.role !== 'admin' && u.role !== 'instructor'
   ).filter(u => {
+    if (!isAdmin) {
+      const assigned = Array.isArray(u.assignedCourses) ? u.assignedCourses : [];
+      const inMyClass = assigned.some(cid => myCourseIds.has(cid));
+      const hasChatted = cachedChatMessages.some(m => !m.feedback_id && (m.sender_id === u.id || m.receiver_id === u.id));
+      if (!inMyClass && !hasChatted) return false;
+    }
     if (!q) return true;
     const full = `${u.fullName || ''} ${u.username || ''} ${u.email || ''}`.toLowerCase();
     return full.includes(q);
@@ -7869,7 +7900,7 @@ window.renderInstructorChatContacts = function() {
   });
 
   if (students.length === 0) {
-    listEl.innerHTML = `<div style="padding:14px;font-size:0.84rem;color:var(--text-secondary);">No hay alumnos que coincidan.</div>`;
+    listEl.innerHTML = `<div style="padding:14px;font-size:0.84rem;color:var(--text-secondary);">No tienes alumnos asignados en tus clases que coincidan.</div>`;
     return;
   }
 
@@ -7878,11 +7909,16 @@ window.renderInstructorChatContacts = function() {
     const lastMsg = cachedChatMessages.filter(m => !m.feedback_id && (m.sender_id === st.id || m.receiver_id === st.id)).slice(-1)[0];
     const isActive = activeInstructorChatStudentId === st.id;
     const name = st.fullName || st.username || 'Alumno';
+    const assignedNames = (Array.isArray(st.assignedCourses) ? st.assignedCourses : [])
+      .map(cid => courseTitleMap[cid])
+      .filter(Boolean)
+      .join(', ');
+    const subText = lastMsg ? lastMsg.message : (assignedNames || st.email || 'Sin mensajes aún');
     return `
       <button type="button" class="chat-contact-item ${isActive ? 'active' : ''}" onclick="selectInstructorChatStudent('${st.id}')">
         <div class="chat-contact-meta">
           <div class="chat-contact-name">${escapeChatHtml(name)}</div>
-          <div class="chat-contact-sub">${lastMsg ? escapeChatHtml(lastMsg.message) : escapeChatHtml(st.email || 'Sin mensajes aún')}</div>
+          <div class="chat-contact-sub">${escapeChatHtml(subText)}</div>
         </div>
         ${unread > 0 ? `<span class="chat-unread-dot">${unread}</span>` : ''}
       </button>
