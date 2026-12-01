@@ -49,23 +49,42 @@ function mapUser(user) {
     fullName: user.full_name || user.username || '',
     assignedCourses: user.assigned_courses || [],
     registeredAt: user.registered_at,
+    birthDate: user.birth_date || '',
     matricula: user.matricula || '',
     isBlocked: Boolean(user.is_blocked)
   };
 }
 
-function generateNextMatricula(existingUsers = []) {
-  const year = new Date().getFullYear();
-  const prefix = `CE-${year}-`;
-  let maxSeq = 0;
+function formatDDMMYYFromDate(dateObj) {
+  const dd = String(dateObj.getDate()).padStart(2, '0');
+  const mm = String(dateObj.getMonth() + 1).padStart(2, '0');
+  const yy = String(dateObj.getFullYear()).slice(-2);
+  return `${dd}${mm}${yy}`;
+}
+
+function formatDDMMYYFromISO(isoDateStr) {
+  const parts = String(isoDateStr || '').trim().split('-');
+  if (parts.length === 3) {
+    const yy = parts[0].slice(-2).padStart(2, '0');
+    const mm = parts[1].padStart(2, '0');
+    const dd = parts[2].slice(0, 2).padStart(2, '0');
+    return `${dd}${mm}${yy}`;
+  }
+  return '000000';
+}
+
+function generateNextMatricula(existingUsers = [], birthDateStr = '') {
+  const regPart = formatDDMMYYFromDate(new Date());
+  const birthPart = formatDDMMYYFromISO(birthDateStr);
+  let maxSeq = Array.isArray(existingUsers) ? existingUsers.length : 0;
   (existingUsers || []).forEach(u => {
-    const m = (u && u.matricula) ? String(u.matricula).trim().toUpperCase() : '';
-    if (m.startsWith(prefix)) {
-      const num = parseInt(m.slice(prefix.length), 10);
-      if (!Number.isNaN(num) && num > maxSeq) maxSeq = num;
+    const m = String(u?.matricula || '').trim();
+    if (/^\d{16}$/.test(m)) {
+      const seq = parseInt(m.slice(-4), 10);
+      if (!Number.isNaN(seq) && seq > maxSeq) maxSeq = seq;
     }
   });
-  return `${prefix}${String(maxSeq + 1).padStart(4, '0')}`;
+  return `${regPart}${birthPart}${String(maxSeq + 1).padStart(4, '0')}`;
 }
 
 // Inicialización de la base de datos en la nube (Semilla)
@@ -180,6 +199,7 @@ export const db = {
     const username = fullName || (userData.email ? userData.email.split('@')[0] : 'Estudiante');
     const email = userData.email ? userData.email.trim().toLowerCase() : '';
     const phone = userData.phone ? userData.phone.trim() : '';
+    const birthDate = userData.birthDate ? userData.birthDate.trim() : '';
     const password = userData.password;
 
     // Obtener todos los usuarios para validar duplicados y generar matrícula consecutiva
@@ -213,7 +233,7 @@ export const db = {
       throw new Error('Este nombre de usuario o correo está reservado para administración.');
     }
 
-    const generatedMatricula = generateNextMatricula(existingUsers);
+    const generatedMatricula = generateNextMatricula(existingUsers, birthDate);
 
     // 1. Registrar en Supabase Auth nativo
     const { data: authData, error: authError } = await supabase.auth.signUp({
@@ -224,6 +244,7 @@ export const db = {
           username: username,
           full_name: fullName,
           phone: phone,
+          birth_date: birthDate,
           matricula: generatedMatricula,
           role: 'student'
         }
@@ -241,6 +262,7 @@ export const db = {
       phone,
       password: "(encriptada)",
       role: 'student',
+      birth_date: birthDate || null,
       matricula: generatedMatricula,
       assigned_courses: [],
       registered_at: new Date().toISOString()
@@ -249,9 +271,11 @@ export const db = {
     if (hasMatriculaCol) {
       const { error: insertError } = await supabase.from('users').insert([newUser]);
       if (insertError) {
-        if (String(insertError.message || '').toLowerCase().includes('matricula')) {
+        const msg = String(insertError.message || '').toLowerCase();
+        if (msg.includes('matricula') || msg.includes('birth_date')) {
           const fallbackUser = { ...newUser };
           delete fallbackUser.matricula;
+          delete fallbackUser.birth_date;
           const { error: fallbackErr } = await supabase.from('users').insert([fallbackUser]);
           if (fallbackErr) throw fallbackErr;
         } else {
@@ -261,6 +285,7 @@ export const db = {
     } else {
       const fallbackUser = { ...newUser };
       delete fallbackUser.matricula;
+      delete fallbackUser.birth_date;
       const { error: fallbackErr } = await supabase.from('users').insert([fallbackUser]);
       if (fallbackErr) throw fallbackErr;
     }

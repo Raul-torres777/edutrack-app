@@ -1,4 +1,4 @@
-import { db } from './db.js?v=2045';
+import { db } from './db.js?v=2046';
 
 // Asegurar que las funciones de live_sessions existan en db aún si el navegador cacheó db.js
 if (!db.saveLiveSession) {
@@ -1131,6 +1131,8 @@ function setupLoggedOutUI() {
   if (DOM.registerFullName) DOM.registerFullName.value = '';
   if (DOM.registerEmail) DOM.registerEmail.value = '';
   if (DOM.registerPhone) DOM.registerPhone.value = '';
+  const regBirth = document.getElementById('register-birthdate');
+  if (regBirth) regBirth.value = '';
   if (DOM.registerPassword) DOM.registerPassword.value = '';
   if (DOM.registerConfirmPassword) DOM.registerConfirmPassword.value = '';
 }
@@ -1297,11 +1299,13 @@ async function submitRegister() {
   const fullName = DOM.registerFullName ? DOM.registerFullName.value.trim() : '';
   const email = DOM.registerEmail ? DOM.registerEmail.value.trim() : '';
   const phone = DOM.registerPhone ? DOM.registerPhone.value.trim() : '';
+  const regBirthEl = document.getElementById('register-birthdate');
+  const birthDate = regBirthEl ? regBirthEl.value.trim() : '';
   const password = DOM.registerPassword ? DOM.registerPassword.value : '';
   const confirmPassword = DOM.registerConfirmPassword ? DOM.registerConfirmPassword.value : '';
   
-  if (!fullName || !email || !password || !confirmPassword) {
-    DOM.authErrorText.textContent = 'Por favor completa todos los campos del formulario de registro.';
+  if (!fullName || !email || !birthDate || !password || !confirmPassword) {
+    DOM.authErrorText.textContent = 'Por favor completa todos los campos del formulario de registro (incluyendo fecha de nacimiento).';
     DOM.authErrorMsg.style.display = 'flex';
     return;
   }
@@ -1313,7 +1317,7 @@ async function submitRegister() {
   }
 
   try {
-    const registeredUser = await db.registerStudent({ fullName, username: fullName, email, phone, password });
+    const registeredUser = await db.registerStudent({ fullName, username: fullName, email, phone, birthDate, password });
     
     // Mostrar éxito y redirigir
     const matMsg = registeredUser && registeredUser.matricula
@@ -1326,7 +1330,9 @@ async function submitRegister() {
     if (DOM.registerFullName) DOM.registerFullName.value = '';
     if (DOM.registerEmail) DOM.registerEmail.value = '';
     if (DOM.registerPhone) DOM.registerPhone.value = '';
-    if (DOM.registerPassword) DOM.registerPassword.value = '';
+    const regBirth = document.getElementById('register-birthdate');
+  if (regBirth) regBirth.value = '';
+  if (DOM.registerPassword) DOM.registerPassword.value = '';
     if (DOM.registerConfirmPassword) DOM.registerConfirmPassword.value = '';
     
     setTimeout(async () => {
