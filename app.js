@@ -4322,7 +4322,7 @@ async function loadInstructorStudentsTable() {
   try {
     DOM.studentsTableBody.innerHTML = `
       <tr>
-        <td colspan="6" style="text-align: center; color: var(--text-secondary); padding: 30px;">
+        <td colspan="8" style="text-align: center; color: var(--text-secondary); padding: 30px;">
           <i class="fas fa-spinner fa-spin"></i> Cargando lista de usuarios...
         </td>
       </tr>
@@ -4334,7 +4334,7 @@ async function loadInstructorStudentsTable() {
     console.error('Error al cargar lista de usuarios:', err);
     DOM.studentsTableBody.innerHTML = `
       <tr>
-        <td colspan="6" style="text-align: center; color: var(--danger-color); padding: 30px;">
+        <td colspan="8" style="text-align: center; color: var(--danger-color); padding: 30px;">
           Error al cargar usuarios: ${err.message}
         </td>
       </tr>
@@ -4363,7 +4363,7 @@ async function renderStudentsTableRows(studentsList) {
   const cardsMobile = document.getElementById('students-cards-mobile');
 
   if (!studentsList || studentsList.length === 0) {
-    const emptyMsg = `<tr><td colspan="6" style="text-align:center;color:var(--text-secondary);padding:30px;">No se encontraron usuarios registrados.</td></tr>`;
+    const emptyMsg = `<tr><td colspan="8" style="text-align:center;color:var(--text-secondary);padding:30px;">No se encontraron usuarios registrados.</td></tr>`;
     const emptyCard = `<p style="color:var(--text-secondary);text-align:center;padding:20px;">No se encontraron usuarios registrados.</p>`;
     if (tbody) tbody.innerHTML = emptyMsg;
     if (cardsMobile) cardsMobile.innerHTML = emptyCard;
@@ -4434,12 +4434,14 @@ async function renderStudentsTableRows(studentsList) {
             <div>
               <strong style="color:var(--text-primary);font-size:0.95rem;">${displayName}</strong>
               ${roleBadge}
-              ${matBadgeHtml}
             </div>
             <button type="button" class="btn btn-secondary btn-sm" onclick="event.stopPropagation(); editStudentName('${student.id}', '${safeName}', event)" style="padding:2px 8px;font-size:0.75rem;" title="Corregir Nombre del Alumno">
               <i class="fas fa-edit" style="color:var(--accent-color);"></i> Editar Nombre
             </button>
           </div>
+        </td>
+        <td style="font-family:monospace;white-space:nowrap;color:var(--primary-color);font-weight:600;font-size:0.86rem;">
+          ${student.matricula ? escapeChatHtml(student.matricula) : '<span style="color:var(--text-secondary);font-weight:400;">—</span>'}
         </td>
         <td>${student.email || 'N/A'}</td>
         <td>${student.phone || 'N/A'}</td>
