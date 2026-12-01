@@ -49,8 +49,23 @@ function mapUser(user) {
     fullName: user.full_name || user.username || '',
     assignedCourses: user.assigned_courses || [],
     registeredAt: user.registered_at,
+    matricula: user.matricula || '',
     isBlocked: Boolean(user.is_blocked)
   };
+}
+
+function generateNextMatricula(existingUsers = []) {
+  const year = new Date().getFullYear();
+  const prefix = `CE-${year}-`;
+  let maxSeq = 0;
+  (existingUsers || []).forEach(u => {
+    const m = (u && u.matricula) ? String(u.matricula).trim().toUpperCase() : '';
+    if (m.startsWith(prefix)) {
+      const num = parseInt(m.slice(prefix.length), 10);
+      if (!Number.isNaN(num) && num > maxSeq) maxSeq = num;
+    }
+  });
+  return `${prefix}${String(maxSeq + 1).padStart(4, '0')}`;
 }
 
 // Inicialización de la base de datos en la nube (Semilla)
@@ -167,9 +182,18 @@ export const db = {
     const phone = userData.phone ? userData.phone.trim() : '';
     const password = userData.password;
 
-    // Obtener todos los usuarios para validar duplicados
-    const { data: existingUsers, error: getError } = await supabase.from('users').select('username, email, phone');
-    if (getError) throw getError;
+    // Obtener todos los usuarios para validar duplicados y generar matrícula consecutiva
+    let existingUsers = [];
+    let hasMatriculaCol = true;
+    const { data: usersWithMat, error: getError } = await supabase.from('users').select('username, email, phone, matricula');
+    if (getError) {
+      hasMatriculaCol = false;
+      const { data: usersBasic, error: basicErr } = await supabase.from('users').select('username, email, phone');
+      if (basicErr) throw basicErr;
+      existingUsers = usersBasic || [];
+    } else {
+      existingUsers = usersWithMat || [];
+    }
     
     const duplicate = existingUsers.find(u => 
       (email && u.email && u.email.toLowerCase() === email) ||
@@ -189,6 +213,8 @@ export const db = {
       throw new Error('Este nombre de usuario o correo está reservado para administración.');
     }
 
+    const generatedMatricula = generateNextMatricula(existingUsers);
+
     // 1. Registrar en Supabase Auth nativo
     const { data: authData, error: authError } = await supabase.auth.signUp({
       email: email || undefined,
@@ -198,6 +224,7 @@ export const db = {
           username: username,
           full_name: fullName,
           phone: phone,
+          matricula: generatedMatricula,
           role: 'student'
         }
       }
@@ -214,12 +241,29 @@ export const db = {
       phone,
       password: "(encriptada)",
       role: 'student',
+      matricula: generatedMatricula,
       assigned_courses: [],
       registered_at: new Date().toISOString()
     };
 
-    const { error: insertError } = await supabase.from('users').insert([newUser]);
-    if (insertError) throw insertError;
+    if (hasMatriculaCol) {
+      const { error: insertError } = await supabase.from('users').insert([newUser]);
+      if (insertError) {
+        if (String(insertError.message || '').toLowerCase().includes('matricula')) {
+          const fallbackUser = { ...newUser };
+          delete fallbackUser.matricula;
+          const { error: fallbackErr } = await supabase.from('users').insert([fallbackUser]);
+          if (fallbackErr) throw fallbackErr;
+        } else {
+          throw insertError;
+        }
+      }
+    } else {
+      const fallbackUser = { ...newUser };
+      delete fallbackUser.matricula;
+      const { error: fallbackErr } = await supabase.from('users').insert([fallbackUser]);
+      if (fallbackErr) throw fallbackErr;
+    }
 
     return mapUser(newUser);
   },

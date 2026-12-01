@@ -1,4 +1,4 @@
-import { db } from './db.js?v=2043';
+import { db } from './db.js?v=2045';
 
 // Asegurar que las funciones de live_sessions existan en db aún si el navegador cacheó db.js
 if (!db.saveLiveSession) {
@@ -1316,7 +1316,10 @@ async function submitRegister() {
     const registeredUser = await db.registerStudent({ fullName, username: fullName, email, phone, password });
     
     // Mostrar éxito y redirigir
-    DOM.authSuccessText.textContent = '¡Registro exitoso! Iniciando sesión automáticamente...';
+    const matMsg = registeredUser && registeredUser.matricula
+      ? ` Tu matrícula es: ${registeredUser.matricula}.`
+      : '';
+    DOM.authSuccessText.textContent = `¡Registro exitoso!${matMsg} Iniciando sesión automáticamente...`;
     DOM.authSuccessMsg.style.display = 'flex';
     
     // Limpiar campos y cambiar pestaña
@@ -3501,7 +3504,8 @@ async function loadAdminPanel() {
         ? visibleUsers.filter(u =>
             (u.fullName || u.username || '').toLowerCase().includes(q) ||
             (u.email || '').toLowerCase().includes(q) ||
-            (u.phone || '').includes(q)
+            (u.phone || '').includes(q) ||
+            (u.matricula || '').toLowerCase().includes(q)
           )
         : visibleUsers;
       renderAdminUsersTable(filtered);
@@ -3606,10 +3610,17 @@ function renderAdminUsersTable(users) {
         </button>`;
     }
 
+    const matHtml = user.matricula
+      ? `<div style="font-size:0.75rem;color:var(--primary-color);font-family:monospace;margin-top:2px;"><i class="fas fa-id-card"></i> ${escapeChatHtml(user.matricula)}</div>`
+      : '';
+
     // ── Fila de tabla (desktop) ──
     rows += `
       <tr>
-        <td style="padding: 16px 24px;"><strong style="color:var(--text-primary); font-size:0.95rem;">${name}</strong></td>
+        <td style="padding: 16px 24px;">
+          <strong style="color:var(--text-primary); font-size:0.95rem;">${name}</strong>
+          ${matHtml}
+        </td>
         <td style="padding: 16px 24px; color:var(--text-secondary); font-size:0.9rem; white-space:nowrap;">${user.email || '—'}</td>
         <td style="padding: 16px 24px; color:var(--text-secondary); font-size:0.9rem; white-space:nowrap;">${user.phone || '—'}</td>
         <td style="padding: 16px 24px; white-space:nowrap;">${roleLabel}</td>
@@ -3624,6 +3635,7 @@ function renderAdminUsersTable(users) {
           <div class="admin-user-card-avatar">${initial}</div>
           <div style="flex:1; min-width:0;">
             <div class="admin-user-card-name">${name}</div>
+            ${matHtml}
             <div class="admin-user-card-role">${roleLabel}</div>
           </div>
         </div>
@@ -5325,6 +5337,15 @@ async function openStudentProfileModal() {
 
   if (DOM.profileAvatarLarge) DOM.profileAvatarLarge.textContent = initial;
   if (DOM.profileFullName) DOM.profileFullName.textContent = displayName;
+  const profileMat = document.getElementById('profile-matricula');
+  if (profileMat) {
+    if (currentUser.matricula) {
+      profileMat.innerHTML = `<i class="fas fa-id-card"></i> Matrícula: ${escapeChatHtml(currentUser.matricula)}`;
+      profileMat.style.display = 'block';
+    } else {
+      profileMat.style.display = 'none';
+    }
+  }
   if (DOM.profileEmail) DOM.profileEmail.innerHTML = `<i class="fas fa-envelope"></i> ${currentUser.email || 'No registrado'}`;
   if (DOM.profilePhone) DOM.profilePhone.innerHTML = `<i class="fas fa-phone"></i> ${currentUser.phone || 'Sin teléfono'}`;
 
