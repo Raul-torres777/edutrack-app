@@ -4350,8 +4350,10 @@ function filterStudentsTable() {
   }
   const filtered = allInstructorStudents.filter(s => 
     (s.username && s.username.toLowerCase().includes(query)) ||
+    (s.fullName && s.fullName.toLowerCase().includes(query)) ||
     (s.email && s.email.toLowerCase().includes(query)) ||
-    (s.phone && s.phone.includes(query))
+    (s.phone && s.phone.includes(query)) ||
+    (s.matricula && s.matricula.toLowerCase().includes(query))
   );
   renderStudentsTableRows(filtered);
 }
@@ -4386,12 +4388,17 @@ async function renderStudentsTableRows(studentsList) {
     let roleBadge = '';
     if (student.role === 'admin') {
       roleBadge = '<span class="badge" style="font-size:0.7rem;margin-left:6px;background:rgba(99,102,241,0.15);color:#6366f1;border:1px solid rgba(99,102,241,0.3);"><i class="fas fa-shield-alt"></i> Admin</span>';
+    } else if (student.role === 'coordinator') {
+      roleBadge = '<span class="badge" style="font-size:0.7rem;margin-left:6px;background:rgba(6,182,212,0.15);color:#06b6d4;border:1px solid rgba(6,182,212,0.3);"><i class="fas fa-user-check"></i> Coordinador</span>';
     } else if (student.role === 'instructor') {
       roleBadge = '<span class="badge badge-success" style="font-size:0.7rem;margin-left:6px;"><i class="fas fa-chalkboard-teacher"></i> Instructor</span>';
     }
     if (isBlocked) {
       roleBadge += '<span class="badge" style="font-size:0.7rem;margin-left:6px;background:rgba(239,68,68,0.15);color:#ef4444;border:1px solid rgba(239,68,68,0.35);"><i class="fas fa-ban"></i> Suspendido</span>';
     }
+    const matBadgeHtml = student.matricula
+      ? `<div style="font-size:0.75rem;color:var(--primary-color);font-family:monospace;margin-top:2px;"><i class="fas fa-id-card"></i> ${escapeChatHtml(student.matricula)}</div>`
+      : '';
 
     const blockBtnHtml = student.role !== 'admin'
       ? `<button type="button" class="btn ${isBlocked ? 'btn-secondary' : 'btn-danger'} btn-sm" onclick="event.stopPropagation(); toggleStudentBlock('${student.id}', '${safeName}', ${isBlocked})" style="padding:4px 10px;font-size:0.75rem;${isBlocked ? 'color:#34d399;border-color:rgba(52,211,153,0.4);' : ''}" title="${isBlocked ? 'Reactivar acceso del alumno' : 'Bloquear acceso por falta de pago o baja'}">
@@ -4427,6 +4434,7 @@ async function renderStudentsTableRows(studentsList) {
             <div>
               <strong style="color:var(--text-primary);font-size:0.95rem;">${displayName}</strong>
               ${roleBadge}
+              ${matBadgeHtml}
             </div>
             <button type="button" class="btn btn-secondary btn-sm" onclick="event.stopPropagation(); editStudentName('${student.id}', '${safeName}', event)" style="padding:2px 8px;font-size:0.75rem;" title="Corregir Nombre del Alumno">
               <i class="fas fa-edit" style="color:var(--accent-color);"></i> Editar Nombre
@@ -4455,6 +4463,7 @@ async function renderStudentsTableRows(studentsList) {
           <div class="ins-student-card-avatar">${initial}</div>
           <div style="flex:1;min-width:0;">
             <div class="ins-student-card-name">${displayName} ${roleBadge}</div>
+            ${matBadgeHtml}
             <div class="ins-student-card-meta">
               <i class="fas fa-envelope"></i> ${student.email || 'Sin correo'}
             </div>
