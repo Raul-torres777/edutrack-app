@@ -2597,10 +2597,10 @@ function showLessonFeedbackForm() {
     DOM.playerFormCustomTitle.innerHTML = `<i class="fas fa-clipboard-check" style="color: var(--accent-color);"></i> ${formTitle}`;
   }
 
-  // Renderizar las preguntas asignadas específicamente a esta lección (o fallback al curso)
+  // Renderizar únicamente las preguntas asignadas específicamente a esta lección (el quiz del curso solo va al examen final)
   const currentQuestions = (activeLesson && activeLesson.quiz && activeLesson.quiz.length > 0)
     ? activeLesson.quiz
-    : (activeCourse ? activeCourse.quiz : []);
+    : [];
 
   if (DOM.feedbackQuestionsDynamicGroup) {
     if (currentQuestions && currentQuestions.length > 0) {
