@@ -4395,7 +4395,7 @@ async function renderStudentsTableRows(studentsList) {
       : '';
 
     const blockBtnHtml = student.role !== 'admin'
-      ? `<button type="button" class="btn ${isBlocked ? 'btn-secondary' : 'btn-danger'} btn-sm" onclick="event.stopPropagation(); toggleStudentBlock('${student.id}', '${safeName}', ${isBlocked})" style="padding:4px 10px;font-size:0.75rem;${isBlocked ? 'color:#34d399;border-color:rgba(52,211,153,0.4);' : ''}" title="${isBlocked ? 'Reactivar acceso del alumno' : 'Bloquear acceso por falta de pago o baja'}">
+      ? `<button type="button" class="btn ${isBlocked ? 'btn-secondary' : 'btn-danger btn-block-clean'} btn-sm" onclick="event.stopPropagation(); toggleStudentBlock('${student.id}', '${safeName}', ${isBlocked})" style="padding:4px 10px;font-size:0.75rem;${isBlocked ? 'color:#10b981;border-color:rgba(16,185,129,0.4);' : ''}" title="${isBlocked ? 'Reactivar acceso del alumno' : 'Bloquear acceso por falta de pago o baja'}">
           <i class="fas ${isBlocked ? 'fa-unlock' : 'fa-ban'}"></i> ${isBlocked ? 'Reactivar' : 'Bloquear'}
         </button>`
       : '';
@@ -4429,13 +4429,13 @@ async function renderStudentsTableRows(studentsList) {
               <strong style="color:var(--text-primary);font-size:0.95rem;">${displayName}</strong>
               ${roleBadge}
             </div>
-            <button type="button" class="btn btn-secondary btn-sm" onclick="event.stopPropagation(); editStudentName('${student.id}', '${safeName}', event)" style="padding:2px 8px;font-size:0.75rem;" title="Corregir Nombre del Alumno">
-              <i class="fas fa-edit" style="color:var(--accent-color);"></i> Editar Nombre
+            <button type="button" class="btn-edit-inline" onclick="event.stopPropagation(); editStudentName('${student.id}', '${safeName}', event)" title="Corregir Nombre del Alumno">
+              <i class="fas fa-pen"></i>
             </button>
           </div>
         </td>
-        <td style="font-family:monospace;white-space:nowrap;color:var(--primary-color);font-weight:600;font-size:0.86rem;">
-          ${student.matricula ? escapeChatHtml(student.matricula) : '<span style="color:var(--text-secondary);font-weight:400;">—</span>'}
+        <td style="white-space:nowrap;">
+          ${student.matricula ? `<span class="matricula-chip">${escapeChatHtml(student.matricula)}</span>` : '<span style="color:var(--text-secondary);">—</span>'}
         </td>
         <td>${student.email || 'N/A'}</td>
         <td>${student.phone || 'N/A'}</td>
@@ -4443,7 +4443,7 @@ async function renderStudentsTableRows(studentsList) {
         <td>${coursesTags}</td>
         <td style="text-align:center;white-space:nowrap;">
           <div style="display:inline-flex;gap:6px;flex-wrap:wrap;justify-content:center;">
-            <button type="button" class="btn btn-primary btn-sm" onclick="event.stopPropagation(); openAssignCoursesModal('${student.id}', event)" style="padding:4px 10px;font-size:0.75rem;">
+            <button type="button" class="btn btn-primary btn-assign-clean btn-sm" onclick="event.stopPropagation(); openAssignCoursesModal('${student.id}', event)" style="padding:4px 10px;font-size:0.75rem;">
               <i class="fas fa-book-reader"></i> Asignar Cursos
             </button>
             ${blockBtnHtml}

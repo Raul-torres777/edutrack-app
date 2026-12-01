@@ -1592,6 +1592,75 @@ body.light-theme .students-table tbody tr:hover td {
   white-space: nowrap;
 }
 
+.matricula-chip {
+  display: inline-block;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-family: monospace;
+  font-size: 0.78rem;
+  font-weight: 600;
+  background: rgba(59, 130, 246, 0.14);
+  color: #93c5fd;
+  border: 1px solid rgba(59, 130, 246, 0.25);
+  white-space: nowrap;
+}
+
+body.light-theme .matricula-chip {
+  background: rgba(37, 99, 235, 0.08);
+  color: #1d4ed8;
+  border-color: rgba(37, 99, 235, 0.2);
+}
+
+.btn-edit-inline {
+  background: transparent;
+  border: 1px solid var(--border-color);
+  color: var(--text-secondary);
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 0.75rem;
+  transition: all 0.15s ease;
+  flex-shrink: 0;
+}
+
+.btn-edit-inline:hover {
+  background: var(--bg-tertiary);
+  color: var(--primary-color);
+  border-color: var(--primary-color);
+}
+
+#ins-students-section .btn-assign-clean {
+  background: var(--primary-color) !important;
+  color: #ffffff !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+#ins-students-section .btn-assign-clean:hover {
+  filter: brightness(1.08);
+}
+
+#ins-students-section .btn-block-clean {
+  background: rgba(239, 68, 68, 0.1) !important;
+  color: #dc2626 !important;
+  border: 1px solid rgba(239, 68, 68, 0.28) !important;
+  box-shadow: none !important;
+}
+
+#ins-students-section .btn-block-clean:hover {
+  background: rgba(239, 68, 68, 0.18) !important;
+}
+
+body.light-theme .instructor-tab.active {
+  background: var(--primary-color);
+  color: #ffffff;
+  border-color: var(--primary-color);
+}
+
 .badge {
   display: inline-flex;
   align-items: center;
