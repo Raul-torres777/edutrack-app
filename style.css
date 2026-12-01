@@ -1565,6 +1565,33 @@ body.light-theme .students-table tbody tr:hover td {
   background: rgba(0, 0, 0, 0.03);
 }
 
+/* Tabla compacta en Control de Estudiantes para que quepan todas las columnas sin recorte */
+#ins-students-section .custom-table {
+  min-width: 0;
+}
+
+#ins-students-section .custom-table th {
+  padding: 11px 10px;
+  font-size: 0.73rem;
+  letter-spacing: 0.3px;
+}
+
+#ins-students-section .custom-table td {
+  padding: 11px 10px;
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+
+#ins-students-section .custom-table td strong {
+  font-size: 0.84rem !important;
+}
+
+#ins-students-section .custom-table .btn-sm {
+  padding: 4px 8px !important;
+  font-size: 0.72rem !important;
+  white-space: nowrap;
+}
+
 .badge {
   display: inline-flex;
   align-items: center;
