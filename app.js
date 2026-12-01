@@ -1,4 +1,4 @@
-import { db } from './db.js?v=2036';
+import { db } from './db.js?v=2038';
 
 // Asegurar que las funciones de live_sessions existan en db aún si el navegador cacheó db.js
 if (!db.saveLiveSession) {
@@ -3738,7 +3738,7 @@ window.adminResetStudentProgress = async function(userId, userName) {
     }
   }
 
-  if (confirm(`¿Deseas reiniciar ÚNICAMENTE las lecciones vistas, formularios respondidos y notas de "${userName}" en ${targetCourseTitle}?\n\n(Su cuenta, contraseña, cursos asignados y el avance en otras materias NO se borrarán).`)) {
+  if (confirm(`¿Deseas reiniciar ÚNICAMENTE las lecciones vistas, formularios respondidos, tareas entregadas y notas de "${userName}" en ${targetCourseTitle}?\n\n(Su cuenta, contraseña, cursos asignados y el avance en otras materias NO se borrarán).`)) {
     try {
       await db.resetUserCourseProgress(userId, targetCourseId);
       alert(`✅ El avance de "${userName}" en ${targetCourseTitle} ha sido reiniciado a 0%.`);

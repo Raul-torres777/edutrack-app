@@ -706,7 +706,7 @@ export const db = {
     console.log('[RESET] IDs encontrados para el usuario:', userIds);
 
     // 2. Borrar registros en Supabase usando fetch REST API directo (método más confiable)
-    const tables = ['progress', 'quiz_results', 'certificates', 'lesson_feedbacks'];
+    const tables = ['progress', 'quiz_results', 'certificates', 'lesson_feedbacks', 'homework_submissions'];
     const headers = {
       'apikey': SUPABASE_KEY,
       'Authorization': `Bearer ${SUPABASE_KEY}`,
@@ -781,12 +781,28 @@ export const db = {
           }
         }
       }
+      // Limpiar caché local de tareas entregadas
+      try {
+        const hwLocal = localStorage.getItem('edutrack_homework_cache');
+        if (hwLocal) {
+          const hwList = JSON.parse(hwLocal);
+          if (Array.isArray(hwList)) {
+            const filteredHw = hwList.filter(item => {
+              const sameUser = userIds.includes(item.user_id);
+              if (!sameUser) return true;
+              return courseId ? item.course_id !== courseId : false;
+            });
+            localStorage.setItem('edutrack_homework_cache', JSON.stringify(filteredHw));
+          }
+        }
+      } catch (hwErr) {}
       // Limpiar también cualquier clave genérica de progreso
       for (let i = localStorage.length - 1; i >= 0; i--) {
         const key = localStorage.key(i);
         if (key && (
           key.startsWith('edutrack_progress_') ||
           key.startsWith('edutrack_feedbacks_') ||
+          key === 'edutrack_homework_cache' ||
           key.startsWith('edutrack_video_time_') ||
           key.startsWith('edutrack_iframe_timer_')
         )) {
@@ -804,7 +820,7 @@ export const db = {
   async resetAllStudentsProgress() {
     console.log('[RESET ALL] Iniciando reinicio global de avance...');
     // 1. Limpiar todo en Supabase usando REST API directo
-    const tables = ['progress', 'quiz_results', 'certificates', 'lesson_feedbacks'];
+    const tables = ['progress', 'quiz_results', 'certificates', 'lesson_feedbacks', 'homework_submissions'];
     const headers = {
       'apikey': SUPABASE_KEY,
       'Authorization': `Bearer ${SUPABASE_KEY}`,
@@ -835,6 +851,7 @@ export const db = {
         if (key && (
           key.startsWith('edutrack_progress_') ||
           key.startsWith('edutrack_feedbacks_') ||
+          key === 'edutrack_homework_cache' ||
           key.startsWith('edutrack_video_time_') ||
           key.startsWith('edutrack_iframe_timer_') ||
           key.startsWith('edutrack_active_course_') ||
@@ -1162,6 +1179,7 @@ export const db = {
       await supabase.from('progress').delete().eq('user_id', userId);
       await supabase.from('quiz_results').delete().eq('user_id', userId);
       await supabase.from('certificates').delete().eq('user_id', userId);
+      await supabase.from('homework_submissions').delete().eq('user_id', userId);
       
       // Limpiar caché local de progreso
       for (let i = localStorage.length - 1; i >= 0; i--) {
