@@ -1554,10 +1554,71 @@ window.getCourseDifficultyInfo = getCourseDifficultyInfo;
 
 // === INSTRUCTOR: CONTROL DE ESTUDIANTES ===
 let currentSelectedStudentId = null;
+let isInstructorTeachAssignMode = false;
+let currentSelectedInstructorObj = null;
+
+function matchesInstructorName(courseInstructor, userObj) {
+  if (!courseInstructor || !userObj) return false;
+  const target = String(courseInstructor).trim().toLowerCase();
+  const n1 = String(userObj.fullName || '').trim().toLowerCase();
+  const n2 = String(userObj.username || '').trim().toLowerCase();
+  return Boolean(target && ((n1 && target === n1) || (n2 && target === n2)));
+}
+
+window.openAssignInstructorCoursesModal = async function(instructorId, evt) {
+  if (evt && typeof evt.stopPropagation === 'function') evt.stopPropagation();
+  if (!DOM.modalAssignCourses) return;
+
+  isInstructorTeachAssignMode = true;
+  isBulkAssignMode = false;
+  currentSelectedStudentId = null;
+
+  DOM.assignCoursesList.innerHTML = '<div style="padding: 20px; color: var(--text-secondary); text-align: center;"><i class="fas fa-circle-notch fa-spin"></i> Cargando catálogo...</div>';
+  DOM.modalAssignCourses.classList.add('active');
+
+  try {
+    let users = allAdminUsers && allAdminUsers.length ? allAdminUsers : [];
+    let instructor = users.find(u => u.id === instructorId);
+    if (!instructor) {
+      users = await db.getUsers().catch(() => []);
+      instructor = users.find(u => u.id === instructorId);
+    }
+    if (!instructor) {
+      alert('Instructor no encontrado.');
+      closeAllModals();
+      return;
+    }
+
+    currentSelectedInstructorObj = instructor;
+    const insName = instructor.fullName || instructor.username || 'Instructor';
+    DOM.assignStudentName.textContent = `${insName} (Instructor)`;
+    DOM.assignStudentEmail.textContent = 'Marca los cursos que este instructor va a impartir.';
+
+    const courses = await db.getCourses();
+    if (!courses || courses.length === 0) {
+      DOM.assignCoursesList.innerHTML = '<div style="padding: 20px; color: var(--text-secondary); text-align: center;">No hay cursos creados en el catálogo.</div>';
+      return;
+    }
+
+    DOM.assignCoursesList.innerHTML = courses.map(course => {
+      const isMine = matchesInstructorName(course.instructor, instructor);
+      const currentOwner = (course.instructor || '').trim();
+      const subtitle = isMine
+        ? 'Actualmente asignado a este instructor'
+        : (currentOwner && currentOwner !== 'Sin asignar' ? `Instructor actual: ${currentOwner} (se reasignará)` : 'Sin instructor asignado');
+      return renderAssignCourseOption(course, isMine, subtitle);
+    }).join('');
+  } catch (err) {
+    console.error('Error al abrir asignación de cursos del instructor:', err);
+    closeAllModals();
+  }
+};
 
 // Abrir Modal de Asignación de Cursos
 async function openAssignCoursesModal(studentId, evt) {
   if (evt && typeof evt.stopPropagation === 'function') evt.stopPropagation();
+  isInstructorTeachAssignMode = false;
+  currentSelectedInstructorObj = null;
   currentSelectedStudentId = studentId;
   if (!DOM.modalAssignCourses) return;
 
@@ -1667,6 +1728,8 @@ window.openBulkAssignCoursesModal = async function() {
     alert('Selecciona al menos un alumno usando las casillas.');
     return;
   }
+  isInstructorTeachAssignMode = false;
+  currentSelectedInstructorObj = null;
   isBulkAssignMode = true;
   currentSelectedStudentId = null;
 
@@ -1692,11 +1755,51 @@ window.openBulkAssignCoursesModal = async function() {
 
 async function submitCourseAssignment(evt) {
   if (evt && typeof evt.stopPropagation === 'function') evt.stopPropagation();
-  const targetIds = isBulkAssignMode ? Array.from(selectedBulkStudentIds) : (currentSelectedStudentId ? [currentSelectedStudentId] : []);
-  if (targetIds.length === 0) return;
-  
   const checkedBoxes = DOM.assignCoursesList.querySelectorAll('input[type="checkbox"][value]:checked');
   const courseIds = Array.from(checkedBoxes).map(cb => cb.value).filter(Boolean);
+
+  if (isInstructorTeachAssignMode && currentSelectedInstructorObj) {
+    if (DOM.btnSubmitAssignCourses) {
+      DOM.btnSubmitAssignCourses.disabled = true;
+      DOM.btnSubmitAssignCourses.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i> Guardando...';
+    }
+    try {
+      const allCoursesList = await db.getCourses();
+      const targetName = currentSelectedInstructorObj.fullName || currentSelectedInstructorObj.username || 'Instructor';
+      const selectedSet = new Set(courseIds);
+      const updates = [];
+
+      for (const course of (allCoursesList || [])) {
+        const wasMine = matchesInstructorName(course.instructor, currentSelectedInstructorObj);
+        const shouldBeMine = selectedSet.has(course.id);
+        if (shouldBeMine && !wasMine) {
+          updates.push(db.saveCourse({ ...course, instructor: targetName }));
+        } else if (!shouldBeMine && wasMine) {
+          updates.push(db.saveCourse({ ...course, instructor: 'Sin asignar' }));
+        }
+      }
+
+      if (updates.length > 0) await Promise.all(updates);
+      isInstructorTeachAssignMode = false;
+      currentSelectedInstructorObj = null;
+      closeAllModals();
+      alert(`✅ Cursos para impartir actualizados para ${targetName}.`);
+      if (typeof loadAdminPanel === 'function') await loadAdminPanel();
+      if (typeof loadInstructorDashboard === 'function') await loadInstructorDashboard();
+    } catch (err) {
+      console.error('Error al asignar cursos al instructor:', err);
+      alert('Error al guardar cursos del instructor: ' + (err.message || err));
+    } finally {
+      if (DOM.btnSubmitAssignCourses) {
+        DOM.btnSubmitAssignCourses.disabled = false;
+        DOM.btnSubmitAssignCourses.textContent = 'Guardar Asignación';
+      }
+    }
+    return;
+  }
+
+  const targetIds = isBulkAssignMode ? Array.from(selectedBulkStudentIds) : (currentSelectedStudentId ? [currentSelectedStudentId] : []);
+  if (targetIds.length === 0) return;
   
   if (DOM.btnSubmitAssignCourses) {
     DOM.btnSubmitAssignCourses.disabled = true;
@@ -3482,7 +3585,7 @@ async function loadAdminPanel() {
 
   const isCoordinator = currentUser && currentUser.role === 'coordinator';
   const visibleUsers = isCoordinator
-    ? allAdminUsers.filter(u => u.role === 'student')
+    ? allAdminUsers.filter(u => u.role === 'student' || u.role === 'instructor')
     : allAdminUsers;
 
   // --- Lista de administradores activos ---
@@ -3580,14 +3683,24 @@ function renderAdminUsersTable(users) {
     const viewerIsCoordinator = currentUser && currentUser.role === 'coordinator';
 
     if (viewerIsCoordinator) {
-      actions = `
-        <button type="button" class="btn btn-warning btn-sm" onclick="event.stopPropagation(); adminResetStudentProgress('${user.id}', '${safeName}')" style="padding:4px 10px;font-size:0.75rem;" title="Reiniciar Avance del alumno">
-          <i class="fas fa-undo"></i> Avance
-        </button>`;
-      cardActions = `
-        <button type="button" class="btn btn-warning btn-sm" onclick="event.stopPropagation(); adminResetStudentProgress('${user.id}', '${safeName}')">
-          <i class="fas fa-undo"></i> Avance
-        </button>`;
+      if (user.role === 'instructor') {
+        actions = `
+          <button type="button" class="btn btn-primary btn-sm" onclick="event.stopPropagation(); openAssignInstructorCoursesModal('${user.id}', event)" style="padding:5px 10px;font-size:0.78rem;" title="Asignar cursos que imparte">
+            <i class="fas fa-chalkboard"></i> Cursos a Impartir
+          </button>`;
+        cardActions = actions;
+      } else {
+        actions = `
+          <div style="display:inline-flex;align-items:center;gap:6px;">
+            <button type="button" class="btn btn-success btn-sm" onclick="event.stopPropagation(); openAssignCoursesModal('${user.id}', event)" style="padding:5px 10px;font-size:0.78rem;" title="Asignar cursos al alumno">
+              <i class="fas fa-book-reader"></i> Cursos
+            </button>
+            <button type="button" class="btn btn-warning btn-sm" onclick="event.stopPropagation(); adminResetStudentProgress('${user.id}', '${safeName}')" style="padding:5px 10px;font-size:0.78rem;" title="Reiniciar Avance del alumno">
+              <i class="fas fa-undo"></i> Avance
+            </button>
+          </div>`;
+        cardActions = actions;
+      }
     } else if (isProtected) {
       actions = '<span style="color:var(--text-secondary);font-size:0.8rem;"><i class="fas fa-lock"></i> Super Admin</span>';
       cardActions = '<span style="color:var(--text-secondary);font-size:0.8rem;"><i class="fas fa-lock"></i> Super Admin protegido</span>';
@@ -3599,15 +3712,22 @@ function renderAdminUsersTable(users) {
           <option value="coordinator" ${user.role === 'coordinator' ? 'selected' : ''}>Coordinador</option>
           <option value="admin" ${user.role === 'admin' ? 'selected' : ''}>Administrador</option>
         </select>`;
+      const insCoursesBtn = user.role === 'instructor'
+        ? `<button type="button" class="btn btn-primary btn-sm" onclick="event.stopPropagation(); openAssignInstructorCoursesModal('${user.id}', event)" style="padding:5px 10px;font-size:0.78rem;" title="Asignar cursos que imparte">
+            <i class="fas fa-chalkboard"></i> Cursos
+          </button>`
+        : '';
       actions = `
         <div style="display:inline-flex;align-items:center;gap:6px;">
           ${roleSelect}
+          ${insCoursesBtn}
           <button type="button" class="btn btn-warning btn-sm" onclick="event.stopPropagation(); adminResetStudentProgress('${user.id}', '${safeName}')" style="padding:5px 10px;font-size:0.78rem;" title="Reiniciar Avance para pruebas">
             <i class="fas fa-undo"></i> Avance
           </button>
         </div>`;
       cardActions = `
         ${roleSelect}
+        ${insCoursesBtn}
         <button type="button" class="btn btn-warning btn-sm" onclick="event.stopPropagation(); adminResetStudentProgress('${user.id}', '${safeName}')">
           <i class="fas fa-undo"></i> Avance
         </button>`;
@@ -4340,7 +4460,7 @@ function filterStudentsTable() {
 function getFilteredAdminUsersList() {
   const isCoordinator = currentUser && currentUser.role === 'coordinator';
   const baseList = isCoordinator
-    ? (allAdminUsers || []).filter(u => u.role === 'student')
+    ? (allAdminUsers || []).filter(u => u.role === 'student' || u.role === 'instructor')
     : (allAdminUsers || []);
   const searchInput = document.getElementById('admin-user-search');
   const q = searchInput ? searchInput.value.toLowerCase().trim() : '';
@@ -4737,13 +4857,43 @@ window.confirmEditStudentName = async function(event) {
   }
 };
 
+async function populateCourseInstructorSelect(selectedName) {
+  const sel = DOM.editCourseInstructor;
+  if (!sel) return;
+  let users = allAdminUsers && allAdminUsers.length ? allAdminUsers : [];
+  if (!users.length) {
+    try { users = await db.getUsers(); } catch (e) { users = []; }
+  }
+  const staff = users.filter(u => u.role === 'instructor' || u.role === 'admin');
+  const optionsMap = new Map();
+  staff.forEach(u => {
+    const name = (u.fullName || u.username || '').trim();
+    if (name && !optionsMap.has(name.toLowerCase())) {
+      optionsMap.set(name.toLowerCase(), { name, role: u.role === 'admin' ? 'Admin' : 'Instructor' });
+    }
+  });
+  const cleanSelected = String(selectedName || '').trim();
+  if (cleanSelected && !optionsMap.has(cleanSelected.toLowerCase())) {
+    optionsMap.set(cleanSelected.toLowerCase(), { name: cleanSelected, role: 'Actual' });
+  }
+  const opts = Array.from(optionsMap.values()).map(item =>
+    `<option value="${escapeChatHtml(item.name)}">${escapeChatHtml(item.name)} (${item.role})</option>`
+  );
+  if (opts.length === 0) {
+    opts.push('<option value="Sin asignar">Sin asignar</option>');
+  }
+  sel.innerHTML = opts.join('');
+  if (cleanSelected) sel.value = cleanSelected;
+}
+
 async function startNewCourseEditor() {
   await populateCategoriesDatalist();
+  const defaultIns = currentUser ? (currentUser.fullName || currentUser.username) : 'Instructor Principal';
   editingCourse = {
     id: null,
     title: '',
     description: '',
-    instructor: currentUser ? currentUser.username : 'Instructor Principal',
+    instructor: defaultIns,
     category: 'Programación',
     difficulty: 'Principiante',
     thumbnail: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
@@ -4753,7 +4903,7 @@ async function startNewCourseEditor() {
   
   DOM.editCourseTitle.value = '';
   DOM.editCourseDescription.value = '';
-  DOM.editCourseInstructor.value = editingCourse.instructor;
+  await populateCourseInstructorSelect(editingCourse.instructor);
   selectDropdownCategory('Programación');
   DOM.editCourseDifficulty.value = 'Principiante';
   DOM.editCourseTheme.value = 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)';
@@ -4779,7 +4929,7 @@ async function loadCourseEditor(courseId) {
     
     DOM.editCourseTitle.value = editingCourse.title;
     DOM.editCourseDescription.value = editingCourse.description;
-    DOM.editCourseInstructor.value = editingCourse.instructor;
+    await populateCourseInstructorSelect(editingCourse.instructor);
     
     selectDropdownCategory(editingCourse.category || 'Programación');
     
