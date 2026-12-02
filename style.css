@@ -1634,14 +1634,14 @@ body.light-theme .matricula-chip {
 }
 
 #ins-students-section .btn-assign-clean {
-  background: var(--primary-color) !important;
+  background: #16a34a !important;
   color: #ffffff !important;
   border: none !important;
   box-shadow: none !important;
 }
 
 #ins-students-section .btn-assign-clean:hover {
-  filter: brightness(1.08);
+  background: #15803d !important;
 }
 
 #ins-students-section .btn-block-clean {
