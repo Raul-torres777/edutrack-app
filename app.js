@@ -4352,10 +4352,36 @@ function filterStudentsTable() {
   renderStudentsTableRows(getFilteredInstructorStudents());
 }
 
+function getFilteredAdminUsersList() {
+  const isCoordinator = currentUser && currentUser.role === 'coordinator';
+  const baseList = isCoordinator
+    ? (allAdminUsers || []).filter(u => u.role === 'student')
+    : (allAdminUsers || []);
+  const searchInput = document.getElementById('admin-user-search');
+  const q = searchInput ? searchInput.value.toLowerCase().trim() : '';
+  if (!q) return baseList;
+  return baseList.filter(u =>
+    (u.fullName || u.username || '').toLowerCase().includes(q) ||
+    (u.email || '').toLowerCase().includes(q) ||
+    (u.phone || '').includes(q) ||
+    (u.matricula || '').toLowerCase().includes(q)
+  );
+}
+
+window.exportAdminUsersToExcel = async function() {
+  const isCoordinator = currentUser && currentUser.role === 'coordinator';
+  const list = getFilteredAdminUsersList();
+  await exportUsersListToExcel(list, isCoordinator ? 'alumnos_coordinacion' : 'usuarios_admin');
+};
+
 window.exportStudentsToExcel = async function() {
   const list = getFilteredInstructorStudents();
+  await exportUsersListToExcel(list, 'control_estudiantes');
+};
+
+async function exportUsersListToExcel(list, filenamePrefix = 'estudiantes') {
   if (!list || list.length === 0) {
-    alert('No hay alumnos para exportar.');
+    alert('No hay registros para exportar.');
     return;
   }
 
@@ -4434,12 +4460,12 @@ window.exportStudentsToExcel = async function() {
   const a = document.createElement('a');
   const dateTag = new Date().toISOString().slice(0, 10);
   a.href = url;
-  a.download = `control_estudiantes_${dateTag}.xls`;
+  a.download = `${filenamePrefix}_${dateTag}.xls`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
-};
+}
 
 async function renderStudentsTableRows(studentsList) {
   const tbody = DOM.studentsTableBody;
