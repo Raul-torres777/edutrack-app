@@ -6825,6 +6825,26 @@ function formatAnnouncementDate(iso) {
   }
 }
 
+function getSeenAnnouncementIds(userId) {
+  if (!userId) return new Set();
+  try {
+    const raw = localStorage.getItem(`edutrack_seen_announcements_${userId}`);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return new Set(Array.isArray(parsed) ? parsed : []);
+  } catch (e) {
+    return new Set();
+  }
+}
+
+function markAnnouncementsAsSeen(userId, ids) {
+  if (!userId || !Array.isArray(ids) || ids.length === 0) return;
+  try {
+    const seen = getSeenAnnouncementIds(userId);
+    ids.forEach(id => { if (id) seen.add(id); });
+    localStorage.setItem(`edutrack_seen_announcements_${userId}`, JSON.stringify(Array.from(seen)));
+  } catch (e) {}
+}
+
 async function refreshStudentAnnouncements() {
   try {
     cachedAnnouncements = await db.getAnnouncements();
@@ -6839,10 +6859,18 @@ async function refreshStudentAnnouncements() {
     return assignedIds.includes(ann.course_id);
   });
 
-  // 1. Actualizar badge de conteo en la pestaña
+  const subviewAnn = DOM.subviewStudentAnnouncements || document.getElementById('subview-student-announcements');
+  const isViewingAnnouncementsTab = subviewAnn && subviewAnn.style.display !== 'none';
+  if (currentUser && isViewingAnnouncementsTab && visibleAnnouncements.length > 0) {
+    markAnnouncementsAsSeen(currentUser.id, visibleAnnouncements.map(a => a.id));
+  }
+
+  // 1. Actualizar badge de conteo solo con los anuncios no vistos
   if (DOM.studentAnnouncementsBadge) {
-    if (visibleAnnouncements.length > 0) {
-      DOM.studentAnnouncementsBadge.textContent = visibleAnnouncements.length;
+    const seenIds = currentUser ? getSeenAnnouncementIds(currentUser.id) : new Set();
+    const unreadCount = visibleAnnouncements.filter(a => !seenIds.has(a.id)).length;
+    if (unreadCount > 0) {
+      DOM.studentAnnouncementsBadge.textContent = unreadCount;
       DOM.studentAnnouncementsBadge.style.display = 'inline-block';
     } else {
       DOM.studentAnnouncementsBadge.style.display = 'none';
