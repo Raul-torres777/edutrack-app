@@ -1415,6 +1415,8 @@ export const db = {
       action_label: (announcement.action_label || announcement.actionLabel || '').trim(),
       is_pinned: Boolean(announcement.is_pinned ?? announcement.isPinned ?? false),
       instructor_name: announcement.instructor_name || announcement.instructorName || 'Instructor',
+      course_id: announcement.course_id || announcement.courseId || null,
+      course_title: (announcement.course_title || announcement.courseTitle || '').trim(),
       created_at: announcement.created_at || announcement.createdAt || new Date().toISOString()
     };
 
@@ -1436,7 +1438,15 @@ export const db = {
     try {
       const { error } = await supabase.from('announcements').upsert(record);
       if (error) {
-        console.warn('Aviso Supabase announcements:', error.message);
+        const msg = String(error.message || '').toLowerCase();
+        if (msg.includes('course_id') || msg.includes('course_title')) {
+          const fallbackRec = { ...record };
+          delete fallbackRec.course_id;
+          delete fallbackRec.course_title;
+          await supabase.from('announcements').upsert(fallbackRec);
+        } else {
+          console.warn('Aviso Supabase announcements:', error.message);
+        }
       }
     } catch (e) {
       console.warn('Excepción al conectar con Supabase announcements:', e);

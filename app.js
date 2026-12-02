@@ -1,4 +1,4 @@
-import { db } from './db.js?v=2060';
+import { db } from './db.js?v=2064';
 
 // Asegurar que las funciones de live_sessions existan en db aún si el navegador cacheó db.js
 if (!db.saveLiveSession) {
@@ -6766,10 +6766,16 @@ async function refreshStudentAnnouncements() {
     cachedAnnouncements = [];
   }
 
+  const assignedIds = Array.isArray(currentUser?.assignedCourses) ? currentUser.assignedCourses : [];
+  const visibleAnnouncements = (cachedAnnouncements || []).filter(ann => {
+    if (!ann.course_id) return true;
+    return assignedIds.includes(ann.course_id);
+  });
+
   // 1. Actualizar badge de conteo en la pestaña
   if (DOM.studentAnnouncementsBadge) {
-    if (cachedAnnouncements.length > 0) {
-      DOM.studentAnnouncementsBadge.textContent = cachedAnnouncements.length;
+    if (visibleAnnouncements.length > 0) {
+      DOM.studentAnnouncementsBadge.textContent = visibleAnnouncements.length;
       DOM.studentAnnouncementsBadge.style.display = 'inline-block';
     } else {
       DOM.studentAnnouncementsBadge.style.display = 'none';
@@ -6779,11 +6785,14 @@ async function refreshStudentAnnouncements() {
   // 2. Banner de anuncio reciente / fijado en "Mis Cursos"
   if (DOM.studentRecentAnnouncementBanner) {
     const dismissedId = sessionStorage.getItem('edutrack_dismissed_announcement_id');
-    const topAnnouncement = cachedAnnouncements.find(a => a.id !== dismissedId);
+    const topAnnouncement = visibleAnnouncements.find(a => a.id !== dismissedId);
 
     if (topAnnouncement) {
       const catInfo = getAnnouncementCategoryInfo(topAnnouncement.category);
       const isPinnedBadge = topAnnouncement.is_pinned ? `<span class="pinned-badge"><i class="fas fa-thumbtack"></i> Fijado</span>` : '';
+      const courseBadge = topAnnouncement.course_title
+        ? `<span class="badge" style="font-size:0.72rem;background:rgba(59,130,246,0.12);color:var(--primary-color);border:1px solid rgba(59,130,246,0.25);padding:2px 8px;"><i class="fas fa-book" style="margin-right:4px;"></i>${escapeChatHtml(topAnnouncement.course_title)}</span>`
+        : '';
       const actionBtn = topAnnouncement.action_url ? `
         <a href="${topAnnouncement.action_url}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" style="padding: 6px 14px; font-size: 0.82rem; white-space: nowrap; margin-top: 8px;">
           ${topAnnouncement.action_label || 'Ver más'} <i class="fas fa-external-link-alt" style="margin-left: 4px;"></i>
@@ -6801,6 +6810,7 @@ async function refreshStudentAnnouncements() {
               <span class="announcement-badge" style="background: ${catInfo.bg}; color: ${catInfo.color}; border: 1px solid ${catInfo.border};">
                 <i class="${catInfo.icon}"></i> ${catInfo.name}
               </span>
+              ${courseBadge}
               ${isPinnedBadge}
               <span style="font-size: 0.78rem; color: var(--text-secondary); margin-left: auto;">
                 <i class="far fa-clock"></i> ${formatAnnouncementDate(topAnnouncement.created_at)}
@@ -6830,20 +6840,23 @@ async function refreshStudentAnnouncements() {
 
   // 3. Grid completo de anuncios en la subvista "Anuncios & Noticias"
   if (DOM.studentAnnouncementsGrid) {
-    if (cachedAnnouncements.length === 0) {
+    if (visibleAnnouncements.length === 0) {
       DOM.studentAnnouncementsGrid.innerHTML = `
         <div class="empty-state" style="grid-column: 1/-1; padding: 50px 20px;">
           <i class="fas fa-bullhorn" style="font-size: 3rem; color: var(--text-secondary); opacity: 0.5; margin-bottom: 15px;"></i>
           <h3>No hay anuncios por ahora</h3>
-          <p>Tu instructor publicará aquí las novedades, avisos de clases en vivo y avisos importantes.</p>
+          <p>Tu instructor o coordinación publicarán aquí los avisos de tus materias y comunicados generales.</p>
         </div>
       `;
       return;
     }
 
-    DOM.studentAnnouncementsGrid.innerHTML = cachedAnnouncements.map(ann => {
+    DOM.studentAnnouncementsGrid.innerHTML = visibleAnnouncements.map(ann => {
       const catInfo = getAnnouncementCategoryInfo(ann.category);
       const isPinnedBadge = ann.is_pinned ? `<span class="pinned-badge"><i class="fas fa-thumbtack"></i> Fijado</span>` : '';
+      const courseBadge = ann.course_title
+        ? `<span class="badge" style="font-size:0.72rem;background:rgba(59,130,246,0.12);color:var(--primary-color);border:1px solid rgba(59,130,246,0.25);padding:2px 8px;"><i class="fas fa-book" style="margin-right:4px;"></i>${escapeChatHtml(ann.course_title)}</span>`
+        : '';
       const actionBtn = ann.action_url ? `
         <a href="${ann.action_url}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" style="align-self: flex-start; margin-top: auto; padding: 8px 16px; font-size: 0.85rem;">
           ${ann.action_label || 'Ver más detalles'} <i class="fas fa-external-link-alt" style="margin-left: 4px;"></i>
@@ -6853,10 +6866,11 @@ async function refreshStudentAnnouncements() {
       return `
         <div class="announcement-card ${ann.is_pinned ? 'is-pinned' : ''}">
           <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 12px;">
-            <div style="display: flex; align-items: center; gap: 8px;">
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
               <span class="announcement-badge" style="background: ${catInfo.bg}; color: ${catInfo.color}; border: 1px solid ${catInfo.border};">
                 <i class="${catInfo.icon}"></i> ${catInfo.name}
               </span>
+              ${courseBadge}
               ${isPinnedBadge}
             </div>
             <span style="font-size: 0.78rem; color: var(--text-secondary);">
@@ -6893,11 +6907,25 @@ async function loadInstructorAnnouncements() {
   }
 
   let list = [];
+  let coursesList = [];
   try {
-    list = await db.getAnnouncements();
+    [list, coursesList] = await Promise.all([
+      db.getAnnouncements().catch(() => []),
+      db.getCourses().catch(() => [])
+    ]);
   } catch (e) {
     console.warn('Error al cargar anuncios para instructor:', e);
     list = [];
+  }
+
+  const isAdminOrCoord = currentUser && (currentUser.role === 'admin' || currentUser.id === 'admin' || currentUser.role === 'coordinator');
+  if (!isAdminOrCoord && currentUser) {
+    const myCourseIds = new Set((coursesList || []).filter(c => isOwnedByCurrentInstructor(c.instructor)).map(c => c.id));
+    const myName = (currentUser.fullName || currentUser.username || '').trim().toLowerCase();
+    list = list.filter(a =>
+      (a.course_id && myCourseIds.has(a.course_id)) ||
+      (!a.course_id && (a.instructor_name || '').trim().toLowerCase() === myName)
+    );
   }
 
   if (list.length === 0) {
@@ -6929,6 +6957,11 @@ async function loadInstructorAnnouncements() {
         </td>
         <td>
           <strong style="color: var(--text-primary); font-size: 0.95rem;">${ann.title}</strong>
+          <div style="margin-top:3px;">
+            <span class="badge" style="font-size:0.7rem;background:${ann.course_title ? 'rgba(59,130,246,0.12)' : 'rgba(16,185,129,0.12)'};color:${ann.course_title ? 'var(--primary-color)' : '#059669'};border:1px solid ${ann.course_title ? 'rgba(59,130,246,0.25)' : 'rgba(16,185,129,0.25)'};padding:1px 7px;">
+              ${ann.course_title ? `<i class="fas fa-book"></i> ${escapeChatHtml(ann.course_title)}` : '<i class="fas fa-globe"></i> General (Todos)'}
+            </span>
+          </div>
           <p style="color: var(--text-secondary); font-size: 0.82rem; margin: 4px 0 0 0; max-height: 2.8em; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;">
             ${ann.content}
           </p>
@@ -6977,8 +7010,32 @@ async function loadInstructorAnnouncements() {
 }
 window.loadInstructorAnnouncements = loadInstructorAnnouncements;
 
-function openAnnouncementModal(editId) {
+async function openAnnouncementModal(editId) {
   if (!DOM.modalAnnouncement) return;
+
+  const courseSelect = document.getElementById('announcement-course-id');
+  if (courseSelect) {
+    let coursesList = [];
+    try { coursesList = await db.getCourses(); } catch (e) {}
+    const isAdminOrCoord = currentUser && (currentUser.role === 'admin' || currentUser.id === 'admin' || currentUser.role === 'coordinator');
+    const options = [];
+    if (isAdminOrCoord) {
+      options.push('<option value="">📢 Todos los alumnos (Aviso General)</option>');
+      (coursesList || []).forEach(c => {
+        options.push(`<option value="${c.id}">📚 Solo curso: ${escapeChatHtml(c.title)}</option>`);
+      });
+    } else {
+      const myCourses = (coursesList || []).filter(c => isOwnedByCurrentInstructor(c.instructor));
+      if (myCourses.length === 0) {
+        options.push('<option value="">⚠️ No tienes materias asignadas aún</option>');
+      } else {
+        myCourses.forEach(c => {
+          options.push(`<option value="${c.id}">📚 ${escapeChatHtml(c.title)} (alumnos asignados)</option>`);
+        });
+      }
+    }
+    courseSelect.innerHTML = options.join('');
+  }
 
   if (editId) {
     const ann = cachedAnnouncements.find(a => a.id === editId);
@@ -6987,6 +7044,7 @@ function openAnnouncementModal(editId) {
       if (DOM.announcementId) DOM.announcementId.value = ann.id;
       if (DOM.announcementTitle) DOM.announcementTitle.value = ann.title || '';
       if (DOM.announcementCategory) DOM.announcementCategory.value = ann.category || 'General';
+      if (courseSelect && ann.course_id) courseSelect.value = ann.course_id;
       if (DOM.announcementIsPinned) DOM.announcementIsPinned.checked = Boolean(ann.is_pinned);
       if (DOM.announcementNotifyEmail) DOM.announcementNotifyEmail.checked = false;
       if (DOM.announcementContent) DOM.announcementContent.value = ann.content || '';
@@ -7123,6 +7181,27 @@ async function sendAnnouncementPushNotification(announcementData) {
   };
   if (announcementData.target_user_id) {
     payload.target_user_id = String(announcementData.target_user_id);
+    const { data, error } = await db.supabase.functions.invoke('send-push', { body: payload });
+    if (error) throw error;
+    return data || { sent: 0 };
+  }
+
+  if (announcementData.course_id) {
+    const users = await db.getUsers().catch(() => []);
+    const targetStudents = (users || []).filter(u =>
+      u && u.role === 'student' && !u.isBlocked && !u.is_blocked &&
+      Array.isArray(u.assignedCourses) && u.assignedCourses.includes(announcementData.course_id)
+    );
+    let totalSent = 0;
+    await Promise.all(targetStudents.map(async u => {
+      try {
+        const { data } = await db.supabase.functions.invoke('send-push', {
+          body: { ...payload, target_user_id: String(u.id) }
+        });
+        if (data && data.sent) totalSent += data.sent;
+      } catch (e) {}
+    }));
+    return { sent: totalSent };
   }
 
   const { data, error } = await db.supabase.functions.invoke('send-push', {
@@ -7133,15 +7212,24 @@ async function sendAnnouncementPushNotification(announcementData) {
 }
 
 /**
- * Envía notificación por correo electrónico a todos los alumnos registrados
+ * Envía notificación por correo electrónico a todos los alumnos registrados (o solo a los de una materia)
  * usando el Web App de Google Apps Script (centraledu.avisos@gmail.com).
  */
 async function sendAnnouncementEmailNotification(announcementData) {
   const users = await db.getUsers();
+  const targetCourseId = announcementData.course_id || '';
   const recipients = Array.from(
     new Set(
       (users || [])
-        .filter(u => u && u.role === 'student' && !u.isBlocked && !u.is_blocked && typeof u.email === 'string' && u.email.includes('@'))
+        .filter(u => {
+          if (!u || u.role !== 'student' || u.isBlocked || u.is_blocked) return false;
+          if (typeof u.email !== 'string' || !u.email.includes('@')) return false;
+          if (targetCourseId) {
+            const assigned = Array.isArray(u.assignedCourses) ? u.assignedCourses : [];
+            if (!assigned.includes(targetCourseId)) return false;
+          }
+          return true;
+        })
         .map(u => u.email.trim().toLowerCase())
         .filter(email => email !== 'test@edutrack.com' && !email.endsWith('@edutrack.com'))
     )
@@ -7185,6 +7273,21 @@ async function submitAnnouncement() {
   const actionUrl = (DOM.announcementActionUrl ? DOM.announcementActionUrl.value : '').trim();
   const actionLabel = (DOM.announcementActionLabel ? DOM.announcementActionLabel.value : '').trim();
   const editId = DOM.announcementId ? DOM.announcementId.value : '';
+  const courseSelect = document.getElementById('announcement-course-id');
+  const courseId = courseSelect ? courseSelect.value : '';
+  let courseTitle = '';
+  if (courseId && courseSelect && courseSelect.selectedIndex >= 0) {
+    courseTitle = courseSelect.options[courseSelect.selectedIndex].text
+      .replace(/^📚\s*(Solo curso:\s*)?/i, '')
+      .replace(/\s*\(alumnos asignados\)$/i, '')
+      .trim();
+  }
+
+  const isAdminOrCoord = currentUser && (currentUser.role === 'admin' || currentUser.id === 'admin' || currentUser.role === 'coordinator');
+  if (!isAdminOrCoord && !courseId) {
+    alert('Como instructor, selecciona una de tus materias asignadas para enviar este aviso.');
+    return;
+  }
 
   if (!title) {
     alert('Por favor escribe el título del anuncio.');
@@ -7205,7 +7308,9 @@ async function submitAnnouncement() {
     action_url: actionUrl,
     action_label: actionLabel,
     is_pinned: isPinned,
-    instructor_name: instructorName
+    instructor_name: instructorName,
+    course_id: courseId || null,
+    course_title: courseTitle || ''
   };
 
   try {

@@ -574,6 +574,9 @@
             <button class="btn btn-secondary btn-sm" id="btn-admin-reset-all-progress" style="display: none;" onclick="adminResetAllStudentsProgress()" title="Reiniciar avance de todos los estudiantes para realizar pruebas">
               <i class="fas fa-undo" style="color: var(--warning-color);"></i> Reiniciar Avance (Pruebas)
             </button>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-admin-new-announcement" onclick="openAnnouncementModal(null)" style="padding: 8px 14px;" title="Publicar anuncio o comunicado">
+              <i class="fas fa-bullhorn"></i> Publicar Anuncio
+            </button>
             <button type="button" class="btn btn-secondary btn-sm" id="btn-admin-export-excel" onclick="exportAdminUsersToExcel()" style="padding: 8px 14px;" title="Exportar lista a Excel">
               <i class="fas fa-file-excel" style="color: #10b981;"></i> Exportar Excel
             </button>
@@ -1537,6 +1540,13 @@
           <input type="text" class="form-control" id="announcement-title" placeholder="Ej: Recordatorio: Clase en vivo este jueves a las 7:00 PM" required>
         </div>
 
+        <div class="form-group" style="margin-bottom: 16px;">
+          <label for="announcement-course-id"><strong>Dirigido a (Materia / Audiencia) *</strong></label>
+          <select class="form-control" id="announcement-course-id" required>
+            <option value="">Todos los alumnos (Aviso General)</option>
+          </select>
+        </div>
+
         <div class="form-row" style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 16px;">
           <div class="form-group">
             <label for="announcement-category"><strong>Tipo de Anuncio</strong></label>
@@ -1698,6 +1708,6 @@
   <canvas id="cert-canvas" style="display: none;" width="2000" height="1414"></canvas>
 
   <!-- Custom App Logic -->
-  <script type="module" src="app.js?v=2063"></script>
+  <script type="module" src="app.js?v=2064"></script>
 </body>
 </html>
