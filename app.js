@@ -1604,26 +1604,9 @@ async function openAssignCoursesModal(studentId, evt) {
       return;
     }
     
-    DOM.assignCoursesList.innerHTML = courses.map(course => {
-      const diffInfo = getCourseDifficultyInfo(course.difficulty);
-      const isAssigned = assignedIds.includes(course.id);
-      const isChecked = isAssigned ? 'checked' : '';
-      const badgeBg = diffInfo.isBeginner ? 'rgba(16,185,129,0.18)' : (diffInfo.name === 'Intermedio' ? 'rgba(245,158,11,0.18)' : 'rgba(168,85,247,0.18)');
-      const badgeBorder = diffInfo.isBeginner ? 'rgba(52,211,153,0.35)' : (diffInfo.name === 'Intermedio' ? 'rgba(251,191,36,0.35)' : 'rgba(192,132,252,0.35)');
-
-      return `
-        <label class="course-checkbox-item" style="display:flex; align-items:flex-start; gap:12px; padding:10px 14px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); border-radius:8px; margin-bottom:8px; cursor:pointer;">
-          <input type="checkbox" value="${course.id}" ${isChecked} style="width:18px; height:18px; cursor:pointer; margin-top:3px; accent-color:var(--accent-color);">
-          <div style="flex:1;">
-            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
-              <span class="course-name" style="color:var(--text-primary); font-size:0.92rem; font-weight:600;">${course.title}</span>
-              <span class="badge" style="background:${badgeBg}; color:${diffInfo.color}; border:1px solid ${badgeBorder}; font-size:0.75rem; padding:2px 8px; border-radius:12px; font-weight:600;"><i class="${diffInfo.icon}"></i> ${diffInfo.name}</span>
-            </div>
-            <div style="font-size:0.75rem; color:var(--text-secondary); margin-top:2px;">Marca la casilla para asignar este curso al alumno</div>
-          </div>
-        </label>
-      `;
-    }).join('');
+    DOM.assignCoursesList.innerHTML = courses.map(course =>
+      renderAssignCourseOption(course, assignedIds.includes(course.id), 'Marca la casilla para asignar este curso al alumno')
+    ).join('');
     
   } catch (err) {
     console.error('Error al abrir modal de asignación:', err);
@@ -1663,6 +1646,22 @@ window.toggleSelectAllStudents = function(checked) {
   updateBulkSelectionUI();
 };
 
+function renderAssignCourseOption(course, isChecked, subtitle) {
+  const diffInfo = getCourseDifficultyInfo(course.difficulty);
+  return `
+    <label class="course-checkbox-item assign-course-option">
+      <input type="checkbox" value="${course.id}" ${isChecked ? 'checked' : ''} style="width:18px; height:18px; cursor:pointer; margin-top:3px; accent-color:var(--primary-color);">
+      <div style="flex:1;">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+          <span class="course-name" style="color:var(--text-primary); font-size:0.92rem; font-weight:600;">${course.title}</span>
+          <span class="badge ${diffInfo.className}" style="font-size:0.75rem; padding:2px 8px; border-radius:12px; font-weight:600;"><i class="${diffInfo.icon}"></i> ${diffInfo.name}</span>
+        </div>
+        <div style="font-size:0.75rem; color:var(--text-secondary); margin-top:2px;">${subtitle}</div>
+      </div>
+    </label>
+  `;
+}
+
 window.openBulkAssignCoursesModal = async function() {
   if (selectedBulkStudentIds.size === 0) {
     alert('Selecciona al menos un alumno usando las casillas.');
@@ -1682,23 +1681,9 @@ window.openBulkAssignCoursesModal = async function() {
       DOM.assignCoursesList.innerHTML = '<div style="padding: 20px; color: var(--text-secondary); text-align: center;">No hay cursos creados en el catálogo.</div>';
       return;
     }
-    DOM.assignCoursesList.innerHTML = courses.map(course => {
-      const diffInfo = getCourseDifficultyInfo(course.difficulty);
-      const badgeBg = diffInfo.isBeginner ? 'rgba(16,185,129,0.18)' : (diffInfo.name === 'Intermedio' ? 'rgba(245,158,11,0.18)' : 'rgba(168,85,247,0.18)');
-      const badgeBorder = diffInfo.isBeginner ? 'rgba(52,211,153,0.35)' : (diffInfo.name === 'Intermedio' ? 'rgba(251,191,36,0.35)' : 'rgba(192,132,252,0.35)');
-      return `
-        <label class="course-checkbox-item" style="display:flex; align-items:flex-start; gap:12px; padding:10px 14px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); border-radius:8px; margin-bottom:8px; cursor:pointer;">
-          <input type="checkbox" value="${course.id}" style="width:18px; height:18px; cursor:pointer; margin-top:3px; accent-color:var(--accent-color);">
-          <div style="flex:1;">
-            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
-              <span class="course-name" style="color:var(--text-primary); font-size:0.92rem; font-weight:600;">${course.title}</span>
-              <span class="badge" style="background:${badgeBg}; color:${diffInfo.color}; border:1px solid ${badgeBorder}; font-size:0.75rem; padding:2px 8px; border-radius:12px; font-weight:600;"><i class="${diffInfo.icon}"></i> ${diffInfo.name}</span>
-            </div>
-            <div style="font-size:0.75rem; color:var(--text-secondary); margin-top:2px;">Se asignará a los ${selectedBulkStudentIds.size} alumnos seleccionados</div>
-          </div>
-        </label>
-      `;
-    }).join('');
+    DOM.assignCoursesList.innerHTML = courses.map(course =>
+      renderAssignCourseOption(course, false, `Se asignará a los ${selectedBulkStudentIds.size} alumnos seleccionados`)
+    ).join('');
   } catch (err) {
     console.error('Error en asignación masiva:', err);
     closeAllModals();

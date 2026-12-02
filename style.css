@@ -1681,6 +1681,60 @@ body.light-theme .instructor-tab.active {
   border-color: var(--primary-color);
 }
 
+/* Badges de dificultad y tarjetas de asignación adaptables a tema claro y oscuro */
+.diff-principiante {
+  background: rgba(16, 185, 129, 0.16);
+  color: #34d399;
+  border: 1px solid rgba(52, 211, 153, 0.32);
+}
+
+.diff-intermedio {
+  background: rgba(245, 158, 11, 0.16);
+  color: #fbbf24;
+  border: 1px solid rgba(251, 191, 36, 0.32);
+}
+
+.diff-avanzado {
+  background: rgba(168, 85, 247, 0.16);
+  color: #c084fc;
+  border: 1px solid rgba(192, 132, 252, 0.32);
+}
+
+body.light-theme .diff-principiante {
+  background: #ecfdf5;
+  color: #047857;
+  border-color: #a7f3d0;
+}
+
+body.light-theme .diff-intermedio {
+  background: #fffbeb;
+  color: #b45309;
+  border-color: #fde68a;
+}
+
+body.light-theme .diff-avanzado {
+  background: #faf5ff;
+  color: #7e22ce;
+  border-color: #e9d5ff;
+}
+
+.assign-course-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 14px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  margin-bottom: 8px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.assign-course-option:hover {
+  border-color: var(--primary-color);
+}
+
 .badge {
   display: inline-flex;
   align-items: center;
