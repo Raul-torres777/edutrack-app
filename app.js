@@ -4336,21 +4336,110 @@ async function loadInstructorStudentsTable() {
   }
 }
 
-function filterStudentsTable() {
+function getFilteredInstructorStudents() {
   const query = DOM.studentSearchInput ? DOM.studentSearchInput.value.trim().toLowerCase() : '';
-  if (!query) {
-    renderStudentsTableRows(allInstructorStudents);
-    return;
-  }
-  const filtered = allInstructorStudents.filter(s => 
+  if (!query) return allInstructorStudents || [];
+  return (allInstructorStudents || []).filter(s =>
     (s.username && s.username.toLowerCase().includes(query)) ||
     (s.fullName && s.fullName.toLowerCase().includes(query)) ||
     (s.email && s.email.toLowerCase().includes(query)) ||
     (s.phone && s.phone.includes(query)) ||
     (s.matricula && s.matricula.toLowerCase().includes(query))
   );
-  renderStudentsTableRows(filtered);
 }
+
+function filterStudentsTable() {
+  renderStudentsTableRows(getFilteredInstructorStudents());
+}
+
+window.exportStudentsToExcel = async function() {
+  const list = getFilteredInstructorStudents();
+  if (!list || list.length === 0) {
+    alert('No hay alumnos para exportar.');
+    return;
+  }
+
+  let courses = [];
+  try {
+    courses = await db.getCourses();
+  } catch (e) {}
+  const courseMap = {};
+  (courses || []).forEach(c => { courseMap[c.id] = c.title; });
+
+  const roleMap = {
+    admin: 'Administrador',
+    instructor: 'Instructor',
+    coordinator: 'Coordinador',
+    student: 'Estudiante'
+  };
+
+  const rowsHtml = list.map(s => {
+    const name = s.fullName || s.username || 'Usuario';
+    const matricula = s.matricula || '';
+    const email = s.email || '';
+    const phone = s.phone || '';
+    const role = roleMap[s.role] || s.role || 'Estudiante';
+    const status = (s.isBlocked || s.is_blocked) ? 'Suspendido' : 'Activo';
+    const regDate = s.registeredAt ? new Date(s.registeredAt).toLocaleDateString('es-MX') : '';
+    const assignedNames = (Array.isArray(s.assignedCourses) ? s.assignedCourses : [])
+      .map(id => courseMap[id] || id)
+      .join(', ') || 'Sin cursos asignados';
+
+    return `
+      <tr>
+        <td>${escapeChatHtml(name)}</td>
+        <td style="mso-number-format:'\\@';">${escapeChatHtml(matricula)}</td>
+        <td>${escapeChatHtml(email)}</td>
+        <td style="mso-number-format:'\\@';">${escapeChatHtml(phone)}</td>
+        <td>${escapeChatHtml(role)}</td>
+        <td>${escapeChatHtml(status)}</td>
+        <td>${escapeChatHtml(regDate)}</td>
+        <td>${escapeChatHtml(assignedNames)}</td>
+      </tr>
+    `;
+  }).join('');
+
+  const html = `
+    <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
+      <head>
+        <meta charset="UTF-8">
+        <style>
+          table { border-collapse: collapse; font-family: Arial, sans-serif; font-size: 11pt; }
+          th { background-color: #1e293b; color: #ffffff; font-weight: bold; border: 1px solid #cbd5e1; padding: 6px 10px; text-align: left; }
+          td { border: 1px solid #cbd5e1; padding: 5px 10px; }
+        </style>
+      </head>
+      <body>
+        <table>
+          <thead>
+            <tr>
+              <th>Estudiante</th>
+              <th>Matrícula</th>
+              <th>Correo Electrónico</th>
+              <th>Teléfono</th>
+              <th>Rol</th>
+              <th>Estado</th>
+              <th>Fecha de Registro</th>
+              <th>Cursos Asignados</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      </body>
+    </html>
+  `;
+
+  const blob = new Blob(['\uFEFF' + html], { type: 'application/vnd.ms-excel;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const dateTag = new Date().toISOString().slice(0, 10);
+  a.href = url;
+  a.download = `control_estudiantes_${dateTag}.xls`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+};
 
 async function renderStudentsTableRows(studentsList) {
   const tbody = DOM.studentsTableBody;
