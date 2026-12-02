@@ -8129,40 +8129,112 @@ async function loadStudentHomeworkTab() {
 }
 window.loadStudentHomeworkTab = loadStudentHomeworkTab;
 
-window.reviewHomeworkHandler = async function(id, studentName, currentFeedback) {
-  const feedback = prompt(`Comentarios de revisión para ${studentName} (el alumno podrá corregir y volver a enviar su tarea):`, currentFeedback || '');
-  if (feedback === null) return;
-  if (!feedback.trim()) {
+let pendingGradeHomeworkState = null;
+
+function openGradeHomeworkModal({ id, mode, studentName, currentGrade = '100', currentFeedback = '' }) {
+  const modal = document.getElementById('modal-grade-homework');
+  const titleEl = document.getElementById('grade-homework-title');
+  const studentEl = document.getElementById('grade-homework-student-name');
+  const scoreGroup = document.getElementById('grade-homework-score-group');
+  const scoreInput = document.getElementById('grade-homework-score-input');
+  const fbLabel = document.getElementById('grade-homework-feedback-label');
+  const fbInput = document.getElementById('grade-homework-feedback-input');
+  if (!modal) return;
+
+  pendingGradeHomeworkState = { id, mode, studentName };
+  if (studentEl) studentEl.textContent = studentName || 'Estudiante';
+
+  if (mode === 'review') {
+    if (titleEl) titleEl.innerHTML = '<i class="fas fa-comment-dots" style="color: var(--primary-color);"></i> Solicitar Corrección';
+    if (scoreGroup) scoreGroup.style.display = 'none';
+    if (scoreInput) scoreInput.required = false;
+    if (fbLabel) fbLabel.textContent = 'Comentarios de revisión (obligatorio)';
+    if (fbInput) {
+      fbInput.required = true;
+      fbInput.placeholder = 'Indica al alumno qué debe corregir para volver a enviar su tarea...';
+    }
+  } else {
+    if (titleEl) titleEl.innerHTML = '<i class="fas fa-check-circle" style="color: #10b981;"></i> Calificar Tarea';
+    if (scoreGroup) scoreGroup.style.display = 'block';
+    if (scoreInput) {
+      scoreInput.required = true;
+      scoreInput.value = currentGrade || '100';
+    }
+    if (fbLabel) fbLabel.textContent = 'Comentarios / Retroalimentación (opcional)';
+    if (fbInput) {
+      fbInput.required = false;
+      fbInput.placeholder = 'Escribe tus observaciones para el alumno...';
+    }
+  }
+
+  if (fbInput) fbInput.value = currentFeedback || '';
+  modal.classList.add('active');
+  setTimeout(() => {
+    if (mode === 'review' && fbInput) fbInput.focus();
+    else if (scoreInput) { scoreInput.focus(); scoreInput.select(); }
+  }, 50);
+}
+
+window.submitGradeHomeworkModal = async function(event) {
+  if (event) event.preventDefault();
+  if (!pendingGradeHomeworkState) return;
+  const { id, mode } = pendingGradeHomeworkState;
+  const modal = document.getElementById('modal-grade-homework');
+  const scoreInput = document.getElementById('grade-homework-score-input');
+  const fbInput = document.getElementById('grade-homework-feedback-input');
+  const btn = document.getElementById('btn-submit-grade-homework');
+
+  const grade = scoreInput ? scoreInput.value.trim() : '';
+  const feedback = fbInput ? fbInput.value.trim() : '';
+
+  if (mode === 'review' && !feedback) {
     alert('Escribe un comentario para el estudiante.');
     return;
   }
+  if (mode === 'grade') {
+    const num = Number(grade);
+    if (grade === '' || Number.isNaN(num) || num < 0 || num > 100) {
+      alert('Ingresa una calificación válida entre 0 y 100.');
+      return;
+    }
+  }
 
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Guardando...';
+  }
   try {
-    await db.reviewHomeworkSubmission(id, feedback);
     const sub = cachedInstructorHomeworkSubs.find(s => s.id === id);
-    await notifyStudentAboutHomework(sub, 'review', '', feedback.trim());
-    alert('¡Comentarios enviados y alumno notificado!');
+    if (mode === 'review') {
+      await db.reviewHomeworkSubmission(id, feedback);
+      await notifyStudentAboutHomework(sub, 'review', '', feedback);
+      if (modal) modal.classList.remove('active');
+      pendingGradeHomeworkState = null;
+      alert('¡Comentarios enviados y alumno notificado!');
+    } else {
+      await db.gradeHomeworkSubmission(id, grade, feedback);
+      await notifyStudentAboutHomework(sub, 'graded', grade, feedback);
+      if (modal) modal.classList.remove('active');
+      pendingGradeHomeworkState = null;
+      alert('¡Calificación guardada y alumno notificado!');
+    }
     await loadInstructorHomeworkSubmissions();
   } catch (err) {
-    alert('Error al guardar comentarios: ' + (err.message || err));
+    alert('Error al guardar: ' + (err.message || err));
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fas fa-paper-plane"></i> Guardar y Notificar';
+    }
   }
 };
 
-window.gradeHomeworkHandler = async function(id, studentName, currentGrade, currentFeedback) {
-  const grade = prompt(`Calificación de 0 a 100 para ${studentName} (ej. 95):`, currentGrade || '100');
-  if (grade === null) return;
-  const feedback = prompt(`Comentarios / retroalimentación para ${studentName} (opcional):`, currentFeedback || '');
-  if (feedback === null) return;
+window.reviewHomeworkHandler = function(id, studentName, currentFeedback) {
+  openGradeHomeworkModal({ id, mode: 'review', studentName, currentFeedback });
+};
 
-  try {
-    await db.gradeHomeworkSubmission(id, grade, feedback);
-    const sub = cachedInstructorHomeworkSubs.find(s => s.id === id);
-    await notifyStudentAboutHomework(sub, 'graded', grade.trim(), feedback.trim());
-    alert('¡Calificación guardada y alumno notificado!');
-    await loadInstructorHomeworkSubmissions();
-  } catch (err) {
-    alert('Error al guardar calificación: ' + (err.message || err));
-  }
+window.gradeHomeworkHandler = function(id, studentName, currentGrade, currentFeedback) {
+  openGradeHomeworkModal({ id, mode: 'grade', studentName, currentGrade, currentFeedback });
 };
 
 // ==================== VISOR DE EVALUACIONES DE CLASES (INSTRUCTOR) ====================

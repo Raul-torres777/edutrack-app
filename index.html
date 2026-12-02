@@ -1704,10 +1704,41 @@
     </div>
   </div>
 
+  <!-- MODAL: CALIFICAR / REVISAR TAREA -->
+  <div class="modal-overlay" id="modal-grade-homework">
+    <div class="modal-box" style="max-width: 480px;">
+      <div class="modal-header">
+        <h3 id="grade-homework-title"><i class="fas fa-check-circle" style="color: #10b981;"></i> Calificar Tarea</h3>
+        <button type="button" class="modal-close-btn"><i class="fas fa-times"></i></button>
+      </div>
+      <form onsubmit="submitGradeHomeworkModal(event)">
+        <div class="modal-body">
+          <p style="font-size: 0.92rem; color: var(--text-primary); margin-bottom: 14px;">
+            Estudiante: <strong id="grade-homework-student-name">—</strong>
+          </p>
+          <div class="form-group" id="grade-homework-score-group" style="margin-bottom: 14px;">
+            <label for="grade-homework-score-input"><strong>Calificación (0 a 100)</strong></label>
+            <input type="number" id="grade-homework-score-input" class="form-control" min="0" max="100" step="1" placeholder="Ej: 95">
+          </div>
+          <div class="form-group" style="margin-bottom: 6px;">
+            <label for="grade-homework-feedback-input"><strong id="grade-homework-feedback-label">Comentarios / Retroalimentación (opcional)</strong></label>
+            <textarea id="grade-homework-feedback-input" class="form-control" rows="3" placeholder="Escribe tus observaciones para el alumno..."></textarea>
+          </div>
+        </div>
+        <div class="modal-footer" style="display: flex; justify-content: flex-end; gap: 10px;">
+          <button type="button" class="btn btn-secondary modal-close-btn">Cancelar</button>
+          <button type="submit" class="btn btn-primary" id="btn-submit-grade-homework">
+            <i class="fas fa-paper-plane"></i> Guardar y Notificar
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- HTML5 Canvas Oculto para exportación del certificado en alta definición -->
   <canvas id="cert-canvas" style="display: none;" width="2000" height="1414"></canvas>
 
   <!-- Custom App Logic -->
-  <script type="module" src="app.js?v=2064"></script>
+  <script type="module" src="app.js?v=2065"></script>
 </body>
 </html>
