@@ -4189,6 +4189,74 @@ body.light-theme .student-subtab.active {
   font-size: 0.82rem;
 }
 
+/* === NOTIFICACIONES TOAST INTEGRADOS === */
+.app-toast-container {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  z-index: 99999;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 380px;
+  width: calc(100vw - 40px);
+  pointer-events: none;
+}
+
+.app-toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 13px 16px;
+  border-radius: 12px;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
+  border-left: 4px solid var(--primary-color);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.25);
+  font-size: 0.88rem;
+  line-height: 1.4;
+  animation: toastSlideIn 0.22s ease-out;
+  white-space: pre-line;
+}
+
+.app-toast.success { border-left-color: #10b981; }
+.app-toast.error { border-left-color: #ef4444; }
+.app-toast.warning { border-left-color: #f59e0b; }
+.app-toast.info { border-left-color: #3b82f6; }
+
+.app-toast-icon {
+  font-size: 1.05rem;
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+
+.app-toast.success .app-toast-icon { color: #10b981; }
+.app-toast.error .app-toast-icon { color: #ef4444; }
+.app-toast.warning .app-toast-icon { color: #f59e0b; }
+.app-toast.info .app-toast-icon { color: #3b82f6; }
+
+.app-toast-close {
+  background: transparent;
+  border: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+  padding: 2px 4px;
+  margin-left: auto;
+  font-size: 0.9rem;
+  flex-shrink: 0;
+}
+
+.app-toast-close:hover {
+  color: var(--text-primary);
+}
+
+@keyframes toastSlideIn {
+  from { opacity: 0; transform: translateY(-10px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
 @media (max-width: 768px) {
   .chat-shell {
     grid-template-columns: 1fr;

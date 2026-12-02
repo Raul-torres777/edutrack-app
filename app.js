@@ -1,4 +1,71 @@
-import { db } from './db.js?v=2064';
+import { db } from './db.js?v=2066';
+
+// Sistema de notificaciones Toast integrado (reemplaza alert() nativo del navegador)
+function showToast(message, type = null) {
+  const raw = String(message ?? '').trim();
+  if (!raw) return;
+
+  let resolvedType = type;
+  if (!resolvedType) {
+    const lower = raw.toLowerCase();
+    if (raw.includes('❌') || lower.includes('error') || lower.includes('no se pudo') || lower.includes('acceso restringido') || lower.includes('acceso no autorizado')) {
+      resolvedType = 'error';
+    } else if (raw.includes('⚠️') || lower.includes('por favor') || lower.includes('selecciona') || lower.includes('debes ') || lower.includes('atención')) {
+      resolvedType = 'warning';
+    } else if (raw.includes('✅') || raw.includes('¡') || lower.includes('éxito') || lower.includes('guardad') || lower.includes('enviad') || lower.includes('actualizad') || lower.includes('correctamente') || lower.includes('reiniciado')) {
+      resolvedType = 'success';
+    } else {
+      resolvedType = 'info';
+    }
+  }
+
+  let container = document.getElementById('app-toast-container');
+  if (!container && document.body) {
+    container = document.createElement('div');
+    container.id = 'app-toast-container';
+    container.className = 'app-toast-container';
+    document.body.appendChild(container);
+  }
+  if (!container) return;
+
+  const iconMap = {
+    success: 'fas fa-check-circle',
+    error: 'fas fa-times-circle',
+    warning: 'fas fa-exclamation-triangle',
+    info: 'fas fa-info-circle'
+  };
+
+  const cleanText = raw.replace(/^[✅❌⚠️ℹ️]+\s*/u, '');
+  const toast = document.createElement('div');
+  toast.className = `app-toast ${resolvedType}`;
+
+  const iconEl = document.createElement('i');
+  iconEl.className = `app-toast-icon ${iconMap[resolvedType] || iconMap.info}`;
+
+  const msgEl = document.createElement('div');
+  msgEl.style.flex = '1';
+  msgEl.textContent = cleanText;
+
+  const closeBtn = document.createElement('button');
+  closeBtn.type = 'button';
+  closeBtn.className = 'app-toast-close';
+  closeBtn.innerHTML = '<i class="fas fa-times"></i>';
+  closeBtn.onclick = () => toast.remove();
+
+  toast.appendChild(iconEl);
+  toast.appendChild(msgEl);
+  toast.appendChild(closeBtn);
+  container.appendChild(toast);
+
+  setTimeout(() => {
+    if (toast.parentNode) toast.remove();
+  }, resolvedType === 'error' ? 5000 : 3500);
+}
+
+if (typeof window !== 'undefined') {
+  window.showToast = showToast;
+  window.alert = (msg) => showToast(msg);
+}
 
 // Asegurar que las funciones de live_sessions existan en db aún si el navegador cacheó db.js
 if (!db.saveLiveSession) {
