@@ -1139,6 +1139,19 @@ export const db = {
     }));
   },
 
+  async getAllProgressSummary() {
+    try {
+      const { data, error } = await supabase
+        .from('progress')
+        .select('user_id, course_id, completed_lessons');
+      if (error) throw error;
+      return data || [];
+    } catch (e) {
+      console.warn('Error cargando resumen de progreso:', e);
+      return [];
+    }
+  },
+
   async getCertificateForCourse(courseId, userId) {
     if (!userId) return null;
     const { data, error } = await supabase

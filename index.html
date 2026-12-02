@@ -590,7 +590,7 @@
                   <th>Correo Electrónico</th>
                   <th>Teléfono</th>
                   <th>Rol Actual</th>
-                  <th>Cursos a Impartir</th>
+                  <th>Cursos / Avance</th>
                   <th>Fecha Registro</th>
                   <th style="text-align: right;">Acciones</th>
                 </tr>
@@ -604,6 +604,29 @@
 
         <!-- Vista de cards para móvil -->
         <div class="admin-user-cards-list" id="admin-users-cards-list"></div>
+
+        <!-- Certificados Emitidos (visible para Admin y Coordinador) -->
+        <div id="admin-certificates-section" style="margin-top: 34px;">
+          <div class="section-header" style="margin-bottom: 14px;">
+            <h3><i class="fas fa-award" style="color: #10b981; margin-right: 8px;"></i> Certificados Emitidos</h3>
+          </div>
+          <div class="table-container">
+            <table class="custom-table">
+              <thead>
+                <tr>
+                  <th>Código</th>
+                  <th>Estudiante</th>
+                  <th>Curso</th>
+                  <th>Fecha de Emisión</th>
+                  <th>Estado</th>
+                </tr>
+              </thead>
+              <tbody id="admin-certificates-table-body">
+                <tr><td colspan="5" style="text-align: center; padding: 24px; color: var(--text-secondary);">Cargando certificados...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
 
       </section>
 
@@ -1716,6 +1739,6 @@
   <canvas id="cert-canvas" style="display: none;" width="2000" height="1414"></canvas>
 
   <!-- Custom App Logic -->
-  <script type="module" src="app.js?v=2059"></script>
+  <script type="module" src="app.js?v=2060"></script>
 </body>
 </html>

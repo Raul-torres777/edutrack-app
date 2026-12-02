@@ -1,4 +1,4 @@
-import { db } from './db.js?v=2046';
+import { db } from './db.js?v=2060';
 
 // Asegurar que las funciones de live_sessions existan en db aún si el navegador cacheó db.js
 if (!db.saveLiveSession) {
@@ -3561,6 +3561,46 @@ window.filterInstructorCategory = function(category) {
 let allAdminUsers = [];
 
 let allAdminCoursesCache = [];
+let allAdminProgressCache = [];
+let allAdminCertsCache = [];
+
+function getCourseLessonCount(course) {
+  if (!course || !Array.isArray(course.modules)) return 0;
+  return course.modules.reduce((acc, m) => acc + (Array.isArray(m.lessons) ? m.lessons.length : 0), 0);
+}
+
+function getStudentCourseProgressItems(student, coursesList, progressList) {
+  const assigned = Array.isArray(student.assignedCourses) ? student.assignedCourses : [];
+  const progRows = (progressList || []).filter(p => p.user_id === student.id || (student.email && p.user_id === student.email));
+  const courseIds = Array.from(new Set([...assigned, ...progRows.map(p => p.course_id)])).filter(Boolean);
+  return courseIds.map(cid => {
+    const course = (coursesList || []).find(c => c.id === cid);
+    const title = course ? course.title : cid;
+    const total = getCourseLessonCount(course);
+    const row = progRows.find(p => p.course_id === cid);
+    const done = row && Array.isArray(row.completed_lessons) ? row.completed_lessons.length : 0;
+    const pct = total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0;
+    return { cid, title, pct };
+  });
+}
+
+function renderAdminCertificatesTable(certs) {
+  const tbody = document.getElementById('admin-certificates-table-body');
+  if (!tbody) return;
+  if (!certs || certs.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:24px;color:var(--text-secondary);">Aún no se han emitido certificados.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = certs.map(cert => `
+    <tr>
+      <td><strong style="font-family:monospace;">${escapeChatHtml(cert.verificationCode)}</strong></td>
+      <td>${escapeChatHtml(cert.studentName)}</td>
+      <td>${escapeChatHtml(cert.courseTitle)}</td>
+      <td>${escapeChatHtml(cert.issueDate)}</td>
+      <td><span class="badge badge-success">Aprobado / Certificado</span></td>
+    </tr>
+  `).join('');
+}
 
 async function loadAdminPanel() {
   const btnResetAll = document.getElementById('btn-admin-reset-all-progress');
@@ -3568,16 +3608,22 @@ async function loadAdminPanel() {
     btnResetAll.style.display = (currentUser && currentUser.id === 'admin') ? 'inline-flex' : 'none';
   }
   try {
-    const [usersRes, coursesRes] = await Promise.all([
+    const [usersRes, coursesRes, progressRes, certsRes] = await Promise.all([
       db.getUsers().catch(() => []),
-      db.getCourses().catch(() => [])
+      db.getCourses().catch(() => []),
+      db.getAllProgressSummary().catch(() => []),
+      db.getCertificates().catch(() => [])
     ]);
     allAdminUsers = usersRes || [];
     allAdminCoursesCache = coursesRes || [];
+    allAdminProgressCache = progressRes || [];
+    allAdminCertsCache = certsRes || [];
   } catch (e) {
     console.warn('Error cargando usuarios:', e);
     allAdminUsers = [];
     allAdminCoursesCache = [];
+    allAdminProgressCache = [];
+    allAdminCertsCache = [];
   }
 
   // --- Stats ---
@@ -3627,6 +3673,9 @@ async function loadAdminPanel() {
 
   // --- Tabla de usuarios ---
   renderAdminUsersTable(visibleUsers);
+
+  // --- Tabla de certificados emitidos ---
+  renderAdminCertificatesTable(allAdminCertsCache);
 
   // --- Buscador ---
   const searchInput = document.getElementById('admin-user-search');
@@ -3704,14 +3753,33 @@ function renderAdminUsersTable(users) {
     const isProtected = user.id === 'admin';
     const safeName = name.replace(/'/g, "\\'");
 
+    const isBlocked = Boolean(user.isBlocked || user.is_blocked);
+    const blockedBadge = isBlocked
+      ? ' <span class="badge" style="font-size:0.68rem;background:rgba(239,68,68,0.15);color:#ef4444;border:1px solid rgba(239,68,68,0.35);margin-left:4px;"><i class="fas fa-ban"></i> Suspendido</span>'
+      : '';
+
     const taughtCourses = user.role === 'instructor'
       ? (allAdminCoursesCache || []).filter(c => matchesInstructorName(c.instructor, user))
       : [];
+    const studentProgItems = user.role === 'student'
+      ? getStudentCourseProgressItems(user, allAdminCoursesCache, allAdminProgressCache)
+      : [];
+
     const taughtCoursesCellHtml = user.role === 'instructor'
       ? (taughtCourses.length > 0
           ? `<div style="display:flex;flex-wrap:wrap;gap:4px;">${taughtCourses.map(c => `<span class="badge" style="font-size:0.72rem;background:rgba(59,130,246,0.12);color:var(--primary-color);border:1px solid rgba(59,130,246,0.25);padding:2px 7px;"><i class="fas fa-book" style="margin-right:3px;"></i>${escapeChatHtml(c.title)}</span>`).join('')}</div>`
           : `<span style="font-size:0.76rem;color:var(--text-secondary);font-style:italic;">Sin cursos asignados</span>`)
-      : `<span style="color:var(--text-secondary);font-size:0.82rem;">—</span>`;
+      : (user.role === 'student'
+          ? (studentProgItems.length > 0
+              ? `<div style="display:flex;flex-wrap:wrap;gap:4px;">${studentProgItems.map(item => {
+                  const isZero = item.pct === 0;
+                  const bg = isZero ? 'rgba(245,158,11,0.12)' : 'rgba(16,185,129,0.12)';
+                  const col = isZero ? '#d97706' : '#059669';
+                  const brd = isZero ? 'rgba(245,158,11,0.3)' : 'rgba(16,185,129,0.3)';
+                  return `<span class="badge" style="font-size:0.72rem;background:${bg};color:${col};border:1px solid ${brd};padding:2px 7px;">${escapeChatHtml(item.title)}: <strong>${item.pct}%</strong></span>`;
+                }).join('')}</div>`
+              : `<span style="font-size:0.76rem;color:var(--text-secondary);font-style:italic;">Sin cursos</span>`)
+          : `<span style="color:var(--text-secondary);font-size:0.82rem;">—</span>`);
 
     let actions = '';
     let cardActions = '';
@@ -3728,6 +3796,10 @@ function renderAdminUsersTable(users) {
           </div>`;
         cardActions = actions;
       } else {
+        const coordBlockBtn = `
+          <button type="button" class="btn ${isBlocked ? 'btn-secondary' : 'btn-danger btn-block-clean'} btn-sm" onclick="event.stopPropagation(); toggleStudentBlock('${user.id}', '${safeName}', ${isBlocked})" style="padding:5px 10px;font-size:0.78rem;${isBlocked ? 'color:#10b981;border-color:rgba(16,185,129,0.4);' : ''}" title="${isBlocked ? 'Reactivar alumno' : 'Bloquear alumno'}">
+            <i class="fas ${isBlocked ? 'fa-unlock' : 'fa-ban'}"></i> ${isBlocked ? 'Reactivar' : 'Bloquear'}
+          </button>`;
         actions = `
           <div style="display:flex;align-items:center;justify-content:flex-end;gap:6px;">
             <button type="button" class="btn btn-success btn-sm" onclick="event.stopPropagation(); openAssignCoursesModal('${user.id}', event)" style="padding:5px 10px;font-size:0.78rem;" title="Asignar cursos al alumno">
@@ -3736,6 +3808,7 @@ function renderAdminUsersTable(users) {
             <button type="button" class="btn btn-warning btn-sm" onclick="event.stopPropagation(); adminResetStudentProgress('${user.id}', '${safeName}')" style="padding:5px 10px;font-size:0.78rem;" title="Reiniciar Avance del alumno">
               <i class="fas fa-undo"></i> Avance
             </button>
+            ${coordBlockBtn}
           </div>`;
         cardActions = actions;
       }
@@ -3771,13 +3844,22 @@ function renderAdminUsersTable(users) {
         </button>`;
     }
 
+    const editNameBtnHtml = (viewerIsCoordinator && user.role === 'student')
+      ? `<button type="button" class="btn-edit-inline" onclick="event.stopPropagation(); editStudentName('${user.id}', '${safeName}', event)" title="Corregir Nombre"><i class="fas fa-pen"></i></button>`
+      : '';
+
     // ── Fila de tabla (desktop) ──
     rows += `
       <tr>
-        <td><strong style="color:var(--text-primary); font-size:0.92rem;">${name}</strong></td>
+        <td>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <strong style="color:var(--text-primary); font-size:0.92rem;">${name}</strong>
+            ${editNameBtnHtml}
+          </div>
+        </td>
         <td style="color:var(--text-secondary); font-size:0.86rem; white-space:nowrap;">${user.email || '—'}</td>
         <td style="color:var(--text-secondary); font-size:0.86rem; white-space:nowrap;">${user.phone || '—'}</td>
-        <td style="white-space:nowrap;">${roleLabel}</td>
+        <td style="white-space:nowrap;">${roleLabel}${blockedBadge}</td>
         <td>${taughtCoursesCellHtml}</td>
         <td style="color:var(--text-secondary); font-size:0.84rem; white-space:nowrap;">${regDate}</td>
         <td style="text-align:right; white-space:nowrap;">${actions}</td>
@@ -4528,8 +4610,12 @@ async function exportUsersListToExcel(list, filenamePrefix = 'estudiantes') {
   }
 
   let courses = [];
+  let progressList = [];
   try {
-    courses = await db.getCourses();
+    [courses, progressList] = await Promise.all([
+      db.getCourses().catch(() => []),
+      db.getAllProgressSummary().catch(() => [])
+    ]);
   } catch (e) {}
   const courseMap = {};
   (courses || []).forEach(c => { courseMap[c.id] = c.title; });
@@ -4552,6 +4638,9 @@ async function exportUsersListToExcel(list, filenamePrefix = 'estudiantes') {
     const assignedNames = (Array.isArray(s.assignedCourses) ? s.assignedCourses : [])
       .map(id => courseMap[id] || id)
       .join(', ') || 'Sin cursos asignados';
+    const progText = s.role === 'student'
+      ? (getStudentCourseProgressItems(s, courses, progressList).map(i => `${i.title}: ${i.pct}%`).join(' | ') || '0%')
+      : '—';
 
     return `
       <tr>
@@ -4563,6 +4652,7 @@ async function exportUsersListToExcel(list, filenamePrefix = 'estudiantes') {
         <td>${escapeChatHtml(status)}</td>
         <td>${escapeChatHtml(regDate)}</td>
         <td>${escapeChatHtml(assignedNames)}</td>
+        <td>${escapeChatHtml(progText)}</td>
       </tr>
     `;
   }).join('');
@@ -4589,6 +4679,7 @@ async function exportUsersListToExcel(list, filenamePrefix = 'estudiantes') {
               <th>Estado</th>
               <th>Fecha de Registro</th>
               <th>Cursos Asignados</th>
+              <th>Avance (%)</th>
             </tr>
           </thead>
           <tbody>${rowsHtml}</tbody>
@@ -4813,23 +4904,35 @@ window.toggleUserRole = async function(userId, evt) {
   }
 };
 
-window.toggleStudentBlock = async function(userId, studentName, currentlyBlocked) {
-  const actionText = currentlyBlocked ? 'reactivar' : 'bloquear (suspender acceso por falta de pago o baja)';
-  if (!confirm(`¿Seguro que deseas ${actionText} a "${studentName}"?`)) return;
-
-  try {
-    await db.setUserBlocked(userId, !currentlyBlocked);
-    alert(
-      currentlyBlocked
-        ? `¡Acceso de "${studentName}" reactivado con éxito!`
-        : `Acceso de "${studentName}" suspendido. Sus avances y datos permanecen guardados.`
-    );
-    await loadInstructorStudentsTable();
-    if (typeof loadAdminPanel === 'function') await loadAdminPanel();
-  } catch (err) {
-    console.error('Error al cambiar estado de bloqueo:', err);
-    alert('No se pudo actualizar el estado del alumno (verifica que la columna is_blocked exista en Supabase): ' + (err.message || err));
-  }
+window.toggleStudentBlock = function(userId, studentName, currentlyBlocked) {
+  openConfirmActionModal({
+    title: currentlyBlocked ? 'Reactivar acceso' : 'Bloquear acceso del alumno',
+    iconClass: currentlyBlocked ? 'fas fa-unlock' : 'fas fa-ban',
+    iconColor: currentlyBlocked ? '#10b981' : '#ef4444',
+    message: currentlyBlocked
+      ? `¿Reactivar el acceso de "${studentName}"?`
+      : `¿Bloquear (suspender) el acceso de "${studentName}"?`,
+    details: currentlyBlocked
+      ? 'El alumno podrá volver a iniciar sesión y continuar con sus cursos.'
+      : 'Por falta de pago o baja temporal. Sus avances, tareas y datos permanecen guardados.',
+    confirmText: currentlyBlocked ? 'Reactivar' : 'Bloquear alumno',
+    confirmBtnClass: currentlyBlocked ? 'btn-success' : 'btn-danger',
+    onConfirm: async () => {
+      try {
+        await db.setUserBlocked(userId, !currentlyBlocked);
+        alert(
+          currentlyBlocked
+            ? `¡Acceso de "${studentName}" reactivado con éxito!`
+            : `Acceso de "${studentName}" suspendido. Sus avances y datos permanecen guardados.`
+        );
+        await loadInstructorStudentsTable();
+        if (typeof loadAdminPanel === 'function') await loadAdminPanel();
+      } catch (err) {
+        console.error('Error al cambiar estado de bloqueo:', err);
+        alert('No se pudo actualizar el estado del alumno (verifica que la columna is_blocked exista en Supabase): ' + (err.message || err));
+      }
+    }
+  });
 };
 
 let pendingEditStudentNameState = null;
@@ -4882,6 +4985,7 @@ window.confirmEditStudentName = async function(event) {
 
     await loadInstructorDashboard();
     await loadInstructorStudentsTable();
+    if (typeof loadAdminPanel === 'function') await loadAdminPanel();
     alert(`✅ Nombre actualizado a "${cleanName}" correctamente.`);
   } catch (err) {
     console.error(err);
