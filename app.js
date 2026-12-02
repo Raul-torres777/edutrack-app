@@ -3840,12 +3840,12 @@ function renderAdminUsersTable(users) {
             </button>`
           : '');
       const blockBtn = user.role !== 'admin'
-        ? `<button type="button" class="btn ${isBlocked ? 'btn-secondary' : 'btn-danger btn-block-clean'} btn-sm" onclick="event.stopPropagation(); toggleStudentBlock('${user.id}', '${safeName}', ${isBlocked})" style="padding:4px 8px;font-size:0.74rem;white-space:nowrap;${isBlocked ? 'color:#10b981;border-color:rgba(16,185,129,0.4);' : ''}" title="${isBlocked ? 'Reactivar acceso' : 'Bloquear acceso'}">
-            <i class="fas ${isBlocked ? 'fa-unlock' : 'fa-ban'}"></i> ${isBlocked ? 'Reactivar' : 'Bloquear'}
+        ? `<button type="button" class="btn ${isBlocked ? 'btn-secondary' : 'btn-danger btn-block-clean'} btn-sm" onclick="event.stopPropagation(); toggleStudentBlock('${user.id}', '${safeName}', ${isBlocked})" style="padding:4px 8px;font-size:0.74rem;${isBlocked ? 'color:#10b981;border-color:rgba(16,185,129,0.4);' : ''}" title="${isBlocked ? 'Reactivar acceso' : 'Bloquear acceso'}">
+            <i class="fas ${isBlocked ? 'fa-unlock' : 'fa-ban'}"></i>
           </button>`
         : '';
       actions = `
-        <div style="display:flex;align-items:center;justify-content:flex-end;gap:5px;flex-wrap:wrap;max-width:225px;margin-left:auto;">
+        <div style="display:flex;align-items:center;justify-content:flex-end;gap:5px;">
           ${courseActionBtn}
           ${roleSelect}
           <button type="button" class="btn btn-warning btn-sm" onclick="event.stopPropagation(); adminResetStudentProgress('${user.id}', '${safeName}')" style="padding:4px 8px;font-size:0.74rem;white-space:nowrap;" title="Reiniciar Avance">
