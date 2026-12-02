@@ -1773,9 +1773,9 @@ async function submitCourseAssignment(evt) {
         const wasMine = matchesInstructorName(course.instructor, currentSelectedInstructorObj);
         const shouldBeMine = selectedSet.has(course.id);
         if (shouldBeMine && !wasMine) {
-          updates.push(db.saveCourse({ ...course, instructor: targetName }));
+          updates.push(db.updateCourse(course.id, { ...course, instructor: targetName }));
         } else if (!shouldBeMine && wasMine) {
-          updates.push(db.saveCourse({ ...course, instructor: 'Sin asignar' }));
+          updates.push(db.updateCourse(course.id, { ...course, instructor: 'Sin asignar' }));
         }
       }
 
