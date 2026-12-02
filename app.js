@@ -1602,11 +1602,16 @@ window.openAssignInstructorCoursesModal = async function(instructorId, evt) {
 
     DOM.assignCoursesList.innerHTML = courses.map(course => {
       const isMine = matchesInstructorName(course.instructor, instructor);
+      const otherIns = !isMine
+        ? users.find(u => u.id !== instructorId && u.role === 'instructor' && matchesInstructorName(course.instructor, u))
+        : null;
       const currentOwner = (course.instructor || '').trim();
       const subtitle = isMine
         ? 'Actualmente asignado a este instructor'
-        : (currentOwner && currentOwner !== 'Sin asignar' ? `Instructor actual: ${currentOwner} (se reasignará)` : 'Sin instructor asignado');
-      return renderAssignCourseOption(course, isMine, subtitle);
+        : (otherIns
+          ? `Ya lo imparte: ${otherIns.fullName || otherIns.username} (desmárcalo primero allá para reasignar)`
+          : (currentOwner && currentOwner !== 'Sin asignar' ? `Instructor actual: ${currentOwner}` : 'Sin instructor asignado'));
+      return renderAssignCourseOption(course, isMine, subtitle, otherIns ? `Impartido por ${otherIns.fullName || otherIns.username}` : '');
     }).join('');
   } catch (err) {
     console.error('Error al abrir asignación de cursos del instructor:', err);
@@ -1707,17 +1712,20 @@ window.toggleSelectAllStudents = function(checked) {
   updateBulkSelectionUI();
 };
 
-function renderAssignCourseOption(course, isChecked, subtitle) {
+function renderAssignCourseOption(course, isChecked, subtitle, disabledReason = '') {
   const diffInfo = getCourseDifficultyInfo(course.difficulty);
+  const isDisabled = Boolean(disabledReason);
   return `
-    <label class="course-checkbox-item assign-course-option">
-      <input type="checkbox" value="${course.id}" ${isChecked ? 'checked' : ''} style="width:18px; height:18px; cursor:pointer; margin-top:3px; accent-color:var(--primary-color);">
+    <label class="course-checkbox-item assign-course-option" style="${isDisabled ? 'opacity:0.6;cursor:not-allowed;' : ''}">
+      <input type="checkbox" value="${course.id}" ${isChecked ? 'checked' : ''} ${isDisabled ? 'disabled' : ''} style="width:18px; height:18px; cursor:${isDisabled ? 'not-allowed' : 'pointer'}; margin-top:3px; accent-color:var(--primary-color);">
       <div style="flex:1;">
         <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
           <span class="course-name" style="color:var(--text-primary); font-size:0.92rem; font-weight:600;">${course.title}</span>
           <span class="badge ${diffInfo.className}" style="font-size:0.75rem; padding:2px 8px; border-radius:12px; font-weight:600;"><i class="${diffInfo.icon}"></i> ${diffInfo.name}</span>
         </div>
-        <div style="font-size:0.75rem; color:var(--text-secondary); margin-top:2px;">${subtitle}</div>
+        <div style="font-size:0.75rem; color:${isDisabled ? '#ef4444' : 'var(--text-secondary)'}; margin-top:2px;">
+          ${isDisabled ? `<i class="fas fa-lock"></i> ${escapeChatHtml(subtitle)}` : escapeChatHtml(subtitle)}
+        </div>
       </div>
     </label>
   `;
@@ -1764,7 +1772,10 @@ async function submitCourseAssignment(evt) {
       DOM.btnSubmitAssignCourses.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i> Guardando...';
     }
     try {
-      const allCoursesList = await db.getCourses();
+      const [allCoursesList, allUsersList] = await Promise.all([
+        db.getCourses(),
+        db.getUsers().catch(() => [])
+      ]);
       const targetName = currentSelectedInstructorObj.fullName || currentSelectedInstructorObj.username || 'Instructor';
       const selectedSet = new Set(courseIds);
       const updates = [];
@@ -1773,6 +1784,14 @@ async function submitCourseAssignment(evt) {
         const wasMine = matchesInstructorName(course.instructor, currentSelectedInstructorObj);
         const shouldBeMine = selectedSet.has(course.id);
         if (shouldBeMine && !wasMine) {
+          const conflictIns = (allUsersList || []).find(u =>
+            u.id !== currentSelectedInstructorObj.id &&
+            u.role === 'instructor' &&
+            matchesInstructorName(course.instructor, u)
+          );
+          if (conflictIns) {
+            throw new Error(`El curso "${course.title}" ya está siendo impartido por ${conflictIns.fullName || conflictIns.username}.`);
+          }
           updates.push(db.updateCourse(course.id, { ...course, instructor: targetName }));
         } else if (!shouldBeMine && wasMine) {
           updates.push(db.updateCourse(course.id, { ...course, instructor: 'Sin asignar' }));
@@ -3541,16 +3560,24 @@ window.filterInstructorCategory = function(category) {
 
 let allAdminUsers = [];
 
+let allAdminCoursesCache = [];
+
 async function loadAdminPanel() {
   const btnResetAll = document.getElementById('btn-admin-reset-all-progress');
   if (btnResetAll) {
     btnResetAll.style.display = (currentUser && currentUser.id === 'admin') ? 'inline-flex' : 'none';
   }
   try {
-    allAdminUsers = await db.getUsers();
+    const [usersRes, coursesRes] = await Promise.all([
+      db.getUsers().catch(() => []),
+      db.getCourses().catch(() => [])
+    ]);
+    allAdminUsers = usersRes || [];
+    allAdminCoursesCache = coursesRes || [];
   } catch (e) {
     console.warn('Error cargando usuarios:', e);
     allAdminUsers = [];
+    allAdminCoursesCache = [];
   }
 
   // --- Stats ---
@@ -3677,6 +3704,15 @@ function renderAdminUsersTable(users) {
     const isProtected = user.id === 'admin';
     const safeName = name.replace(/'/g, "\\'");
 
+    const taughtCourses = user.role === 'instructor'
+      ? (allAdminCoursesCache || []).filter(c => matchesInstructorName(c.instructor, user))
+      : [];
+    const taughtCoursesHtml = user.role === 'instructor'
+      ? (taughtCourses.length > 0
+          ? `<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:5px;">${taughtCourses.map(c => `<span class="badge" style="font-size:0.7rem;background:rgba(59,130,246,0.12);color:var(--primary-color);border:1px solid rgba(59,130,246,0.25);padding:2px 7px;"><i class="fas fa-book" style="margin-right:3px;"></i>${escapeChatHtml(c.title)}</span>`).join('')}</div>`
+          : `<div style="font-size:0.72rem;color:var(--text-secondary);font-style:italic;margin-top:4px;">Sin cursos asignados</div>`)
+      : '';
+
     let actions = '';
     let cardActions = '';
 
@@ -3685,13 +3721,15 @@ function renderAdminUsersTable(users) {
     if (viewerIsCoordinator) {
       if (user.role === 'instructor') {
         actions = `
-          <button type="button" class="btn btn-primary btn-sm" onclick="event.stopPropagation(); openAssignInstructorCoursesModal('${user.id}', event)" style="padding:5px 10px;font-size:0.78rem;" title="Asignar cursos que imparte">
-            <i class="fas fa-chalkboard"></i> Cursos a Impartir
-          </button>`;
+          <div style="display:flex;align-items:center;justify-content:flex-end;gap:6px;">
+            <button type="button" class="btn btn-primary btn-sm" onclick="event.stopPropagation(); openAssignInstructorCoursesModal('${user.id}', event)" style="padding:5px 10px;font-size:0.78rem;" title="Asignar cursos que imparte">
+              <i class="fas fa-chalkboard"></i> Cursos a Impartir
+            </button>
+          </div>`;
         cardActions = actions;
       } else {
         actions = `
-          <div style="display:inline-flex;align-items:center;gap:6px;">
+          <div style="display:flex;align-items:center;justify-content:flex-end;gap:6px;">
             <button type="button" class="btn btn-success btn-sm" onclick="event.stopPropagation(); openAssignCoursesModal('${user.id}', event)" style="padding:5px 10px;font-size:0.78rem;" title="Asignar cursos al alumno">
               <i class="fas fa-book-reader"></i> Cursos
             </button>
@@ -3706,22 +3744,22 @@ function renderAdminUsersTable(users) {
       cardActions = '<span style="color:var(--text-secondary);font-size:0.8rem;"><i class="fas fa-lock"></i> Super Admin protegido</span>';
     } else {
       const roleSelect = `
-        <select class="form-control" onclick="event.stopPropagation();" onchange="adminChangeUserRole('${user.id}', this.value, this)" style="padding:5px 10px;font-size:0.78rem;height:auto;min-width:128px;width:auto;">
+        <select class="form-control" onclick="event.stopPropagation();" onchange="adminChangeUserRole('${user.id}', this.value, this)" style="padding:5px 8px;font-size:0.78rem;height:auto;width:124px;flex-shrink:0;">
           <option value="student" ${user.role === 'student' ? 'selected' : ''}>Estudiante</option>
           <option value="instructor" ${user.role === 'instructor' ? 'selected' : ''}>Instructor</option>
           <option value="coordinator" ${user.role === 'coordinator' ? 'selected' : ''}>Coordinador</option>
           <option value="admin" ${user.role === 'admin' ? 'selected' : ''}>Administrador</option>
         </select>`;
       const insCoursesBtn = user.role === 'instructor'
-        ? `<button type="button" class="btn btn-primary btn-sm" onclick="event.stopPropagation(); openAssignInstructorCoursesModal('${user.id}', event)" style="padding:5px 10px;font-size:0.78rem;" title="Asignar cursos que imparte">
+        ? `<button type="button" class="btn btn-primary btn-sm" onclick="event.stopPropagation(); openAssignInstructorCoursesModal('${user.id}', event)" style="padding:5px 10px;font-size:0.78rem;white-space:nowrap;" title="Asignar cursos que imparte">
             <i class="fas fa-chalkboard"></i> Cursos
           </button>`
         : '';
       actions = `
-        <div style="display:inline-flex;align-items:center;gap:6px;">
-          ${roleSelect}
+        <div style="display:flex;align-items:center;justify-content:flex-end;gap:6px;">
           ${insCoursesBtn}
-          <button type="button" class="btn btn-warning btn-sm" onclick="event.stopPropagation(); adminResetStudentProgress('${user.id}', '${safeName}')" style="padding:5px 10px;font-size:0.78rem;" title="Reiniciar Avance para pruebas">
+          ${roleSelect}
+          <button type="button" class="btn btn-warning btn-sm" onclick="event.stopPropagation(); adminResetStudentProgress('${user.id}', '${safeName}')" style="padding:5px 10px;font-size:0.78rem;white-space:nowrap;" title="Reiniciar Avance para pruebas">
             <i class="fas fa-undo"></i> Avance
           </button>
         </div>`;
@@ -3738,12 +3776,13 @@ function renderAdminUsersTable(users) {
       <tr>
         <td style="padding: 16px 24px;">
           <strong style="color:var(--text-primary); font-size:0.95rem;">${name}</strong>
+          ${taughtCoursesHtml}
         </td>
         <td style="padding: 16px 24px; color:var(--text-secondary); font-size:0.9rem; white-space:nowrap;">${user.email || '—'}</td>
         <td style="padding: 16px 24px; color:var(--text-secondary); font-size:0.9rem; white-space:nowrap;">${user.phone || '—'}</td>
         <td style="padding: 16px 24px; white-space:nowrap;">${roleLabel}</td>
         <td style="padding: 16px 24px; color:var(--text-secondary); font-size:0.875rem; white-space:nowrap;">${regDate}</td>
-        <td style="padding: 16px 24px; text-align:center; white-space:nowrap;">${actions}</td>
+        <td style="padding: 16px 24px; text-align:right; white-space:nowrap;">${actions}</td>
       </tr>`;
 
     // ── Card (móvil) ──
