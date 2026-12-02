@@ -1566,8 +1566,19 @@ body.light-theme .students-table tbody tr:hover td {
 }
 
 /* Tabla compacta en Control de Estudiantes para que quepan todas las columnas sin recorte */
-#ins-students-section .custom-table {
+#ins-students-section .custom-table,
+#view-admin-panel .custom-table {
   min-width: 0;
+}
+
+#view-admin-panel .custom-table th {
+  padding: 12px 14px;
+  font-size: 0.76rem;
+}
+
+#view-admin-panel .custom-table td {
+  padding: 13px 14px;
+  font-size: 0.85rem;
 }
 
 #ins-students-section .custom-table th {

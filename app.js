@@ -3688,7 +3688,7 @@ function renderAdminUsersTable(users) {
   };
 
   if (!users || users.length === 0) {
-    if (tbody) tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:20px;color:var(--text-secondary);">No se encontraron usuarios.</td></tr>';
+    if (tbody) tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:20px;color:var(--text-secondary);">No se encontraron usuarios.</td></tr>';
     if (cardsList) cardsList.innerHTML = '<p style="color:var(--text-secondary);text-align:center;padding:20px;">No se encontraron usuarios.</p>';
     return;
   }
@@ -3707,11 +3707,11 @@ function renderAdminUsersTable(users) {
     const taughtCourses = user.role === 'instructor'
       ? (allAdminCoursesCache || []).filter(c => matchesInstructorName(c.instructor, user))
       : [];
-    const taughtCoursesHtml = user.role === 'instructor'
+    const taughtCoursesCellHtml = user.role === 'instructor'
       ? (taughtCourses.length > 0
-          ? `<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:5px;">${taughtCourses.map(c => `<span class="badge" style="font-size:0.7rem;background:rgba(59,130,246,0.12);color:var(--primary-color);border:1px solid rgba(59,130,246,0.25);padding:2px 7px;"><i class="fas fa-book" style="margin-right:3px;"></i>${escapeChatHtml(c.title)}</span>`).join('')}</div>`
-          : `<div style="font-size:0.72rem;color:var(--text-secondary);font-style:italic;margin-top:4px;">Sin cursos asignados</div>`)
-      : '';
+          ? `<div style="display:flex;flex-wrap:wrap;gap:4px;">${taughtCourses.map(c => `<span class="badge" style="font-size:0.72rem;background:rgba(59,130,246,0.12);color:var(--primary-color);border:1px solid rgba(59,130,246,0.25);padding:2px 7px;"><i class="fas fa-book" style="margin-right:3px;"></i>${escapeChatHtml(c.title)}</span>`).join('')}</div>`
+          : `<span style="font-size:0.76rem;color:var(--text-secondary);font-style:italic;">Sin cursos asignados</span>`)
+      : `<span style="color:var(--text-secondary);font-size:0.82rem;">—</span>`;
 
     let actions = '';
     let cardActions = '';
@@ -3774,15 +3774,13 @@ function renderAdminUsersTable(users) {
     // ── Fila de tabla (desktop) ──
     rows += `
       <tr>
-        <td style="padding: 16px 24px;">
-          <strong style="color:var(--text-primary); font-size:0.95rem;">${name}</strong>
-          ${taughtCoursesHtml}
-        </td>
-        <td style="padding: 16px 24px; color:var(--text-secondary); font-size:0.9rem; white-space:nowrap;">${user.email || '—'}</td>
-        <td style="padding: 16px 24px; color:var(--text-secondary); font-size:0.9rem; white-space:nowrap;">${user.phone || '—'}</td>
-        <td style="padding: 16px 24px; white-space:nowrap;">${roleLabel}</td>
-        <td style="padding: 16px 24px; color:var(--text-secondary); font-size:0.875rem; white-space:nowrap;">${regDate}</td>
-        <td style="padding: 16px 24px; text-align:right; white-space:nowrap;">${actions}</td>
+        <td><strong style="color:var(--text-primary); font-size:0.92rem;">${name}</strong></td>
+        <td style="color:var(--text-secondary); font-size:0.86rem; white-space:nowrap;">${user.email || '—'}</td>
+        <td style="color:var(--text-secondary); font-size:0.86rem; white-space:nowrap;">${user.phone || '—'}</td>
+        <td style="white-space:nowrap;">${roleLabel}</td>
+        <td>${taughtCoursesCellHtml}</td>
+        <td style="color:var(--text-secondary); font-size:0.84rem; white-space:nowrap;">${regDate}</td>
+        <td style="text-align:right; white-space:nowrap;">${actions}</td>
       </tr>`;
 
     // ── Card (móvil) ──
