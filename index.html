@@ -19,7 +19,7 @@
   <link rel="apple-touch-icon" href="icon-192.png?v=2">
 
   <!-- Custom Styling -->
-  <link rel="stylesheet" href="style.css?v=29">
+  <link rel="stylesheet" href="style.css?v=30">
 </head>
 <body>
   <!-- Splash Screen de Inicio -->
@@ -558,7 +558,7 @@
       <!-- VISTA: PANEL DE ADMINISTRADOR -->
       <section class="view-panel" id="view-admin-panel">
         <div class="section-header">
-          <h2><i class="fas fa-shield-alt" style="color: var(--accent-color);"></i> Panel de Administración</h2>
+          <h2 id="admin-panel-title"><i class="fas fa-shield-alt" style="color: var(--accent-color);"></i> Panel de Administración</h2>
         </div>
 
         <!-- Stats Row -->
@@ -566,8 +566,11 @@
 
         <!-- Todos los Usuarios -->
         <div class="section-header" style="margin-top: 30px;">
-          <h3><i class="fas fa-users" style="color: var(--primary-color); margin-right: 8px;"></i> Gestión de Usuarios</h3>
-          <div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
+          <h3><i class="fas fa-users" style="color: var(--primary-color); margin-right: 8px;"></i> Control Escolar y Usuarios</h3>
+          <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+            <button type="button" class="btn btn-primary btn-sm" id="btn-bulk-assign-courses" onclick="openBulkAssignCoursesModal()" style="display: none; padding: 8px 14px;">
+              <i class="fas fa-tasks"></i> Asignar a Seleccionados (<span id="bulk-selected-count">0</span>)
+            </button>
             <button class="btn btn-secondary btn-sm" id="btn-admin-reset-all-progress" style="display: none;" onclick="adminResetAllStudentsProgress()" title="Reiniciar avance de todos los estudiantes para realizar pruebas">
               <i class="fas fa-undo" style="color: var(--warning-color);"></i> Reiniciar Avance (Pruebas)
             </button>
@@ -576,7 +579,7 @@
             </button>
             <div class="search-bar-container">
               <i class="fas fa-search search-icon"></i>
-              <input type="text" id="admin-user-search" placeholder="Buscar usuario por nombre, correo, teléfono...">
+              <input type="text" id="admin-user-search" placeholder="Buscar por nombre, matrícula, correo...">
             </div>
           </div>
         </div>
@@ -586,17 +589,21 @@
             <table class="custom-table">
               <thead>
                 <tr>
+                  <th style="width: 34px; text-align: center;">
+                    <input type="checkbox" id="select-all-students-cb" onchange="toggleSelectAllStudents(this.checked)" title="Seleccionar todos los alumnos" style="width: 15px; height: 15px; cursor: pointer;">
+                  </th>
                   <th>Nombre</th>
-                  <th>Correo Electrónico</th>
+                  <th>Matrícula</th>
+                  <th>Correo</th>
                   <th>Teléfono</th>
-                  <th>Rol Actual</th>
+                  <th>Rol</th>
                   <th>Cursos / Avance</th>
-                  <th>Fecha Registro</th>
+                  <th>Registro</th>
                   <th style="text-align: right;">Acciones</th>
                 </tr>
               </thead>
               <tbody id="admin-users-table-body">
-                <tr><td colspan="7" style="text-align: center; padding: 30px; color: var(--text-secondary);">Cargando usuarios...</td></tr>
+                <tr><td colspan="9" style="text-align: center; padding: 30px; color: var(--text-secondary);">Cargando usuarios...</td></tr>
               </tbody>
             </table>
           </div>
@@ -645,9 +652,6 @@
         <div class="instructor-tabs">
           <button class="instructor-tab active" id="btn-ins-courses-tab" onclick="switchInstructorTab('courses')">
             <i class="fas fa-book"></i> Mis Cursos
-          </button>
-          <button class="instructor-tab" id="btn-ins-students-tab" onclick="switchInstructorTab('students')">
-            <i class="fas fa-users"></i> Control de Estudiantes
           </button>
           <button class="instructor-tab" id="btn-ins-live-tab" onclick="switchInstructorTab('live')">
             <i class="fas fa-video"></i> Clases en Vivo (Zoom)
@@ -726,51 +730,6 @@
           </div>
           <!-- Cards móvil: certificados -->
           <div class="instructor-cards-mobile" id="cert-cards-mobile"></div>
-        </div>
-
-        <!-- Sección 2: Control de Estudiantes -->
-        <div id="ins-students-section" class="instructor-section">
-          <div class="section-header" style="flex-wrap: wrap; gap: 12px;">
-            <h3>Alumnos Registrados</h3>
-            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-              <button type="button" class="btn btn-primary btn-sm" id="btn-bulk-assign-courses" onclick="openBulkAssignCoursesModal()" style="display: none; padding: 8px 14px;">
-                <i class="fas fa-tasks"></i> Asignar a Seleccionados (<span id="bulk-selected-count">0</span>)
-              </button>
-              <button type="button" class="btn btn-secondary btn-sm" id="btn-export-students-excel" onclick="exportStudentsToExcel()" style="padding: 8px 14px;" title="Exportar tabla a Excel">
-                <i class="fas fa-file-excel" style="color: #10b981;"></i> Exportar Excel
-              </button>
-              <div class="search-bar-container">
-                <i class="fas fa-search search-icon"></i>
-                <input type="text" id="student-search-input" placeholder="Buscar alumno por nombre, correo, matrícula...">
-              </div>
-            </div>
-          </div>
-          
-          <div class="instructor-table-desktop">
-            <div class="table-container">
-              <table class="custom-table">
-                <thead>
-                  <tr>
-                    <th style="width: 36px; text-align: center;">
-                      <input type="checkbox" id="select-all-students-cb" onchange="toggleSelectAllStudents(this.checked)" title="Seleccionar todos" style="width: 16px; height: 16px; cursor: pointer;">
-                    </th>
-                    <th>Estudiante</th>
-                    <th>Matrícula</th>
-                    <th>Correo Electrónico</th>
-                    <th>Teléfono</th>
-                    <th>Fecha Registro</th>
-                    <th>Cursos Asignados</th>
-                    <th style="text-align: center;">Acciones</th>
-                  </tr>
-                </thead>
-                <tbody id="students-table-body">
-                  <!-- Se poblará dinámicamente con JavaScript -->
-                </tbody>
-              </table>
-            </div>
-          </div>
-          <!-- Cards móvil: estudiantes -->
-          <div class="instructor-cards-mobile" id="students-cards-mobile"></div>
         </div>
 
         <!-- Sección 3: Clases en Vivo (Zoom) del Instructor -->
@@ -1739,6 +1698,6 @@
   <canvas id="cert-canvas" style="display: none;" width="2000" height="1414"></canvas>
 
   <!-- Custom App Logic -->
-  <script type="module" src="app.js?v=2060"></script>
+  <script type="module" src="app.js?v=2061"></script>
 </body>
 </html>

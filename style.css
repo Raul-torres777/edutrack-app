@@ -1572,13 +1572,21 @@ body.light-theme .students-table tbody tr:hover td {
 }
 
 #view-admin-panel .custom-table th {
-  padding: 12px 14px;
-  font-size: 0.76rem;
+  padding: 10px 8px;
+  font-size: 0.72rem;
+  letter-spacing: 0.25px;
 }
 
 #view-admin-panel .custom-table td {
-  padding: 13px 14px;
-  font-size: 0.85rem;
+  padding: 11px 8px;
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+
+#view-admin-panel .custom-table .btn-sm {
+  padding: 4px 8px !important;
+  font-size: 0.72rem !important;
+  white-space: nowrap;
 }
 
 #ins-students-section .custom-table th {

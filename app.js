@@ -3603,6 +3603,13 @@ function renderAdminCertificatesTable(certs) {
 }
 
 async function loadAdminPanel() {
+  const isCoordinatorView = currentUser && currentUser.role === 'coordinator';
+  const panelTitleEl = document.getElementById('admin-panel-title');
+  if (panelTitleEl) {
+    panelTitleEl.innerHTML = isCoordinatorView
+      ? '<i class="fas fa-user-check" style="color: #06b6d4;"></i> Panel de Coordinación'
+      : '<i class="fas fa-shield-alt" style="color: var(--accent-color);"></i> Panel de Administración';
+  }
   const btnResetAll = document.getElementById('btn-admin-reset-all-progress');
   if (btnResetAll) {
     btnResetAll.style.display = (currentUser && currentUser.id === 'admin') ? 'inline-flex' : 'none';
@@ -3737,7 +3744,7 @@ function renderAdminUsersTable(users) {
   };
 
   if (!users || users.length === 0) {
-    if (tbody) tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:20px;color:var(--text-secondary);">No se encontraron usuarios.</td></tr>';
+    if (tbody) tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;padding:20px;color:var(--text-secondary);">No se encontraron usuarios.</td></tr>';
     if (cardsList) cardsList.innerHTML = '<p style="color:var(--text-secondary);text-align:center;padding:20px;">No se encontraron usuarios.</p>';
     return;
   }
@@ -3817,51 +3824,71 @@ function renderAdminUsersTable(users) {
       cardActions = '<span style="color:var(--text-secondary);font-size:0.8rem;"><i class="fas fa-lock"></i> Super Admin protegido</span>';
     } else {
       const roleSelect = `
-        <select class="form-control" onclick="event.stopPropagation();" onchange="adminChangeUserRole('${user.id}', this.value, this)" style="padding:5px 8px;font-size:0.78rem;height:auto;width:124px;flex-shrink:0;">
+        <select class="form-control" onclick="event.stopPropagation();" onchange="adminChangeUserRole('${user.id}', this.value, this)" style="padding:4px 8px;font-size:0.75rem;height:auto;width:116px;flex-shrink:0;">
           <option value="student" ${user.role === 'student' ? 'selected' : ''}>Estudiante</option>
           <option value="instructor" ${user.role === 'instructor' ? 'selected' : ''}>Instructor</option>
           <option value="coordinator" ${user.role === 'coordinator' ? 'selected' : ''}>Coordinador</option>
           <option value="admin" ${user.role === 'admin' ? 'selected' : ''}>Administrador</option>
         </select>`;
-      const insCoursesBtn = user.role === 'instructor'
-        ? `<button type="button" class="btn btn-primary btn-sm" onclick="event.stopPropagation(); openAssignInstructorCoursesModal('${user.id}', event)" style="padding:5px 10px;font-size:0.78rem;white-space:nowrap;" title="Asignar cursos que imparte">
+      const courseActionBtn = user.role === 'instructor'
+        ? `<button type="button" class="btn btn-primary btn-sm" onclick="event.stopPropagation(); openAssignInstructorCoursesModal('${user.id}', event)" style="padding:4px 8px;font-size:0.74rem;white-space:nowrap;" title="Asignar cursos que imparte">
             <i class="fas fa-chalkboard"></i> Cursos
+          </button>`
+        : (user.role === 'student'
+          ? `<button type="button" class="btn btn-success btn-sm" onclick="event.stopPropagation(); openAssignCoursesModal('${user.id}', event)" style="padding:4px 8px;font-size:0.74rem;white-space:nowrap;" title="Asignar cursos al alumno">
+              <i class="fas fa-book-reader"></i> Cursos
+            </button>`
+          : '');
+      const blockBtn = user.role !== 'admin'
+        ? `<button type="button" class="btn ${isBlocked ? 'btn-secondary' : 'btn-danger btn-block-clean'} btn-sm" onclick="event.stopPropagation(); toggleStudentBlock('${user.id}', '${safeName}', ${isBlocked})" style="padding:4px 8px;font-size:0.74rem;${isBlocked ? 'color:#10b981;border-color:rgba(16,185,129,0.4);' : ''}" title="${isBlocked ? 'Reactivar acceso' : 'Bloquear acceso'}">
+            <i class="fas ${isBlocked ? 'fa-unlock' : 'fa-ban'}"></i>
           </button>`
         : '';
       actions = `
-        <div style="display:flex;align-items:center;justify-content:flex-end;gap:6px;">
-          ${insCoursesBtn}
+        <div style="display:flex;align-items:center;justify-content:flex-end;gap:5px;">
+          ${courseActionBtn}
           ${roleSelect}
-          <button type="button" class="btn btn-warning btn-sm" onclick="event.stopPropagation(); adminResetStudentProgress('${user.id}', '${safeName}')" style="padding:5px 10px;font-size:0.78rem;white-space:nowrap;" title="Reiniciar Avance para pruebas">
+          <button type="button" class="btn btn-warning btn-sm" onclick="event.stopPropagation(); adminResetStudentProgress('${user.id}', '${safeName}')" style="padding:4px 8px;font-size:0.74rem;white-space:nowrap;" title="Reiniciar Avance">
             <i class="fas fa-undo"></i> Avance
           </button>
+          ${blockBtn}
         </div>`;
       cardActions = `
         ${roleSelect}
-        ${insCoursesBtn}
+        ${courseActionBtn}
         <button type="button" class="btn btn-warning btn-sm" onclick="event.stopPropagation(); adminResetStudentProgress('${user.id}', '${safeName}')">
           <i class="fas fa-undo"></i> Avance
-        </button>`;
+        </button>
+        ${blockBtn}`;
     }
 
-    const editNameBtnHtml = (viewerIsCoordinator && user.role === 'student')
+    const editNameBtnHtml = !isProtected
       ? `<button type="button" class="btn-edit-inline" onclick="event.stopPropagation(); editStudentName('${user.id}', '${safeName}', event)" title="Corregir Nombre"><i class="fas fa-pen"></i></button>`
       : '';
+    const isBulkChecked = selectedBulkStudentIds.has(String(user.id)) ? 'checked' : '';
+    const bulkCheckboxHtml = user.role === 'student'
+      ? `<input type="checkbox" class="student-bulk-cb" data-student-id="${user.id}" ${isBulkChecked} onchange="toggleBulkStudentSelection('${user.id}', this.checked)" style="width:15px;height:15px;cursor:pointer;">`
+      : '';
+    const matChipHtml = user.matricula
+      ? `<span class="matricula-chip">${escapeChatHtml(user.matricula)}</span>`
+      : '<span style="color:var(--text-secondary);">—</span>';
 
     // ── Fila de tabla (desktop) ──
     rows += `
       <tr>
+        <td style="text-align:center;">${bulkCheckboxHtml}</td>
         <td>
-          <div style="display:flex;align-items:center;gap:8px;">
-            <strong style="color:var(--text-primary); font-size:0.92rem;">${name}</strong>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <strong style="color:var(--text-primary); font-size:0.88rem;">${name}</strong>
             ${editNameBtnHtml}
           </div>
         </td>
-        <td style="color:var(--text-secondary); font-size:0.86rem; white-space:nowrap;">${user.email || '—'}</td>
-        <td style="color:var(--text-secondary); font-size:0.86rem; white-space:nowrap;">${user.phone || '—'}</td>
+        <td style="white-space:nowrap;">${matChipHtml}</td>
+        <td style="color:var(--text-secondary); font-size:0.82rem; white-space:nowrap;">${user.email || '—'}</td>
+        <td style="color:var(--text-secondary); font-size:0.82rem; white-space:nowrap;">${user.phone || '—'}</td>
         <td style="white-space:nowrap;">${roleLabel}${blockedBadge}</td>
         <td>${taughtCoursesCellHtml}</td>
-        <td style="color:var(--text-secondary); font-size:0.84rem; white-space:nowrap;">${regDate}</td>
+        <td style="color:var(--text-secondary); font-size:0.8rem; white-space:nowrap;">${regDate}</td>
         <td style="text-align:right; white-space:nowrap;">${actions}</td>
       </tr>`;
 
@@ -4486,17 +4513,8 @@ function switchInstructorTab(tab) {
       DOM.insCoursesSection.style.display = 'block';
     }
   } else if (tab === 'students') {
-    const isAdminUser = currentUser && (currentUser.role === 'admin' || currentUser.id === 'admin');
-    if (!isAdminUser) {
-      switchInstructorTab('courses');
-      return;
-    }
-    if (DOM.btnInsStudentsTab) DOM.btnInsStudentsTab.classList.add('active');
-    if (DOM.insStudentsSection) {
-      DOM.insStudentsSection.classList.add('active');
-      DOM.insStudentsSection.style.display = 'block';
-    }
-    loadInstructorStudentsTable();
+    switchInstructorTab('courses');
+    return;
   } else if (tab === 'live') {
     if (DOM.btnInsLiveTab) DOM.btnInsLiveTab.classList.add('active');
     if (DOM.insLiveSection) {
