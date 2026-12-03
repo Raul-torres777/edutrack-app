@@ -665,6 +665,9 @@
           <button class="instructor-tab" id="btn-ins-homework-tab" onclick="switchInstructorTab('homework')">
             <i class="fas fa-tasks"></i> Tareas / Entregas
           </button>
+          <button class="instructor-tab" id="btn-ins-grades-tab" onclick="switchInstructorTab('grades')">
+            <i class="fas fa-graduation-cap"></i> Calificaciones
+          </button>
           <button class="instructor-tab" id="btn-ins-feedbacks-tab" onclick="switchInstructorTab('feedbacks')">
             <i class="fas fa-star"></i> Retroalimentación Magisterial
           </button>
@@ -913,6 +916,47 @@
               </form>
             </div>
           </div>
+        </div>
+
+        <!-- Sección 8: Concentrado de Calificaciones por Materia -->
+        <div id="ins-grades-section" class="instructor-section" style="display: none;">
+          <div class="section-header instructor-panel-header" style="margin-bottom: 20px; flex-wrap: wrap; gap: 12px;">
+            <div>
+              <h3>Calificaciones por Materia</h3>
+              <p style="color: var(--text-secondary); font-size: 0.9rem;">Concentrado de Tareas (60%), Examen Final (40%) y Promedio Final de tus alumnos.</p>
+            </div>
+            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+              <select id="ins-grades-course-select" class="form-control" onchange="renderInstructorGradesTable()" style="min-width: 210px; width: auto;"></select>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="exportInstructorGradesToExcel()" style="padding: 8px 14px;" title="Exportar calificaciones a Excel">
+                <i class="fas fa-file-excel" style="color: #10b981;"></i> Exportar Excel
+              </button>
+              <div class="search-bar-container">
+                <i class="fas fa-search search-icon"></i>
+                <input type="text" id="ins-grades-search" placeholder="Buscar alumno o matrícula..." oninput="renderInstructorGradesTable()">
+              </div>
+            </div>
+          </div>
+
+          <div class="instructor-table-desktop">
+            <div class="table-container">
+              <table class="custom-table">
+                <thead>
+                  <tr>
+                    <th>Matrícula</th>
+                    <th>Estudiante</th>
+                    <th>Tareas (60%)</th>
+                    <th>Examen Final (40%)</th>
+                    <th>Promedio Final</th>
+                    <th>Estado</th>
+                  </tr>
+                </thead>
+                <tbody id="ins-grades-table-body">
+                  <tr><td colspan="6" style="text-align: center; padding: 30px; color: var(--text-secondary);">Cargando calificaciones...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="instructor-cards-mobile" id="ins-grades-cards-mobile"></div>
         </div>
       </section>
 
@@ -1739,6 +1783,6 @@
   <canvas id="cert-canvas" style="display: none;" width="2000" height="1414"></canvas>
 
   <!-- Custom App Logic -->
-  <script type="module" src="app.js?v=2067"></script>
+  <script type="module" src="app.js?v=2068"></script>
 </body>
 </html>

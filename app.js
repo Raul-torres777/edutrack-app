@@ -4542,7 +4542,10 @@ function switchInstructorTab(tab) {
   if (DOM.btnInsFeedbacksTab) DOM.btnInsFeedbacksTab.classList.remove('active');
   const btnInsChatTab = document.getElementById('btn-ins-chat-tab');
   const insChatSection = document.getElementById('ins-chat-section');
+  const btnInsGradesTab = document.getElementById('btn-ins-grades-tab');
+  const insGradesSection = document.getElementById('ins-grades-section');
   if (btnInsChatTab) btnInsChatTab.classList.remove('active');
+  if (btnInsGradesTab) btnInsGradesTab.classList.remove('active');
 
   if (DOM.insCoursesSection) {
     DOM.insCoursesSection.classList.remove('active');
@@ -4571,6 +4574,10 @@ function switchInstructorTab(tab) {
   if (insChatSection) {
     insChatSection.classList.remove('active');
     insChatSection.style.display = 'none';
+  }
+  if (insGradesSection) {
+    insGradesSection.classList.remove('active');
+    insGradesSection.style.display = 'none';
   }
 
   if (tab === 'courses') {
@@ -4617,6 +4624,13 @@ function switchInstructorTab(tab) {
       insChatSection.style.display = 'block';
     }
     loadInstructorChatView();
+  } else if (tab === 'grades') {
+    if (btnInsGradesTab) btnInsGradesTab.classList.add('active');
+    if (insGradesSection) {
+      insGradesSection.classList.add('active');
+      insGradesSection.style.display = 'block';
+    }
+    loadInstructorGradesTab();
   }
 }
 
@@ -9135,5 +9149,227 @@ window.openChatFromQna = async function(courseId) {
 window.openStudentInInstructorChat = function(studentId) {
   if (studentId) activeInstructorChatStudentId = studentId;
   switchInstructorTab('chat');
+};
+
+// === INSTRUCTOR: CONCENTRADO DE CALIFICACIONES POR MATERIA ===
+let cachedInstructorGradesState = { courses: [], users: [], subs: [], quizRows: [] };
+
+async function loadInstructorGradesTab() {
+  const tbody = document.getElementById('ins-grades-table-body');
+  const selectEl = document.getElementById('ins-grades-course-select');
+  if (!tbody || !selectEl) return;
+
+  tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:30px;color:var(--text-secondary);"><i class="fas fa-spinner fa-spin"></i> Cargando calificaciones...</td></tr>';
+
+  try {
+    const [allCoursesList, allUsersList, allSubs, quizRes] = await Promise.all([
+      db.getCourses().catch(() => []),
+      db.getUsers().catch(() => []),
+      db.getHomeworkSubmissions().catch(() => []),
+      db.supabase ? db.supabase.from('quiz_results').select('*').then(r => r.data || []).catch(() => []) : Promise.resolve([])
+    ]);
+
+    const myCourses = (allCoursesList || []).filter(c => isOwnedByCurrentInstructor(c.instructor));
+    cachedInstructorGradesState = {
+      courses: myCourses,
+      users: allUsersList || [],
+      subs: allSubs || [],
+      quizRows: quizRes || []
+    };
+
+    const prevSelected = selectEl.value;
+    if (myCourses.length === 0) {
+      selectEl.innerHTML = '<option value="">Sin materias asignadas</option>';
+    } else {
+      selectEl.innerHTML = myCourses.map(c =>
+        `<option value="${c.id}">${escapeChatHtml(c.title)}</option>`
+      ).join('');
+      if (prevSelected && myCourses.some(c => c.id === prevSelected)) {
+        selectEl.value = prevSelected;
+      }
+    }
+
+    renderInstructorGradesTable();
+  } catch (err) {
+    console.error('Error al cargar calificaciones:', err);
+    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:25px;color:var(--danger-color);">Error al cargar calificaciones: ${escapeChatHtml(err.message)}</td></tr>`;
+  }
+}
+
+function getFilteredCourseGradesRows() {
+  const selectEl = document.getElementById('ins-grades-course-select');
+  const searchEl = document.getElementById('ins-grades-search');
+  const courseId = selectEl ? selectEl.value : '';
+  const q = searchEl ? searchEl.value.trim().toLowerCase() : '';
+  if (!courseId) return { course: null, rows: [] };
+
+  const { courses, users, subs, quizRows } = cachedInstructorGradesState;
+  const course = courses.find(c => c.id === courseId) || null;
+  const students = (users || []).filter(u => u.role === 'student').filter(u => {
+    const assigned = Array.isArray(u.assignedCourses) ? u.assignedCourses : [];
+    const hasSub = subs.some(s => s.course_id === courseId && s.user_id === u.id);
+    const hasQuiz = quizRows.some(qr => qr.course_id === courseId && qr.user_id === u.id);
+    return assigned.includes(courseId) || hasSub || hasQuiz;
+  });
+
+  const rows = students.map(st => {
+    const stSubs = subs.filter(s => s.course_id === courseId && s.user_id === st.id);
+    const stQuizRow = quizRows.find(qr => qr.course_id === courseId && qr.user_id === st.id);
+    const quizObj = stQuizRow ? { score: stQuizRow.score, passed: stQuizRow.passed, date: stQuizRow.date } : null;
+    const avgInfo = computeCourseFinalAverage(stSubs, quizObj);
+    return {
+      student: st,
+      name: st.fullName || st.username || 'Alumno',
+      matricula: st.matricula || '',
+      hwAvg: avgInfo ? avgInfo.hwAvg : null,
+      quizScore: avgInfo ? avgInfo.quizScore : null,
+      finalAvg: avgInfo ? avgInfo.finalAvg : null
+    };
+  }).filter(r => {
+    if (!q) return true;
+    return r.name.toLowerCase().includes(q) || r.matricula.toLowerCase().includes(q);
+  }).sort((a, b) => a.name.localeCompare(b.name, 'es'));
+
+  return { course, rows };
+}
+
+window.renderInstructorGradesTable = function() {
+  const tbody = document.getElementById('ins-grades-table-body');
+  const cardsMobile = document.getElementById('ins-grades-cards-mobile');
+  if (!tbody) return;
+
+  const { course, rows } = getFilteredCourseGradesRows();
+  if (!course) {
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:30px;color:var(--text-secondary);">No tienes materias asignadas aún.</td></tr>';
+    if (cardsMobile) cardsMobile.innerHTML = '<p style="color:var(--text-secondary);text-align:center;padding:20px;">No tienes materias asignadas aún.</p>';
+    return;
+  }
+
+  if (rows.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:30px;color:var(--text-secondary);">No hay alumnos inscritos o con calificaciones en esta materia.</td></tr>';
+    if (cardsMobile) cardsMobile.innerHTML = '<p style="color:var(--text-secondary);text-align:center;padding:20px;">Sin alumnos en esta materia.</p>';
+    return;
+  }
+
+  let tableHtml = '';
+  let mobileHtml = '';
+
+  rows.forEach(r => {
+    const hwText = r.hwAvg !== null ? `<strong>${r.hwAvg}</strong>/100` : '<span style="color:var(--text-secondary);">Pendiente</span>';
+    const quizText = r.quizScore !== null ? `<strong>${r.quizScore}</strong>/100` : '<span style="color:var(--text-secondary);">Pendiente</span>';
+    const isComplete = r.hwAvg !== null && r.quizScore !== null;
+    const finalText = r.finalAvg !== null ? `<strong>${r.finalAvg}</strong>/100` : '—';
+
+    let statusBadge = '<span class="badge" style="background:rgba(245,158,11,0.14);color:#d97706;border:1px solid rgba(245,158,11,0.3);">En curso</span>';
+    let finalColor = 'var(--text-primary)';
+    if (isComplete) {
+      if (r.finalAvg >= 70) {
+        statusBadge = '<span class="badge badge-success">Aprobado</span>';
+        finalColor = '#059669';
+      } else {
+        statusBadge = '<span class="badge" style="background:rgba(239,68,68,0.14);color:#dc2626;border:1px solid rgba(239,68,68,0.3);">Reprobado</span>';
+        finalColor = '#dc2626';
+      }
+    }
+
+    const matHtml = r.matricula ? `<span class="matricula-chip">${escapeChatHtml(r.matricula)}</span>` : '<span style="color:var(--text-secondary);">—</span>';
+
+    tableHtml += `
+      <tr>
+        <td style="white-space:nowrap;">${matHtml}</td>
+        <td><strong style="color:var(--text-primary);">${escapeChatHtml(r.name)}</strong></td>
+        <td>${hwText}</td>
+        <td>${quizText}</td>
+        <td style="font-size:1rem;color:${finalColor};">${finalText}</td>
+        <td>${statusBadge}</td>
+      </tr>
+    `;
+
+    mobileHtml += `
+      <div class="ins-student-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <div>
+            <strong>${escapeChatHtml(r.name)}</strong>
+            <div style="margin-top:3px;">${matHtml}</div>
+          </div>
+          ${statusBadge}
+        </div>
+        <div style="display:flex;justify-content:space-between;margin-top:10px;font-size:0.84rem;color:var(--text-secondary);">
+          <span>Tareas (60%): ${hwText}</span>
+          <span>Examen (40%): ${quizText}</span>
+        </div>
+        <div style="margin-top:6px;font-size:0.95rem;color:${finalColor};">
+          Promedio Final: ${finalText}
+        </div>
+      </div>
+    `;
+  });
+
+  tbody.innerHTML = tableHtml;
+  if (cardsMobile) cardsMobile.innerHTML = mobileHtml;
+};
+
+window.exportInstructorGradesToExcel = function() {
+  const { course, rows } = getFilteredCourseGradesRows();
+  if (!course || rows.length === 0) {
+    alert('No hay calificaciones para exportar en esta materia.');
+    return;
+  }
+
+  const rowsHtml = rows.map(r => {
+    const isComplete = r.hwAvg !== null && r.quizScore !== null;
+    const status = isComplete ? (r.finalAvg >= 70 ? 'Aprobado' : 'Reprobado') : 'En curso';
+    return `
+      <tr>
+        <td style="mso-number-format:'\\@';">${escapeChatHtml(r.matricula)}</td>
+        <td>${escapeChatHtml(r.name)}</td>
+        <td>${escapeChatHtml(course.title)}</td>
+        <td>${r.hwAvg !== null ? r.hwAvg : 'Pendiente'}</td>
+        <td>${r.quizScore !== null ? r.quizScore : 'Pendiente'}</td>
+        <td>${r.finalAvg !== null ? r.finalAvg : '—'}</td>
+        <td>${status}</td>
+      </tr>
+    `;
+  }).join('');
+
+  const html = `
+    <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
+      <head>
+        <meta charset="UTF-8">
+        <style>
+          table { border-collapse: collapse; font-family: Arial, sans-serif; font-size: 11pt; }
+          th { background-color: #1e293b; color: #ffffff; font-weight: bold; border: 1px solid #cbd5e1; padding: 6px 10px; text-align: left; }
+          td { border: 1px solid #cbd5e1; padding: 5px 10px; }
+        </style>
+      </head>
+      <body>
+        <table>
+          <thead>
+            <tr>
+              <th>Matrícula</th>
+              <th>Estudiante</th>
+              <th>Materia</th>
+              <th>Tareas (60%)</th>
+              <th>Examen Final (40%)</th>
+              <th>Promedio Final</th>
+              <th>Estado</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      </body>
+    </html>
+  `;
+
+  const blob = new Blob(['\uFEFF' + html], { type: 'application/vnd.ms-excel;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const slug = (course.title || 'materia').toLowerCase().replace(/[^a-z0-9]+/g, '_');
+  a.href = url;
+  a.download = `calificaciones_${slug}_${new Date().toISOString().slice(0, 10)}.xls`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
 };
 
