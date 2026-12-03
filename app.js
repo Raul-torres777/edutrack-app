@@ -2012,22 +2012,24 @@ async function loadStudentDashboard() {
             </button>
           </div>
         `;
+      } else if (progress.percent === 100) {
+        actionButtonsHtml = `
+          <div style="display: flex; gap: 8px;">
+            <button class="btn btn-primary" style="flex: 1; padding: 10px 12px; font-size: 0.85rem;" onclick="startQuiz('${course.id}')">
+              <i class="fas fa-clipboard-check"></i> Examen Final
+            </button>
+            <button class="btn btn-secondary" style="flex: 1; padding: 10px 12px; font-size: 0.85rem;" onclick="startCourse('${course.id}')">
+              <i class="fas fa-book-open"></i> Clases / Tareas
+            </button>
+          </div>
+        `;
       } else {
         let actionBtnText = 'Comenzar Curso';
-        let actionBtnClass = 'btn-primary';
-        let actionOnClick = `startCourse('${course.id}')`;
-        
         if (progress.percent > 0 && progress.percent < 100) {
           actionBtnText = 'Continuar Curso';
-          actionBtnClass = 'btn-primary';
-        } else if (progress.percent === 100) {
-          actionBtnText = 'Tomar Cuestionario';
-          actionBtnClass = 'btn-primary';
-          actionOnClick = `startQuiz('${course.id}')`;
         }
-        
         actionButtonsHtml = `
-          <button class="btn ${actionBtnClass} btn-block" onclick="${actionOnClick}">
+          <button class="btn btn-primary btn-block" onclick="startCourse('${course.id}')">
             ${actionBtnText}
           </button>
         `;
