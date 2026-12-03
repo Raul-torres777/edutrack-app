@@ -5992,42 +5992,36 @@ async function openStudentProfileModal() {
 
       let progressHtml = '';
 
-      courses.forEach(course => {
+      for (const course of courses) {
         let totalLessons = 0;
-        let completedLessons = 0;
-
-        course.modules.forEach(m => {
-          m.lessons.forEach(l => {
-            totalLessons++;
-            if (isLessonCompletedLocal(l.id)) {
-              completedLessons++;
-            }
-          });
-        });
-
-        const percent = totalLessons > 0 ? Math.round((completedLessons / totalLessons) * 100) : 0;
-        const isCert = userCertCourseIds.includes(course.id) || percent === 100;
+        course.modules.forEach(m => { totalLessons += (m.lessons || []).length; });
+        const progData = await db.getCourseProgress(course.id, currentUser.id).catch(() => ({ percent: 0, completedLessons: [] }));
+        const completedLessons = Array.isArray(progData.completedLessons) ? progData.completedLessons.length : 0;
+        const percent = typeof progData.percent === 'number'
+          ? progData.percent
+          : (totalLessons > 0 ? Math.round((completedLessons / totalLessons) * 100) : 0);
+        const isCert = userCertCourseIds.includes(course.id);
 
         progressHtml += `
-          <div style="background: rgba(255,255,255,0.02); border: 1px solid var(--border-color); border-radius: 8px; padding: 12px;">
+          <div style="background: var(--bg-tertiary); border: 1px solid var(--border-color); border-radius: 10px; padding: 12px;">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
               <strong style="color: var(--text-primary); font-size: 0.9rem;">${course.title}</strong>
-              <span class="badge ${isCert ? 'badge-success' : 'badge-primary'}" style="font-size: 0.75rem;">
+              <span class="badge ${isCert ? 'badge-success' : ''}" style="font-size: 0.75rem; ${!isCert ? 'background: rgba(59,130,246,0.12); color: var(--primary-color); border: 1px solid rgba(59,130,246,0.28);' : ''}">
                 ${isCert ? '¡Completado y Certificado!' : `${percent}% Completado`}
               </span>
             </div>
-            <div style="width: 100%; background: var(--bg-tertiary); height: 8px; border-radius: 4px; overflow: hidden; margin-bottom: 8px;">
-              <div style="width: ${percent}%; background: var(--accent-color); height: 100%; transition: width 0.3s ease;"></div>
+            <div style="width: 100%; background: var(--bg-primary); border: 1px solid var(--border-color); height: 8px; border-radius: 4px; overflow: hidden; margin-bottom: 8px;">
+              <div style="width: ${percent}%; background: var(--primary-color); height: 100%; transition: width 0.3s ease;"></div>
             </div>
             <div style="display: flex; justify-content: space-between; align-items: center;">
               <span style="font-size: 0.75rem; color: var(--text-secondary);">${completedLessons} de ${totalLessons} clases completadas</span>
-              <button class="btn btn-secondary btn-sm" onclick="closeAllModals(); startCourse('${course.id}')" style="padding: 3px 8px; font-size: 0.75rem;">
+              <button class="btn btn-secondary btn-sm" onclick="closeAllModals(); startCourse('${course.id}')" style="padding: 4px 10px; font-size: 0.75rem;">
                 <i class="fas fa-play"></i> Continuar
               </button>
             </div>
           </div>
         `;
-      });
+      }
 
       DOM.profileProgressList.innerHTML = progressHtml || '<p style="color: var(--text-secondary);">No tienes cursos en progreso.</p>';
     } catch (e) {
@@ -6048,8 +6042,8 @@ async function openStudentProfileModal() {
 
       if (!userCertificates || userCertificates.length === 0) {
         DOM.profileCertificatesList.innerHTML = `
-          <div style="text-align: center; color: var(--text-secondary); padding: 15px; background: rgba(255,255,255,0.01); border-radius: 8px;">
-            <i class="fas fa-award fa-2x" style="margin-bottom: 8px; color: var(--border-color);"></i>
+          <div style="text-align: center; color: var(--text-secondary); padding: 15px; background: var(--bg-tertiary); border: 1px solid var(--border-color); border-radius: 10px;">
+            <i class="fas fa-award fa-2x" style="margin-bottom: 8px; color: var(--text-secondary); opacity: 0.5;"></i>
             <p style="margin: 0; font-size: 0.85rem;">Aún no has completado un curso. ¡Finaliza un curso para obtener tu reconocimiento oficial!</p>
           </div>
         `;
@@ -6096,7 +6090,7 @@ async function openStudentProfileModal() {
               ? `<span class="badge" style="background:rgba(59,130,246,0.15);color:#60a5fa;border:1px solid rgba(59,130,246,0.35);">Requiere corrección</span>`
               : `<span class="badge" style="background:rgba(245,158,11,0.15);color:#f59e0b;border:1px solid rgba(245,158,11,0.3);">Pendiente</span>`);
           return `
-            <div style="background: rgba(255,255,255,0.03); border: 1px solid var(--border-color); border-radius: 10px; padding: 12px;">
+            <div style="background: var(--bg-tertiary); border: 1px solid var(--border-color); border-radius: 10px; padding: 12px;">
               <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;">
                 <div>
                   <strong style="color:var(--text-primary);font-size:0.9rem;">${sub.course_title || 'Curso'}</strong>

@@ -1362,14 +1362,14 @@
 
   <!-- MODAL: PERFIL DEL ESTUDIANTE (AVANCES Y RECONOCIMIENTOS) -->
   <div class="modal-overlay" id="modal-student-profile">
-    <div class="modal-card" style="max-width: 650px; width: 92%;">
+    <div class="modal-box" style="max-width: 650px; width: 92%;">
       <div class="modal-header">
-        <h3><i class="fas fa-user-circle"></i> Mi Perfil y Reconocimientos</h3>
+        <h3><i class="fas fa-user-circle" style="color: var(--primary-color);"></i> Mi Perfil y Reconocimientos</h3>
         <button class="modal-close-btn">&times;</button>
       </div>
       <div class="modal-body" style="padding: 20px;">
         <!-- Información General -->
-        <div style="background: rgba(255,255,255,0.03); border: 1px solid var(--border-color); border-radius: 10px; padding: 15px; margin-bottom: 20px; display: flex; align-items: center; gap: 15px;">
+        <div style="background: var(--bg-tertiary); border: 1px solid var(--border-color); border-radius: 10px; padding: 15px; margin-bottom: 20px; display: flex; align-items: center; gap: 15px;">
           <div class="avatar-circle" id="profile-avatar-large" style="width: 55px; height: 55px; font-size: 1.5rem; background: var(--primary-color);">U</div>
           <div>
             <h4 id="profile-full-name" style="margin: 0 0 4px 0; color: var(--text-primary); font-size: 1.1rem;">Nombre del Alumno</h4>
@@ -1414,7 +1414,7 @@
 
   <!-- MODAL: PROGRAMAR / EDITAR CLASE EN VIVO (ZOOM) -->
   <div class="modal-overlay" id="modal-live-session">
-    <div class="modal-card" style="max-width: 580px; width: 92%;">
+    <div class="modal-box" style="max-width: 580px; width: 92%;">
       <div class="modal-header">
         <h3 id="modal-live-session-title"><i class="fas fa-video" style="color: #2D8CFF;"></i> Programar Clase en Vivo</h3>
         <button class="modal-close-btn" id="btn-close-modal-live">&times;</button>
@@ -1783,6 +1783,6 @@
   <canvas id="cert-canvas" style="display: none;" width="2000" height="1414"></canvas>
 
   <!-- Custom App Logic -->
-  <script type="module" src="app.js?v=2070"></script>
+  <script type="module" src="app.js?v=2071"></script>
 </body>
 </html>
