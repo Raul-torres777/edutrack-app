@@ -1940,6 +1940,42 @@ async function submitCourseAssignment(evt) {
 }
 
 // ==================== FLUJO ESTUDIANTE ====================
+let cachedStudentHomeworkSubs = [];
+
+function getPendingHomeworkLessonsForCourse(course, subsList) {
+  if (!course || !Array.isArray(course.modules)) return [];
+  const pending = [];
+  course.modules.forEach((mod, mIdx) => {
+    (mod.lessons || []).forEach((les, lIdx) => {
+      if (les && les.requiresHomework) {
+        const hasSub = (subsList || []).some(s => s.course_id === course.id && s.lesson_id === les.id);
+        if (!hasSub) {
+          pending.push({
+            courseId: course.id,
+            courseTitle: course.title || 'Curso',
+            moduleIndex: mIdx,
+            lessonIndex: lIdx,
+            lesson: les
+          });
+        }
+      }
+    });
+  });
+  return pending;
+}
+
+window.openPendingHomeworkInPlayer = async function(courseId, moduleIndex, lessonIndex) {
+  await startCourse(courseId);
+  const mod = activeCourse && activeCourse.modules && activeCourse.modules[moduleIndex];
+  const les = mod && mod.lessons && mod.lessons[lessonIndex];
+  if (les) {
+    await selectLessonById(les.id, moduleIndex, lessonIndex);
+    const hwTabBtn = document.getElementById('player-tab-homework');
+    if (hwTabBtn && hwTabBtn.style.display !== 'none') {
+      hwTabBtn.click();
+    }
+  }
+};
 
 // Cargar catálogo de cursos en el Dashboard
 async function loadStudentDashboard() {
@@ -1956,7 +1992,11 @@ async function loadStudentDashboard() {
       setupAuthenticatedUI();
     }
 
-    const allCourses = await db.getCourses();
+    const [allCourses, studentSubs] = await Promise.all([
+      db.getCourses(),
+      db.getHomeworkSubmissions({ userId: currentUser.id }).catch(() => [])
+    ]);
+    cachedStudentHomeworkSubs = studentSubs || [];
     const assignedIds = currentUser.assignedCourses || [];
     renderStudentHomeworkNotificationBanner();
     
@@ -2035,6 +2075,14 @@ async function loadStudentDashboard() {
         `;
       }
       
+      const pendingHwList = getPendingHomeworkLessonsForCourse(course, cachedStudentHomeworkSubs);
+      const pendingHwNoticeHtml = pendingHwList.length > 0
+        ? `<div style="font-size:0.78rem;color:#d97706;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.28);padding:6px 10px;border-radius:8px;margin-bottom:10px;display:flex;align-items:center;gap:6px;">
+            <i class="fas fa-file-upload"></i>
+            <span><strong>${pendingHwList.length}</strong> ${pendingHwList.length === 1 ? 'tarea pendiente por subir' : 'tareas pendientes por subir'}</span>
+          </div>`
+        : '';
+
       const diffInfo = getCourseDifficultyInfo(course.difficulty);
       let lessonCount = 0;
       course.modules.forEach(m => lessonCount += m.lessons.length);
@@ -2065,6 +2113,7 @@ async function loadStudentDashboard() {
               </div>
             </div>
             
+            ${pendingHwNoticeHtml}
             ${actionButtonsHtml}
           </div>
         </div>
@@ -2108,8 +2157,11 @@ async function startCourse(courseId) {
     activeCourse = course;
     DOM.playerCourseTitle.textContent = course.title;
     
-    // Cargar progreso del curso
+    // Cargar progreso del curso y entregas del alumno
     await updatePlayerProgress();
+    if (currentUser) {
+      cachedStudentHomeworkSubs = await db.getHomeworkSubmissions({ userId: currentUser.id }).catch(() => cachedStudentHomeworkSubs || []);
+    }
     
     // Renderizar temario
     renderPlayerSyllabus();
@@ -2211,6 +2263,13 @@ function renderPlayerSyllabus() {
       }
       
       const itemClass = isLocked ? 'locked' : (isActive ? 'active' : '');
+      let hwBadgeHtml = '';
+      if (les.requiresHomework) {
+        const isHwDone = (cachedStudentHomeworkSubs || []).some(s => s.course_id === activeCourse.id && s.lesson_id === les.id);
+        hwBadgeHtml = isHwDone
+          ? `<span class="badge badge-success" style="font-size:0.65rem;padding:1px 6px;margin-left:6px;"><i class="fas fa-check"></i> Entregada</span>`
+          : `<span class="badge" style="font-size:0.65rem;padding:1px 6px;margin-left:6px;background:rgba(245,158,11,0.15);color:#d97706;border:1px solid rgba(245,158,11,0.3);"><i class="fas fa-upload"></i> Pendiente</span>`;
+      }
       
       html += `
         <div class="lesson-item ${itemClass}" data-lesson-id="${les.id}" onclick="selectLessonById('${les.id}', ${mIdx}, ${lIdx})">
@@ -2218,7 +2277,7 @@ function renderPlayerSyllabus() {
             ${checkboxContent}
           </div>
           <div class="lesson-info">
-            <div class="lesson-title-text">${les.title}</div>
+            <div class="lesson-title-text">${les.title}${hwBadgeHtml}</div>
             <div class="lesson-meta">
               <i class="far ${typeIcon}"></i>
               <span>${les.duration}</span>
@@ -4451,7 +4510,15 @@ async function loadInstructorDashboard() {
     } else {
       let coursesHtml = '';
       coursesToRender.forEach(course => {
-        const diffInfo = getCourseDifficultyInfo(course.difficulty);
+        const pendingHwList = getPendingHomeworkLessonsForCourse(course, cachedStudentHomeworkSubs);
+      const pendingHwNoticeHtml = pendingHwList.length > 0
+        ? `<div style="font-size:0.78rem;color:#d97706;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.28);padding:6px 10px;border-radius:8px;margin-bottom:10px;display:flex;align-items:center;gap:6px;">
+            <i class="fas fa-file-upload"></i>
+            <span><strong>${pendingHwList.length}</strong> ${pendingHwList.length === 1 ? 'tarea pendiente por subir' : 'tareas pendientes por subir'}</span>
+          </div>`
+        : '';
+
+      const diffInfo = getCourseDifficultyInfo(course.difficulty);
         let lessonCount = 0;
         course.modules.forEach(m => lessonCount += m.lessons.length);
         
@@ -7691,6 +7758,8 @@ async function submitLessonHomework() {
     });
 
     alert('¡Tarea enviada con éxito!');
+    cachedStudentHomeworkSubs = await db.getHomeworkSubmissions({ userId: currentUser.id }).catch(() => cachedStudentHomeworkSubs || []);
+    renderPlayerSyllabus();
     await loadLessonHomeworkState(activeCourse, activeLesson);
   } catch (err) {
     console.error('Error al enviar tarea:', err);
@@ -8148,8 +8217,42 @@ async function loadStudentHomeworkTab() {
       }
     }
 
+    const pendingAll = [];
+    assignedIds.forEach(cid => {
+      const c = courseMap[cid];
+      if (c) pendingAll.push(...getPendingHomeworkLessonsForCourse(c, subs || []));
+    });
+    const visiblePending = activeHomeworkCourseFilter === 'all'
+      ? pendingAll
+      : pendingAll.filter(p => p.courseId === activeHomeworkCourseFilter);
+
+    const pendingSectionHtml = visiblePending.length > 0
+      ? `
+        <section style="background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.3);border-radius:16px;padding:18px 20px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;flex-wrap:wrap;">
+            <h3 style="margin:0;font-size:1.05rem;color:#d97706;display:flex;align-items:center;gap:8px;">
+              <i class="fas fa-exclamation-circle"></i> Tareas Pendientes por Subir (${visiblePending.length})
+            </h3>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;">
+            ${visiblePending.map(item => `
+              <div style="background:var(--bg-secondary);border:1px solid var(--border-color);border-radius:10px;padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;">
+                <div style="min-width:0;">
+                  <div style="font-size:0.75rem;color:var(--text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeChatHtml(item.courseTitle)}</div>
+                  <strong style="font-size:0.88rem;color:var(--text-primary);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeChatHtml(item.lesson.title)}</strong>
+                </div>
+                <button type="button" class="btn btn-primary btn-sm" onclick="openPendingHomeworkInPlayer('${item.courseId}', ${item.moduleIndex}, ${item.lessonIndex})" style="white-space:nowrap;">
+                  <i class="fas fa-upload"></i> Subir ahora
+                </button>
+              </div>
+            `).join('')}
+          </div>
+        </section>
+      `
+      : '';
+
     if (groups.length === 0) {
-      grid.innerHTML = `
+      grid.innerHTML = pendingSectionHtml || `
         <div class="empty-state">
           <i class="fas fa-tasks"></i>
           <h3>Aún no tienes tareas enviadas</h3>
@@ -8163,7 +8266,7 @@ async function loadStudentHomeworkTab() {
       ? groups
       : groups.filter(g => g.cid === activeHomeworkCourseFilter);
 
-    grid.innerHTML = visibleGroups.map(group => {
+    grid.innerHTML = pendingSectionHtml + visibleGroups.map(group => {
       const { cid, courseTitle, courseSubs, avgInfo } = group;
       const isComplete = avgInfo && avgInfo.hwAvg !== null && avgInfo.quizScore !== null;
 
