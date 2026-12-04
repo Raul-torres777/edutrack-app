@@ -8420,42 +8420,8 @@ async function loadStudentHomeworkTab() {
       }
     }
 
-    const pendingAll = [];
-    assignedIds.forEach(cid => {
-      const c = courseMap[cid];
-      if (c) pendingAll.push(...getPendingHomeworkLessonsForCourse(c, subs || []));
-    });
-    const visiblePending = activeHomeworkCourseFilter === 'all'
-      ? pendingAll
-      : pendingAll.filter(p => p.courseId === activeHomeworkCourseFilter);
-
-    const pendingSectionHtml = visiblePending.length > 0
-      ? `
-        <section style="background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.3);border-radius:16px;padding:18px 20px;">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;flex-wrap:wrap;">
-            <h3 style="margin:0;font-size:1.05rem;color:#d97706;display:flex;align-items:center;gap:8px;">
-              <i class="fas fa-exclamation-circle"></i> Tareas Pendientes por Subir (${visiblePending.length})
-            </h3>
-          </div>
-          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;">
-            ${visiblePending.map(item => `
-              <div style="background:var(--bg-secondary);border:1px solid var(--border-color);border-radius:10px;padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;">
-                <div style="min-width:0;">
-                  <div style="font-size:0.75rem;color:var(--text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeChatHtml(item.courseTitle)}</div>
-                  <strong style="font-size:0.88rem;color:var(--text-primary);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeChatHtml(item.lesson.title)}</strong>
-                </div>
-                <button type="button" class="btn btn-primary btn-sm" onclick="openPendingHomeworkInPlayer('${item.courseId}', ${item.moduleIndex}, ${item.lessonIndex})" style="white-space:nowrap;">
-                  <i class="fas fa-upload"></i> Subir ahora
-                </button>
-              </div>
-            `).join('')}
-          </div>
-        </section>
-      `
-      : '';
-
     if (groups.length === 0) {
-      grid.innerHTML = pendingSectionHtml || `
+      grid.innerHTML = `
         <div class="empty-state">
           <i class="fas fa-tasks"></i>
           <h3>Aún no tienes actividades evaluables</h3>
@@ -8469,7 +8435,7 @@ async function loadStudentHomeworkTab() {
       ? groups
       : groups.filter(g => g.cid === activeHomeworkCourseFilter);
 
-    grid.innerHTML = pendingSectionHtml + visibleGroups.map(group => {
+    grid.innerHTML = visibleGroups.map(group => {
       const { cid, courseObj, courseTitle, hwRows, hasQuiz, quizRes } = group;
       const hwCount = hwRows.length;
       const hwPool = (hwCount > 0 && hasQuiz) ? 60 : (hwCount > 0 ? 100 : 0);
