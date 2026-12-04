@@ -811,6 +811,44 @@ export const db = {
           }
         }
       }
+
+      // Borrar también el historial de chat (1 a 1 e hilos) donde el alumno sea emisor o receptor
+      const chatFilters = courseId
+        ? [
+            `sender_id=eq.${encodeURIComponent(uid)}&course_id=eq.${encodeURIComponent(courseId)}`,
+            `receiver_id=eq.${encodeURIComponent(uid)}&course_id=eq.${encodeURIComponent(courseId)}`,
+            `sender_id=eq.${encodeURIComponent(uid)}&course_id=is.null`,
+            `receiver_id=eq.${encodeURIComponent(uid)}&course_id=is.null`
+          ]
+        : [
+            `sender_id=eq.${encodeURIComponent(uid)}`,
+            `receiver_id=eq.${encodeURIComponent(uid)}`
+          ];
+
+      for (const queryFilter of chatFilters) {
+        try {
+          const chatUrl = `${SUPABASE_URL}/rest/v1/chat_messages?${queryFilter}`;
+          const chatRes = await fetch(chatUrl, { method: 'DELETE', headers });
+          if (!chatRes.ok && chatRes.status !== 404) {
+            console.warn('[RESET] DELETE chat_messages no-OK:', await chatRes.text());
+          }
+        } catch (chatErr) {
+          console.warn('[RESET] Error fetch DELETE chat_messages:', chatErr);
+          try {
+            if (!courseId) {
+              await supabase.from('chat_messages').delete().eq('sender_id', uid);
+              await supabase.from('chat_messages').delete().eq('receiver_id', uid);
+            } else {
+              await supabase.from('chat_messages').delete().eq('sender_id', uid).eq('course_id', courseId);
+              await supabase.from('chat_messages').delete().eq('receiver_id', uid).eq('course_id', courseId);
+              await supabase.from('chat_messages').delete().eq('sender_id', uid).is('course_id', null);
+              await supabase.from('chat_messages').delete().eq('receiver_id', uid).is('course_id', null);
+            }
+          } catch (subChatErr) {
+            console.warn('[RESET] Fallback Supabase client chat_messages falló:', subChatErr);
+          }
+        }
+      }
     }
 
     // 3. Limpiar LocalStorage para todos los identificadores del usuario
@@ -843,13 +881,31 @@ export const db = {
               key.startsWith('edutrack_active_module_idx_') ||
               key.startsWith('edutrack_active_lesson_idx_') ||
               key.startsWith('edutrack_progress_') ||
-              key.startsWith('edutrack_feedbacks_')
+              key.startsWith('edutrack_feedbacks_') ||
+              key.startsWith('edutrack_seen_replies_') ||
+              key.startsWith('edutrack_seen_hw_fb_')
             ) {
               localStorage.removeItem(key);
             }
           }
         }
       }
+      // Limpiar caché local de chat para este alumno
+      try {
+        const chatLocal = localStorage.getItem('edutrack_chat_cache');
+        if (chatLocal) {
+          const chatList = JSON.parse(chatLocal);
+          if (Array.isArray(chatList)) {
+            const filteredChat = chatList.filter(m => {
+              const involvesUser = userIds.includes(m.sender_id) || userIds.includes(m.receiver_id);
+              if (!involvesUser) return true;
+              if (!courseId) return false;
+              return Boolean(m.course_id && m.course_id !== courseId);
+            });
+            localStorage.setItem('edutrack_chat_cache', JSON.stringify(filteredChat));
+          }
+        }
+      } catch (chatCacheErr) {}
       // Limpiar caché local de tareas entregadas
       try {
         const hwLocal = localStorage.getItem('edutrack_homework_cache');
@@ -872,6 +928,9 @@ export const db = {
           key.startsWith('edutrack_progress_') ||
           key.startsWith('edutrack_feedbacks_') ||
           key === 'edutrack_homework_cache' ||
+          key === 'edutrack_chat_cache' ||
+          key.startsWith('edutrack_seen_replies_') ||
+          key.startsWith('edutrack_seen_hw_fb_') ||
           key.startsWith('edutrack_video_time_') ||
           key.startsWith('edutrack_iframe_timer_')
         )) {
@@ -913,6 +972,20 @@ export const db = {
       }
     }
 
+    // Borrar todo el historial de chat globalmente
+    try {
+      const chatUrl = `${SUPABASE_URL}/rest/v1/chat_messages?id=neq.__none__`;
+      const chatRes = await fetch(chatUrl, { method: 'DELETE', headers });
+      console.log(`[RESET ALL] DELETE chat_messages: status ${chatRes.status}`);
+    } catch (chatErr) {
+      console.warn('[RESET ALL] Error al borrar chat_messages:', chatErr);
+      try {
+        await supabase.from('chat_messages').delete().neq('id', '__none__');
+      } catch (subChatErr) {
+        console.warn('[RESET ALL] Fallback chat_messages también falló:', subChatErr);
+      }
+    }
+
     // 2. Limpiar todo el progreso y feedbacks en localStorage
     try {
       for (let i = localStorage.length - 1; i >= 0; i--) {
@@ -921,6 +994,9 @@ export const db = {
           key.startsWith('edutrack_progress_') ||
           key.startsWith('edutrack_feedbacks_') ||
           key === 'edutrack_homework_cache' ||
+          key === 'edutrack_chat_cache' ||
+          key.startsWith('edutrack_seen_replies_') ||
+          key.startsWith('edutrack_seen_hw_fb_') ||
           key.startsWith('edutrack_video_time_') ||
           key.startsWith('edutrack_iframe_timer_') ||
           key.startsWith('edutrack_active_course_') ||
@@ -1262,6 +1338,8 @@ export const db = {
       await supabase.from('quiz_results').delete().eq('user_id', userId);
       await supabase.from('certificates').delete().eq('user_id', userId);
       await supabase.from('homework_submissions').delete().eq('user_id', userId);
+      await supabase.from('chat_messages').delete().eq('sender_id', userId);
+      await supabase.from('chat_messages').delete().eq('receiver_id', userId);
       
       // Limpiar caché local de progreso
       for (let i = localStorage.length - 1; i >= 0; i--) {

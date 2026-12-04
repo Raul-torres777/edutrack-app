@@ -1,4 +1,4 @@
-import { db } from './db.js?v=2067';
+import { db } from './db.js?v=2068';
 
 // Sistema de notificaciones Toast integrado (reemplaza alert() nativo del navegador)
 function showToast(message, type = null) {
@@ -4374,9 +4374,24 @@ window.confirmAdminResetProgress = async function() {
 
   try {
     await db.resetUserCourseProgress(userId, targetCourseId);
+    // Limpiar también los mensajes del alumno en la memoria activa del chat
+    if (Array.isArray(cachedChatMessages)) {
+      cachedChatMessages = cachedChatMessages.filter(m => {
+        const involvesStudent = m.sender_id === userId || m.receiver_id === userId;
+        if (!involvesStudent) return true;
+        if (!targetCourseId) return false;
+        return Boolean(m.course_id && m.course_id !== targetCourseId);
+      });
+    }
+    if (typeof updateChatBadges === 'function') updateChatBadges();
+    if (typeof renderInstructorChatContacts === 'function') renderInstructorChatContacts();
+    if (typeof renderInstructorChatMessages === 'function') renderInstructorChatMessages();
+    if (typeof renderStudentChatContacts === 'function') renderStudentChatContacts();
+    if (typeof renderStudentChatMessages === 'function') renderStudentChatMessages();
+
     if (modal) modal.classList.remove('active');
     pendingResetProgressState = null;
-    alert(`✅ El avance de "${userName}" en ${targetCourseTitle} ha sido reiniciado a 0%.`);
+    alert(`✅ El avance e historial de chat de "${userName}" en ${targetCourseTitle} han sido reiniciados.`);
   } catch (resetError) {
     console.error('[ADMIN RESET] ❌ Error durante el reset:', resetError);
     alert(`❌ Hubo un error al reiniciar el avance: ${resetError.message || resetError}`);
@@ -4434,8 +4449,14 @@ window.confirmAdminResetAllProgress = async function() {
   }
   try {
     await db.resetAllStudentsProgress();
+    cachedChatMessages = [];
+    if (typeof updateChatBadges === 'function') updateChatBadges();
+    if (typeof renderInstructorChatContacts === 'function') renderInstructorChatContacts();
+    if (typeof renderInstructorChatMessages === 'function') renderInstructorChatMessages();
+    if (typeof renderStudentChatContacts === 'function') renderStudentChatContacts();
+    if (typeof renderStudentChatMessages === 'function') renderStudentChatMessages();
     if (modal) modal.classList.remove('active');
-    alert('✅ Todo el avance de los estudiantes ha sido reiniciado a 0%.');
+    alert('✅ Todo el avance e historial de chat de los estudiantes han sido reiniciados.');
     if (activeCourse) {
       await loadPlayerCourseData(activeCourse.id);
     }
