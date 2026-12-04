@@ -2084,17 +2084,19 @@ async function loadStudentDashboard() {
         : '';
 
       const diffInfo = getCourseDifficultyInfo(course.difficulty);
+      const coverProps = getCourseHeaderRenderProps(course, 'linear-gradient(135deg, #6366f1 0%, #a855f7 100%)');
       let lessonCount = 0;
       course.modules.forEach(m => lessonCount += m.lessons.length);
       
       html += `
         <div class="course-card">
-          <div class="course-card-header" style="background: ${course.thumbnail || 'linear-gradient(135deg, #6366f1 0%, #a855f7 100%)'}">
+          <div class="${coverProps.headerClass}" style='${coverProps.headerStyle}'>
             <span class="course-card-tag">${course.category}</span>
             <span class="course-difficulty-badge ${diffInfo.className}"><i class="${diffInfo.icon}"></i> ${diffInfo.name}</span>
-            <h3>${course.title}</h3>
+            ${coverProps.hasCoverImage ? '' : `<h3>${course.title}</h3>`}
           </div>
           <div class="course-card-body">
+            ${coverProps.hasCoverImage ? `<h3 class="course-card-body-title">${course.title}</h3>` : ''}
             <p>${course.description}</p>
             
             <div class="course-meta">
@@ -4519,17 +4521,19 @@ async function loadInstructorDashboard() {
         : '';
 
       const diffInfo = getCourseDifficultyInfo(course.difficulty);
+      const coverProps = getCourseHeaderRenderProps(course, 'linear-gradient(135deg, #a18cd1 0%, #fbc2eb 100%)');
         let lessonCount = 0;
         course.modules.forEach(m => lessonCount += m.lessons.length);
         
         coursesHtml += `
           <div class="course-card">
-            <div class="course-card-header" style="background: ${course.thumbnail || 'linear-gradient(135deg, #a18cd1 0%, #fbc2eb 100%)'}">
+            <div class="${coverProps.headerClass}" style='${coverProps.headerStyle}'>
               <span class="course-card-tag">${course.category}</span>
               <span class="course-difficulty-badge ${diffInfo.className}"><i class="${diffInfo.icon}"></i> ${diffInfo.name}</span>
-              <h3>${course.title}</h3>
+              ${coverProps.hasCoverImage ? '' : `<h3>${course.title}</h3>`}
             </div>
             <div class="course-card-body">
+              ${coverProps.hasCoverImage ? `<h3 class="course-card-body-title">${course.title}</h3>` : ''}
               <p>${course.description}</p>
               <div class="course-meta">
                 <span style="color:${diffInfo.color}; font-weight:600;"><i class="${diffInfo.icon}"></i> ${diffInfo.name} ${diffInfo.isBeginner ? '(Libre)' : '(Asignado)'}</span>
@@ -5195,6 +5199,118 @@ async function populateCourseInstructorSelect(selectedName) {
   if (cleanSelected) sel.value = cleanSelected;
 }
 
+let editingCourseCoverImage = '';
+
+function isCourseImageThumbnail(val) {
+  if (!val || typeof val !== 'string') return false;
+  const trimmed = val.trim();
+  return trimmed.startsWith('data:image/') || trimmed.startsWith('http://') || trimmed.startsWith('https://') || trimmed.startsWith('blob:');
+}
+
+function getCourseHeaderRenderProps(course, fallbackGradient) {
+  const thumb = (course && course.thumbnail) ? String(course.thumbnail).trim() : '';
+  if (isCourseImageThumbnail(thumb)) {
+    const safeUrl = thumb.replace(/"/g, '%22').replace(/'/g, '%27');
+    return {
+      hasCoverImage: true,
+      headerClass: 'course-card-header has-cover-image',
+      headerStyle: `background-image: url("${safeUrl}");`
+    };
+  }
+  return {
+    hasCoverImage: false,
+    headerClass: 'course-card-header',
+    headerStyle: `background: ${thumb || fallbackGradient};`
+  };
+}
+
+function updateCourseCoverPreviewUI() {
+  const emptyBox = document.getElementById('edit-course-cover-empty');
+  const previewWrap = document.getElementById('edit-course-cover-preview-wrap');
+  const previewEl = document.getElementById('edit-course-cover-preview');
+  const themeSelect = DOM.editCourseTheme;
+
+  if (editingCourseCoverImage) {
+    if (emptyBox) emptyBox.style.display = 'none';
+    if (previewWrap) previewWrap.style.display = 'block';
+    if (previewEl) {
+      const safeUrl = editingCourseCoverImage.replace(/"/g, '%22').replace(/'/g, '%27');
+      previewEl.style.backgroundImage = `url("${safeUrl}")`;
+    }
+    if (themeSelect) {
+      themeSelect.style.opacity = '0.55';
+      themeSelect.title = 'Se está usando la imagen personalizada. Quita la imagen si prefieres usar un color.';
+    }
+  } else {
+    if (emptyBox) emptyBox.style.display = 'block';
+    if (previewWrap) previewWrap.style.display = 'none';
+    if (previewEl) previewEl.style.backgroundImage = 'none';
+    if (themeSelect) {
+      themeSelect.style.opacity = '1';
+      themeSelect.title = '';
+    }
+  }
+}
+
+function compressCourseCoverImage(file, maxWidth = 900, maxHeight = 500, quality = 0.84) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const img = new Image();
+      img.onload = () => {
+        let width = img.width;
+        let height = img.height;
+        if (width > maxWidth || height > maxHeight) {
+          const ratio = Math.min(maxWidth / width, maxHeight / height);
+          width = Math.round(width * ratio);
+          height = Math.round(height * ratio);
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, width, height);
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(img, 0, 0, width, height);
+        resolve(canvas.toDataURL('image/jpeg', quality));
+      };
+      img.onerror = () => reject(new Error('No se pudo procesar la imagen seleccionada.'));
+      img.src = e.target.result;
+    };
+    reader.onerror = () => reject(new Error('No se pudo leer el archivo de imagen.'));
+    reader.readAsDataURL(file);
+  });
+}
+
+window.handleCourseCoverUpload = async function(event) {
+  const input = event.target;
+  const file = input && input.files ? input.files[0] : null;
+  if (!file) return;
+  if (!file.type.startsWith('image/')) {
+    alert('Por favor selecciona un archivo de imagen válido (JPG, PNG o WebP).');
+    input.value = '';
+    return;
+  }
+  try {
+    editingCourseCoverImage = await compressCourseCoverImage(file);
+    updateCourseCoverPreviewUI();
+  } catch (err) {
+    console.error(err);
+    alert('Error al cargar la imagen de portada. Intenta con otra imagen.');
+  } finally {
+    input.value = '';
+  }
+};
+
+window.clearCourseCoverImage = function() {
+  editingCourseCoverImage = '';
+  const fileInput = document.getElementById('edit-course-cover-file');
+  if (fileInput) fileInput.value = '';
+  updateCourseCoverPreviewUI();
+};
+
 async function startNewCourseEditor() {
   await populateCategoriesDatalist();
   const defaultIns = currentUser ? (currentUser.fullName || currentUser.username) : 'Instructor Principal';
@@ -5216,6 +5332,8 @@ async function startNewCourseEditor() {
   selectDropdownCategory('Programación');
   DOM.editCourseDifficulty.value = 'Principiante';
   DOM.editCourseTheme.value = 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)';
+  editingCourseCoverImage = '';
+  updateCourseCoverPreviewUI();
   
   DOM.curriculumBuilderList.innerHTML = `
     <div class="empty-state">
@@ -5243,7 +5361,15 @@ async function loadCourseEditor(courseId) {
     selectDropdownCategory(editingCourse.category || 'Programación');
     
     DOM.editCourseDifficulty.value = editingCourse.difficulty;
-    DOM.editCourseTheme.value = editingCourse.thumbnail;
+    const defaultGrad = 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)';
+    if (isCourseImageThumbnail(editingCourse.thumbnail)) {
+      editingCourseCoverImage = editingCourse.thumbnail;
+      DOM.editCourseTheme.value = defaultGrad;
+    } else {
+      editingCourseCoverImage = '';
+      DOM.editCourseTheme.value = editingCourse.thumbnail || defaultGrad;
+    }
+    updateCourseCoverPreviewUI();
     
     renderEditorCurriculum();
     renderEditorQuiz();
@@ -5898,7 +6024,7 @@ async function saveCourseFromEditor() {
   editingCourse.instructor = instructor;
   editingCourse.category = category;
   editingCourse.difficulty = difficulty;
-  editingCourse.thumbnail = theme;
+  editingCourse.thumbnail = editingCourseCoverImage || (theme || 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)');
   editingCourse.formTitle = DOM.editCourseFormTitle ? DOM.editCourseFormTitle.value.trim() : 'Formulario de Evaluación y Comprensión';
   editingCourse.quiz = quizQuestions;
   

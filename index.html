@@ -19,7 +19,7 @@
   <link rel="apple-touch-icon" href="icon-192.png?v=2">
 
   <!-- Custom Styling -->
-  <link rel="stylesheet" href="style.css?v=31">
+  <link rel="stylesheet" href="style.css?v=32">
 </head>
 <body>
   <!-- Splash Screen de Inicio -->
@@ -1017,14 +1017,40 @@
                 </div>
               </div>
               <div class="form-group">
-                <label>Portada del Curso (Color Gradient)</label>
+                <label>Portada del Curso (Color o Imagen Alusiva)</label>
                 <select class="form-control" id="edit-course-theme">
-                  <option value="linear-gradient(135deg, #667eea 0%, #764ba2 100%)">Púrpura Profundo</option>
-                  <option value="linear-gradient(135deg, #ff9a9e 0%, #fecfef 100%)">Rosa Suave</option>
-                  <option value="linear-gradient(135deg, #130cb7 0%, #52e5e7 100%)">Azul Eléctrico</option>
-                  <option value="linear-gradient(135deg, #11998e 0%, #38ef7d 100%)">Verde Esmeralda</option>
-                  <option value="linear-gradient(135deg, #f857a6 0%, #ff5858 100%)">Rojo Fuego</option>
+                  <option value="linear-gradient(135deg, #667eea 0%, #764ba2 100%)">Color: Púrpura Profundo</option>
+                  <option value="linear-gradient(135deg, #ff9a9e 0%, #fecfef 100%)">Color: Rosa Suave</option>
+                  <option value="linear-gradient(135deg, #130cb7 0%, #52e5e7 100%)">Color: Azul Eléctrico</option>
+                  <option value="linear-gradient(135deg, #11998e 0%, #38ef7d 100%)">Color: Verde Esmeralda</option>
+                  <option value="linear-gradient(135deg, #f857a6 0%, #ff5858 100%)">Color: Rojo Fuego</option>
                 </select>
+                <div style="margin-top: 10px;">
+                  <input type="file" id="edit-course-cover-file" accept="image/*" style="display: none;" onchange="handleCourseCoverUpload(event)">
+                  <div id="edit-course-cover-empty" style="border: 1.5px dashed var(--border-color); border-radius: 12px; padding: 14px; text-align: center; background: rgba(99, 102, 241, 0.04);">
+                    <button type="button" class="btn btn-secondary" style="width: 100%; justify-content: center; gap: 8px;" onclick="document.getElementById('edit-course-cover-file').click()">
+                      <i class="fas fa-image"></i> Subir Imagen Personalizada
+                    </button>
+                    <small style="display: block; margin-top: 6px; color: var(--text-secondary); font-size: 0.76rem;">
+                      JPG, PNG o WebP. Se ajustará automáticamente al recuadro de la materia.
+                    </small>
+                  </div>
+                  <div id="edit-course-cover-preview-wrap" style="display: none; border: 1px solid var(--border-color); border-radius: 12px; overflow: hidden; background: var(--bg-primary);">
+                    <div id="edit-course-cover-preview" style="height: 145px; width: 100%; background-size: cover; background-position: center; background-repeat: no-repeat; position: relative;">
+                      <span style="position: absolute; bottom: 8px; right: 8px; background: rgba(15, 23, 42, 0.78); color: #fff; font-size: 0.72rem; font-weight: 600; padding: 3px 9px; border-radius: 20px;">
+                        <i class="fas fa-check-circle" style="color: #34d399;"></i> Portada activa
+                      </span>
+                    </div>
+                    <div style="display: flex; gap: 8px; padding: 10px;">
+                      <button type="button" class="btn btn-secondary" style="flex: 1; padding: 7px 10px; font-size: 0.8rem;" onclick="document.getElementById('edit-course-cover-file').click()">
+                        <i class="fas fa-sync-alt"></i> Cambiar imagen
+                      </button>
+                      <button type="button" class="btn btn-danger" style="padding: 7px 12px; font-size: 0.8rem;" onclick="clearCourseCoverImage()" title="Quitar imagen y volver a usar el color">
+                        <i class="fas fa-trash-alt"></i> Quitar
+                      </button>
+                    </div>
+                  </div>
+                </div>
               </div>
             </form>
           </div>
@@ -1783,6 +1809,6 @@
   <canvas id="cert-canvas" style="display: none;" width="2000" height="1414"></canvas>
 
   <!-- Custom App Logic -->
-  <script type="module" src="app.js?v=2071"></script>
+  <script type="module" src="app.js?v=2072"></script>
 </body>
 </html>
