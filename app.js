@@ -6074,6 +6074,7 @@ function closeAllModals() {
   pendingResetProgressState = null;
   pendingConfirmActionCallback = null;
   activeHomeworkFeedbackSubId = null;
+  activeAcademicForumFbId = null;
 }
 window.closeAllModals = closeAllModals;
 
@@ -8242,7 +8243,12 @@ async function loadStudentHomeworkTab() {
       }
 
       if (myFeedbacks.length === 0) {
-        qnaListEl.innerHTML = `<p style="grid-column:1/-1;color:var(--text-secondary);font-size:0.86rem;">Aún no has enviado dudas al finalizar tus clases.</p>`;
+        qnaListEl.innerHTML = `
+          <div style="background:var(--bg-secondary);border:1px dashed var(--border-color);border-radius:12px;padding:24px;text-align:center;color:var(--text-secondary);font-size:0.88rem;">
+            <i class="far fa-comments" style="font-size:1.6rem;margin-bottom:8px;display:block;opacity:0.65;"></i>
+            Aún no tienes dudas registradas en el foro académico. Usa el botón <strong>"Nueva Duda Académica"</strong> para consultar a tu instructor.
+          </div>
+        `;
       } else {
         const courseLookup = {};
         const lessonLookup = {};
@@ -8261,44 +8267,70 @@ async function loadStudentHomeworkTab() {
           }
         });
 
-        qnaListEl.innerHTML = myFeedbacks.map(fb => {
-          const cTitle = courseLookup[fb.course_id] || 'Curso';
-          const lTitle = lessonLookup[fb.lesson_id] || 'Clase';
-          const dateStr = fb.created_at ? new Date(fb.created_at).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
-          const followUps = threadByFb[fb.id] || [];
-          const threadHtml = followUps.length > 0
-            ? `<div class="qna-thread-box">
-                ${followUps.map(m => `
-                  <div class="qna-thread-msg ${m.sender_id === currentUser.id ? 'student' : 'instructor'}">
-                    <strong>${m.sender_id === currentUser.id ? 'Tú' : escapeChatHtml(m.sender_name || 'Instructor')}:</strong>
-                    ${escapeChatHtml(m.message)}
-                  </div>
-                `).join('')}
-              </div>`
-            : '';
+        const filteredMyFeedbacks = activeHomeworkCourseFilter === 'all'
+          ? myFeedbacks
+          : myFeedbacks.filter(fb => fb.course_id === activeHomeworkCourseFilter);
 
-          return `
-            <div style="background:var(--bg-secondary);border:1px solid var(--border-color);border-radius:12px;padding:15px;display:flex;flex-direction:column;gap:8px;">
-              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
-                <div>
-                  <strong style="color:var(--text-primary);font-size:0.94rem;">${escapeChatHtml(cTitle)}</strong>
-                  <div style="font-size:0.78rem;color:var(--text-secondary);">${escapeChatHtml(lTitle)} · ${dateStr}</div>
+        if (filteredMyFeedbacks.length === 0) {
+          qnaListEl.innerHTML = `<p style="color:var(--text-secondary);font-size:0.86rem;margin:0;">No hay dudas académicas registradas en esta materia.</p>`;
+        } else {
+          const fbByCourse = {};
+          const courseOrder = [];
+          filteredMyFeedbacks.forEach(fb => {
+            const cid = fb.course_id || 'general';
+            if (!fbByCourse[cid]) {
+              fbByCourse[cid] = [];
+              courseOrder.push(cid);
+            }
+            fbByCourse[cid].push(fb);
+          });
+
+          qnaListEl.innerHTML = courseOrder.map(cid => {
+            const cTitle = courseLookup[cid] || 'Materia';
+            const items = fbByCourse[cid];
+            const rowsHtml = items.map(fb => {
+              const lTitle = fb.lesson_id === 'general'
+                ? 'Consulta general de la materia'
+                : (lessonLookup[fb.lesson_id] || 'Clase');
+              const info = analyzeAcademicForumThread(fb, threadByFb[fb.id] || []);
+              const timeRangeStr = formatForumTimestampLine(fb.created_at, info.lastActivityAt);
+              const questionPreview = (fb.comments || fb.summary || '').trim();
+              const unreadPill = info.unreadCount > 0
+                ? `<span style="background:#ef4444;color:#fff;font-size:0.68rem;font-weight:800;padding:1px 7px;border-radius:999px;">${info.unreadCount} nuevo(s)</span>`
+                : '';
+
+              return `
+                <button type="button" class="uanl-forum-row" onclick="openAcademicForumModal('${fb.id}')">
+                  <div class="uanl-forum-row-left">
+                    <span class="uanl-forum-icon"><i class="far fa-comments"></i></span>
+                    <div class="uanl-forum-meta">
+                      <div class="uanl-forum-title">
+                        <span>Dudas académicas: ${escapeChatHtml(lTitle)}</span>
+                        ${unreadPill}
+                      </div>
+                      <div class="uanl-forum-sub">
+                        ${timeRangeStr}${questionPreview ? ` · "${escapeChatHtml(questionPreview)}"` : ''} · <i class="far fa-comment-dots" style="margin-left:4px;"></i> ${info.totalComments}
+                      </div>
+                    </div>
+                  </div>
+                  <span class="uanl-forum-status ${info.statusKey}">${info.statusLabel}</span>
+                </button>
+              `;
+            }).join('');
+
+            return `
+              <div class="uanl-forum-course-group">
+                <div class="uanl-forum-course-header">
+                  <i class="fas fa-graduation-cap" style="color:var(--primary-color);"></i>
+                  <span>${escapeChatHtml(cTitle)}</span>
                 </div>
-                <span class="badge ${fb.instructor_reply ? 'badge-success' : ''}" style="${!fb.instructor_reply ? 'background:rgba(245,158,11,0.15);color:#f59e0b;border:1px solid rgba(245,158,11,0.3);' : ''}">
-                  ${fb.instructor_reply ? 'Respondida' : 'En espera'}
-                </span>
+                <div class="uanl-forum-list-box">
+                  ${rowsHtml}
+                </div>
               </div>
-              <div style="font-size:0.84rem;color:var(--text-secondary);"><strong>Tu duda:</strong> ${escapeChatHtml(fb.comments || fb.summary || '—')}</div>
-              ${fb.instructor_reply ? `<div style="padding:8px 10px;border-radius:8px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.25);font-size:0.85rem;color:var(--text-primary);"><strong>Respuesta del Instructor:</strong><br>${escapeChatHtml(fb.instructor_reply)}</div>` : ''}
-              ${threadHtml}
-              <form class="qna-reply-form" onsubmit="sendQnaFollowup(event, '${fb.id}', '${fb.course_id || ''}')">
-                <input type="text" class="form-control" placeholder="Repreguntar sobre esta clase..." required>
-                <button type="submit" class="btn btn-primary btn-sm" title="Enviar repregunta"><i class="fas fa-paper-plane"></i></button>
-                <button type="button" class="btn btn-secondary btn-sm" title="Abrir chat directo con instructor" onclick="openChatFromQna('${fb.course_id || ''}')"><i class="fas fa-comments"></i></button>
-              </form>
-            </div>
-          `;
-        }).join('');
+            `;
+          }).join('');
+        }
       }
     }
 
@@ -8784,22 +8816,22 @@ async function loadInstructorFeedbacks() {
       const replyBlock = fb.instructor_reply
         ? `<div style="font-size:0.82rem;color:#34d399;margin-top:6px;padding:6px 10px;border-radius:6px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.25);"><strong>Tu respuesta:</strong> ${escapeChatHtml(fb.instructor_reply)}</div>`
         : '';
-      const followUps = threadByFb[fb.id] || [];
+      const forumInfo = analyzeAcademicForumThread(fb, threadByFb[fb.id] || []);
+      const followUps = forumInfo.visibleMsgs;
       const threadBlock = followUps.length > 0
-        ? `<div class="qna-thread-box" style="margin-top:6px;">
-            ${followUps.map(m => `
-              <div class="qna-thread-msg ${m.sender_id === fb.user_id ? 'student' : 'instructor'}">
-                <strong>${m.sender_id === fb.user_id ? escapeChatHtml(studentName) : 'Tú'}:</strong>
-                ${escapeChatHtml(m.message)}
-              </div>
-            `).join('')}
+        ? `<div style="margin-top:6px;font-size:0.78rem;color:var(--text-secondary);">
+            <i class="far fa-comments" style="color:var(--primary-color);"></i> ${followUps.length} mensaje(s) adicional(es) en el foro · Estado: <strong class="uanl-forum-status ${forumInfo.statusKey}" style="font-size:0.78rem;">${forumInfo.statusLabel}</strong>
           </div>`
         : '';
+      const unreadDot = forumInfo.unreadCount > 0
+        ? `<span style="background:#ef4444;color:#fff;font-size:0.68rem;font-weight:800;padding:0 6px;border-radius:999px;margin-left:4px;">${forumInfo.unreadCount}</span>`
+        : '';
       const replyBtn = `
-        <div style="display:inline-flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
-          <button type="button" class="btn ${fb.instructor_reply ? 'btn-secondary' : 'btn-primary'} btn-sm" onclick="replyLessonFeedbackHandler('${fb.id}', '${safeName}', '${safeReply}')"><i class="fas fa-reply"></i> ${fb.instructor_reply ? 'Editar' : 'Responder'}</button>
-          <button type="button" class="btn btn-secondary btn-sm" title="Responder en hilo" onclick="replyQnaFollowupInstructor('${fb.id}', '${fb.user_id}', '${safeName}', '${fb.course_id || ''}')"><i class="fas fa-comment-dots"></i> Hilo</button>
-          <button type="button" class="btn btn-secondary btn-sm" title="Abrir chat con alumno" onclick="openStudentInInstructorChat('${fb.user_id}')"><i class="fas fa-comments"></i></button>
+        <div style="display:inline-flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;align-items:center;">
+          <button type="button" class="btn ${(!fb.instructor_reply && forumInfo.statusKey === 'pendiente') ? 'btn-primary' : 'btn-secondary'} btn-sm" onclick="openAcademicForumModal('${fb.id}')" title="Abrir foro completo con el alumno">
+            <i class="far fa-comments"></i> Foro (${forumInfo.totalComments})${unreadDot}
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm" title="Abrir chat directo con alumno" onclick="openStudentInInstructorChat('${fb.user_id}')"><i class="fas fa-comment-alt"></i></button>
         </div>
       `;
 
@@ -9016,6 +9048,13 @@ async function startChatRealtime() {
           loadInstructorHomeworkSubmissions();
         }
         return;
+      }
+      if (activeAcademicForumFbId && newMsg.feedback_id === activeAcademicForumFbId) {
+        if (newMsg.receiver_id === currentUser.id && !newMsg.is_read) {
+          newMsg.is_read = true;
+          db.markThreadMessagesRead(newMsg.feedback_id, currentUser.id).catch(() => {});
+        }
+        renderAcademicForumModalContent();
       }
       const qnaEl = document.getElementById('student-qna-list');
       const insFbBody = document.getElementById('ins-feedbacks-table-body');
@@ -10150,5 +10189,567 @@ window.submitHomeworkFeedbackComment = async function(event) {
     if (btn) btn.disabled = false;
   }
 };
+
+// ==================== FOROS Y DUDAS ACADÉMICAS (ESTILO UANL) ====================
+const FORUM_STATUS_CLOSED = '__FORUM_CLOSED__';
+const FORUM_STATUS_REOPENED = '__FORUM_REOPENED__';
+
+let activeAcademicForumFbId = null;
+let activeAcademicForumSiblingFbs = [];
+let cachedAcademicForumCourses = [];
+let cachedAcademicForumUsers = [];
+
+function getForumRawMessages(fbId, msgPool = null) {
+  if (!fbId) return [];
+  const source = Array.isArray(msgPool) ? [...cachedChatMessages, ...msgPool] : cachedChatMessages;
+  const seen = new Set();
+  const list = [];
+  (source || []).forEach(m => {
+    if (m && m.feedback_id === fbId && m.id && !seen.has(m.id)) {
+      seen.add(m.id);
+      list.push(m);
+    }
+  });
+  return list.sort((a, b) => new Date(a.created_at || 0) - new Date(b.created_at || 0));
+}
+
+function analyzeAcademicForumThread(fb, msgPool = null) {
+  const rawMsgs = getForumRawMessages(fb ? fb.id : null, msgPool);
+  let isClosed = false;
+  rawMsgs.forEach(m => {
+    if (m.message === FORUM_STATUS_CLOSED) isClosed = true;
+    else if (m.message === FORUM_STATUS_REOPENED) isClosed = false;
+  });
+
+  const visibleMsgs = rawMsgs.filter(
+    m => m.message !== FORUM_STATUS_CLOSED && m.message !== FORUM_STATUS_REOPENED
+  );
+
+  const hasInstructorReply = Boolean(fb && (fb.instructor_reply || '').trim()) ||
+    visibleMsgs.some(m => m.sender_role === 'instructor' || m.sender_role === 'admin' || (fb && fb.user_id && m.sender_id !== fb.user_id));
+
+  const statusKey = isClosed ? 'terminado' : (hasInstructorAnswerOrStatus(hasInstructorReply));
+  const statusLabel = isClosed ? 'Terminado' : (hasInstructorReply ? 'Vigente' : 'En espera');
+  const unreadCount = currentUser
+    ? visibleMsgs.filter(m => m.receiver_id === currentUser.id && !m.is_read).length
+    : 0;
+  const totalComments = visibleMsgs.length + (fb && (fb.instructor_reply || '').trim() ? 1 : 0);
+  const lastMsg = rawMsgs.length > 0 ? rawMsgs[rawMsgs.length - 1] : null;
+  const lastActivityAt = (lastMsg && lastMsg.created_at) || (fb && (fb.replied_at || fb.created_at)) || null;
+
+  return {
+    isClosed,
+    visibleMsgs,
+    hasInstructorReply,
+    statusKey,
+    statusLabel,
+    unreadCount,
+    totalComments,
+    lastActivityAt
+  };
+}
+
+function hasInstructorAnswerOrStatus(hasReply) {
+  return hasReply ? 'vigente' : 'pendiente';
+}
+
+function formatForumTimestampLine(startIso, endIso) {
+  const fmt = (iso) => {
+    if (!iso) return '';
+    try {
+      const d = new Date(iso);
+      return d.toLocaleDateString('es-MX', { day: '2-digit', month: '2-digit', year: 'numeric' }) +
+        ' ' +
+        d.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
+    } catch {
+      return '';
+    }
+  };
+  const s = fmt(startIso);
+  const e = fmt(endIso);
+  if (s && e && s !== e) return `${s} - ${e}`;
+  return s || e || '';
+}
+
+window.closeAcademicForumModal = function() {
+  const modal = document.getElementById('modal-academic-forum');
+  if (modal) modal.classList.remove('active');
+  activeAcademicForumFbId = null;
+};
+
+window.openAcademicForumModal = async function(fbId) {
+  if (!currentUser || !fbId) return;
+  const modal = document.getElementById('modal-academic-forum');
+  const sidebar = document.getElementById('forum-modal-sidebar');
+  const detail = document.getElementById('forum-modal-detail');
+  if (!modal || !sidebar || !detail) return;
+
+  activeAcademicForumFbId = fbId;
+  modal.classList.add('active');
+  detail.innerHTML = `<div style="padding:40px;text-align:center;color:var(--text-secondary);"><i class="fas fa-spinner fa-spin"></i> Cargando foro académico...</div>`;
+
+  try {
+    const [allFeedbacks, allCourses, allUsers, threadMsgs] = await Promise.all([
+      db.getAllLessonFeedbacks(),
+      db.getCourses(),
+      db.getUsers().catch(() => []),
+      db.getChatMessages({ feedbackId: fbId }).catch(() => [])
+    ]);
+
+    cachedAcademicForumCourses = allCourses || [];
+    cachedAcademicForumUsers = allUsers || [];
+
+    (threadMsgs || []).forEach(m => {
+      if (!cachedChatMessages.some(existing => existing.id === m.id)) {
+        cachedChatMessages.push(m);
+      }
+    });
+
+    const targetFb = (allFeedbacks || []).find(f => f.id === fbId);
+    if (!targetFb) {
+      detail.innerHTML = `<div style="padding:30px;text-align:center;color:var(--text-secondary);">No se encontró el tema seleccionado.</div>`;
+      return;
+    }
+
+    activeAcademicForumSiblingFbs = (allFeedbacks || []).filter(
+      f => f.user_id === targetFb.user_id && f.course_id === targetFb.course_id && (f.comments || f.instructor_reply || f.summary)
+    );
+
+    if (currentUser.id === targetFb.user_id && targetFb.instructor_reply) {
+      markRepliesAsSeen(currentUser.id, [targetFb.id]);
+    }
+
+    if (cachedChatMessages.some(m => m.feedback_id === fbId && m.receiver_id === currentUser.id && !m.is_read)) {
+      cachedChatMessages.forEach(m => {
+        if (m.feedback_id === fbId && m.receiver_id === currentUser.id) m.is_read = true;
+      });
+      await db.markThreadMessagesRead(fbId, currentUser.id);
+    }
+
+    renderAcademicForumModalContent();
+
+    const subviewHw = document.getElementById('subview-student-homework');
+    if (subviewHw && subviewHw.style.display !== 'none') {
+      loadStudentHomeworkTab();
+    }
+    const insFbSec = document.getElementById('ins-feedbacks-section');
+    if (insFbSec && insFbSec.style.display !== 'none') {
+      loadInstructorFeedbacks();
+    }
+  } catch (err) {
+    console.error('Error abriendo foro académico:', err);
+    detail.innerHTML = `<div style="padding:30px;text-align:center;color:var(--danger-color);">Error al cargar el foro académico.</div>`;
+  }
+};
+
+window.selectAcademicForumSibling = async function(fbId) {
+  if (!fbId || fbId === activeAcademicForumFbId) return;
+  activeAcademicForumFbId = fbId;
+  try {
+    const msgs = await db.getChatMessages({ feedbackId: fbId }).catch(() => []);
+    (msgs || []).forEach(m => {
+      if (!cachedChatMessages.some(existing => existing.id === m.id)) {
+        cachedChatMessages.push(m);
+      }
+    });
+    const fb = activeAcademicForumSiblingFbs.find(f => f.id === fbId);
+    if (fb && currentUser && currentUser.id === fb.user_id && fb.instructor_reply) {
+      markRepliesAsSeen(currentUser.id, [fb.id]);
+    }
+    if (currentUser && cachedChatMessages.some(m => m.feedback_id === fbId && m.receiver_id === currentUser.id && !m.is_read)) {
+      cachedChatMessages.forEach(m => {
+        if (m.feedback_id === fbId && m.receiver_id === currentUser.id) m.is_read = true;
+      });
+      await db.markThreadMessagesRead(fbId, currentUser.id);
+    }
+  } catch {}
+  renderAcademicForumModalContent();
+};
+
+function resolveForumCourseAndLesson(fb) {
+  const course = (cachedAcademicForumCourses || []).find(c => c.id === (fb && fb.course_id));
+  const courseTitle = course ? course.title : 'Materia';
+  let lessonTitle = fb && fb.lesson_id === 'general' ? 'Consulta general de la materia' : 'Clase';
+  if (course && Array.isArray(course.modules) && fb && fb.lesson_id !== 'general') {
+    course.modules.forEach(m => {
+      (m.lessons || []).forEach(l => {
+        if (l.id === fb.lesson_id) lessonTitle = l.title;
+      });
+    });
+  }
+  const student = (cachedAcademicForumUsers || []).find(u => u.id === (fb && fb.user_id));
+  const studentName = student ? (student.fullName || student.username) : 'Estudiante';
+  const studentEmail = student ? (student.email || '') : '';
+  return { courseTitle, lessonTitle, studentName, studentEmail };
+}
+
+function renderAcademicForumModalContent() {
+  const sidebar = document.getElementById('forum-modal-sidebar');
+  const detail = document.getElementById('forum-modal-detail');
+  const courseTitleEl = document.getElementById('forum-modal-course-title');
+  const subtitleEl = document.getElementById('forum-modal-subtitle');
+  const headerActions = document.getElementById('forum-modal-header-actions');
+  if (!sidebar || !detail) return;
+
+  const fb = activeAcademicForumSiblingFbs.find(f => f.id === activeAcademicForumFbId);
+  if (!fb) return;
+
+  const isStaff = currentUser && (currentUser.role === 'instructor' || currentUser.role === 'admin' || currentUser.id === 'admin');
+  const meta = resolveForumCourseAndLesson(fb);
+  const info = analyzeAcademicForumThread(fb);
+
+  if (courseTitleEl) {
+    courseTitleEl.innerHTML = `<i class="fas fa-graduation-cap" style="color: var(--primary-color);"></i> ${escapeChatHtml(meta.courseTitle)}`;
+  }
+  if (subtitleEl) {
+    subtitleEl.textContent = isStaff
+      ? `Alumno: ${meta.studentName} · Foro de dudas académicas`
+      : 'Foro de dudas académicas y orientación del instructor';
+  }
+  if (headerActions) {
+    headerActions.innerHTML = info.isClosed
+      ? `<button type="button" class="btn btn-secondary btn-sm" onclick="toggleAcademicForumClosedState(false)" title="Volver a abrir este foro de dudas"><i class="fas fa-undo"></i> Reabrir Foro</button>`
+      : `<button type="button" class="btn btn-secondary btn-sm" onclick="toggleAcademicForumClosedState(true)" title="Marcar esta duda académica como resuelta / terminada"><i class="fas fa-check-double"></i> Marcar Terminado</button>`;
+  }
+
+  sidebar.innerHTML = activeAcademicForumSiblingFbs.map(item => {
+    const isActive = item.id === fb.id;
+    const itemMeta = resolveForumCourseAndLesson(item);
+    const itemInfo = analyzeAcademicForumThread(item);
+    const dateShort = item.created_at
+      ? new Date(item.created_at).toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' })
+      : '';
+    const snippet = (item.comments || item.summary || '').trim();
+    return `
+      <div class="uanl-fb-list-item ${isActive ? 'active' : ''}" onclick="selectAcademicForumSibling('${item.id}')">
+        <div style="color:var(--primary-color);font-size:1rem;padding-top:2px;"><i class="far fa-comments"></i></div>
+        <div style="min-width:0;flex:1;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+            <span style="font-size:0.71rem;color:var(--text-secondary);">${dateShort}</span>
+            <span class="uanl-forum-status ${itemInfo.statusKey}" style="font-size:0.7rem;">${itemInfo.statusLabel}</span>
+          </div>
+          <div style="font-size:0.84rem;font-weight:700;color:var(--text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;">${escapeChatHtml(itemMeta.lessonTitle)}</div>
+          <div style="font-size:0.77rem;color:var(--text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;">${escapeChatHtml(snippet || 'Consulta académica')}</div>
+          <div style="font-size:0.72rem;color:var(--text-secondary);margin-top:5px;">
+            <i class="far fa-comment-dots"></i> ${itemInfo.totalComments} respuesta(s)
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  const mainQuestion = (fb.comments || fb.summary || '—').trim();
+  const initialReplyHtml = (fb.instructor_reply || '').trim()
+    ? `
+      <div class="uanl-teacher-feedback-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
+          <strong style="font-size:0.86rem;display:inline-flex;align-items:center;gap:6px;color:#059669;">
+            <i class="fas fa-chalkboard-teacher"></i> Respuesta Principal del Instructor
+          </strong>
+          <span style="font-size:0.74rem;opacity:0.8;">${formatUanlDateTime(fb.replied_at || fb.created_at)}</span>
+        </div>
+        <div style="font-size:0.9rem;line-height:1.5;white-space:pre-wrap;">${escapeChatHtml(fb.instructor_reply)}</div>
+      </div>
+    `
+    : '';
+
+  const threadHtml = info.visibleMsgs.length === 0
+    ? ((fb.instructor_reply || '').trim()
+        ? ''
+        : `<div style="text-align:center;padding:16px 10px;color:var(--text-secondary);font-size:0.83rem;">Tu duda está en espera de respuesta del instructor. También puedes agregar más detalles abajo.</div>`)
+    : info.visibleMsgs.map(m => {
+        const mine = currentUser && m.sender_id === currentUser.id;
+        const senderStaff = m.sender_role === 'instructor' || m.sender_role === 'admin' || (fb.user_id && m.sender_id !== fb.user_id);
+        const roleTag = senderStaff
+          ? `<span style="font-size:0.68rem;padding:1px 6px;border-radius:8px;background:rgba(16,185,129,0.18);color:#10b981;font-weight:700;">Maestro</span>`
+          : `<span style="font-size:0.68rem;padding:1px 6px;border-radius:8px;background:rgba(59,130,246,0.18);color:#3b82f6;font-weight:700;">Alumno</span>`;
+        return `
+          <div class="uanl-fb-thread-msg ${mine ? 'mine' : 'theirs'}">
+            <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;font-size:0.75rem;">
+              <strong>${escapeChatHtml(m.sender_name || (senderStaff ? 'Maestro' : meta.studentName))}</strong>
+              ${roleTag}
+              <span style="margin-left:auto;color:var(--text-secondary);font-size:0.7rem;">${formatUanlDateTime(m.created_at)}</span>
+            </div>
+            <div style="white-space:pre-wrap;">${escapeChatHtml(m.message)}</div>
+          </div>
+        `;
+      }).join('');
+
+  const bottomComposerHtml = info.isClosed
+    ? `
+      <div class="uanl-fb-reply-bar" style="justify-content:space-between;flex-wrap:wrap;">
+        <span style="font-size:0.83rem;color:var(--text-secondary);"><i class="fas fa-lock" style="color:#ef4444;margin-right:6px;"></i>Este foro académico se encuentra marcado como <strong>Terminado</strong>.</span>
+        <button type="button" class="btn btn-primary btn-sm" onclick="toggleAcademicForumClosedState(false)">
+          <i class="fas fa-undo"></i> Reabrir para comentar
+        </button>
+      </div>
+    `
+    : `
+      <form class="uanl-fb-reply-bar" onsubmit="submitAcademicForumReply(event)">
+        <input type="text" id="academic-forum-reply-input" class="form-control" placeholder="${isStaff ? 'Escribir respuesta u orientación para el alumno...' : 'Escribir repregunta o comentario en este foro...'}" required style="flex:1;">
+        <button type="submit" class="btn btn-primary btn-sm" id="btn-send-academic-forum" style="white-space:nowrap;padding:9px 14px;">
+          <i class="fas fa-paper-plane"></i> Responder
+        </button>
+      </form>
+    `;
+
+  detail.innerHTML = `
+    <div class="uanl-fb-detail-scroll" id="academic-forum-detail-scroll">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;padding-bottom:10px;border-bottom:1px solid var(--border-color);">
+        <div>
+          <h4 style="margin:0 0 4px 0;font-size:1.02rem;color:var(--text-primary);">Dudas académicas: ${escapeChatHtml(meta.lessonTitle)}</h4>
+          <div style="font-size:0.77rem;color:var(--text-secondary);">${formatForumTimestampLine(fb.created_at, info.lastActivityAt)}</div>
+        </div>
+        <span class="uanl-forum-status ${info.statusKey}" style="font-size:0.86rem;">${info.statusLabel}</span>
+      </div>
+
+      <div class="uanl-student-doubt-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
+          <strong style="font-size:0.85rem;color:#2563eb;display:inline-flex;align-items:center;gap:6px;">
+            <i class="fas fa-user-graduate"></i> ${isStaff ? `Duda de ${escapeChatHtml(meta.studentName)}` : 'Tu Duda Académica'}
+          </strong>
+          <span style="font-size:0.74rem;opacity:0.8;">${formatUanlDateTime(fb.created_at)}</span>
+        </div>
+        <div style="font-size:0.92rem;line-height:1.5;white-space:pre-wrap;">${escapeChatHtml(mainQuestion)}</div>
+      </div>
+
+      ${initialReplyHtml}
+
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        ${threadHtml}
+      </div>
+    </div>
+    ${bottomComposerHtml}
+  `;
+
+  const scrollBox = document.getElementById('academic-forum-detail-scroll');
+  if (scrollBox) {
+    scrollBox.scrollTop = scrollBox.scrollHeight;
+  }
+}
+
+window.submitAcademicForumReply = async function(event) {
+  if (event) event.preventDefault();
+  if (!currentUser || !activeAcademicForumFbId) return;
+
+  const fb = activeAcademicForumSiblingFbs.find(f => f.id === activeAcademicForumFbId);
+  if (!fb) return;
+
+  const input = document.getElementById('academic-forum-reply-input');
+  const btn = document.getElementById('btn-send-academic-forum');
+  const text = input ? input.value.trim() : '';
+  if (!text) return;
+
+  const isStudentSender = currentUser.id === fb.user_id;
+  const meta = resolveForumCourseAndLesson(fb);
+  let receiverId = null;
+
+  if (isStudentSender) {
+    const existingStaffMsg = getForumRawMessages(fb.id).find(m => m.sender_id !== currentUser.id);
+    receiverId = existingStaffMsg ? existingStaffMsg.sender_id : await resolveDefaultInstructorId(fb.course_id);
+  } else {
+    receiverId = fb.user_id;
+  }
+
+  if (!receiverId) {
+    alert('No se encontró destinatario para enviar el mensaje en el foro.');
+    return;
+  }
+
+  if (btn) btn.disabled = true;
+  if (input) input.value = '';
+
+  try {
+    // Si el instructor responde por primera vez y instructor_reply estaba vacío, guardarlo también como respuesta oficial
+    if (!isStudentSender && !(fb.instructor_reply || '').trim()) {
+      await db.replyToLessonFeedback(fb.id, text);
+      fb.instructor_reply = text;
+      fb.replied_at = new Date().toISOString();
+      await notifyStudentAboutFeedbackReply(
+        { ...fb, studentEmail: meta.studentEmail, courseTitle: meta.courseTitle, lessonTitle: meta.lessonTitle },
+        text
+      );
+    } else {
+      const msg = await db.sendChatMessage({
+        senderId: currentUser.id,
+        senderName: currentUser.fullName || currentUser.username || 'Usuario',
+        senderRole: currentUser.role || (isStudentSender ? 'student' : 'instructor'),
+        receiverId,
+        courseId: fb.course_id || null,
+        feedbackId: fb.id,
+        message: text
+      });
+      if (!cachedChatMessages.some(existing => existing.id === msg.id)) {
+        cachedChatMessages.push(msg);
+      }
+      const pushTitle = isStudentSender
+        ? `💬 Nueva duda en foro (${meta.courseTitle})`
+        : `💬 Tu instructor respondió en el foro (${meta.courseTitle})`;
+      sendChatPushNotification(receiverId, pushTitle, `${currentUser.fullName || currentUser.username}: ${text}`);
+    }
+
+    renderAcademicForumModalContent();
+
+    const subviewHw = document.getElementById('subview-student-homework');
+    if (subviewHw && subviewHw.style.display !== 'none') {
+      loadStudentHomeworkTab();
+    }
+    const insFbSec = document.getElementById('ins-feedbacks-section');
+    if (insFbSec && insFbSec.style.display !== 'none') {
+      loadInstructorFeedbacks();
+    }
+  } catch (err) {
+    alert('Error al publicar en el foro: ' + (err.message || err));
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+};
+
+window.toggleAcademicForumClosedState = async function(shouldClose) {
+  if (!currentUser || !activeAcademicForumFbId) return;
+  const fb = activeAcademicForumSiblingFbs.find(f => f.id === activeAcademicForumFbId);
+  if (!fb) return;
+
+  const isStudentSender = currentUser.id === fb.user_id;
+  const receiverId = isStudentSender
+    ? (await resolveDefaultInstructorId(fb.course_id) || currentUser.id)
+    : fb.user_id;
+
+  try {
+    const marker = shouldClose ? FORUM_STATUS_CLOSED : FORUM_STATUS_REOPENED;
+    const msg = await db.sendChatMessage({
+      senderId: currentUser.id,
+      senderName: currentUser.fullName || currentUser.username || 'Usuario',
+      senderRole: currentUser.role || (isStudentSender ? 'student' : 'instructor'),
+      receiverId,
+      courseId: fb.course_id || null,
+      feedbackId: fb.id,
+      message: marker
+    });
+    if (!cachedChatMessages.some(existing => existing.id === msg.id)) {
+      cachedChatMessages.push(msg);
+    }
+    renderAcademicForumModalContent();
+
+    const subviewHw = document.getElementById('subview-student-homework');
+    if (subviewHw && subviewHw.style.display !== 'none') {
+      loadStudentHomeworkTab();
+    }
+    const insFbSec = document.getElementById('ins-feedbacks-section');
+    if (insFbSec && insFbSec.style.display !== 'none') {
+      loadInstructorFeedbacks();
+    }
+  } catch (err) {
+    alert('No se pudo actualizar el estado del foro: ' + (err.message || err));
+  }
+};
+
+// --- Crear Nueva Duda Académica desde el Foro ---
+let cachedNewDoubtCourses = [];
+
+window.closeNewAcademicDoubtModal = function() {
+  const modal = document.getElementById('modal-new-academic-doubt');
+  if (modal) modal.classList.remove('active');
+};
+
+window.openNewAcademicDoubtModal = async function() {
+  if (!currentUser) return;
+  const modal = document.getElementById('modal-new-academic-doubt');
+  const courseSelect = document.getElementById('new-doubt-course-select');
+  const textEl = document.getElementById('new-doubt-text');
+  if (!modal || !courseSelect) return;
+
+  try {
+    const allCourses = await db.getCourses();
+    const assignedIds = Array.isArray(currentUser.assignedCourses) ? currentUser.assignedCourses : [];
+    cachedNewDoubtCourses = (allCourses || []).filter(c => assignedIds.includes(c.id));
+
+    if (cachedNewDoubtCourses.length === 0) {
+      alert('Aún no tienes materias asignadas para abrir una duda académica.');
+      return;
+    }
+
+    courseSelect.innerHTML = cachedNewDoubtCourses
+      .map(c => `<option value="${c.id}">${escapeChatHtml(c.title)}</option>`)
+      .join('');
+
+    if (activeHomeworkCourseFilter && activeHomeworkCourseFilter !== 'all' && cachedNewDoubtCourses.some(c => c.id === activeHomeworkCourseFilter)) {
+      courseSelect.value = activeHomeworkCourseFilter;
+    }
+
+    window.populateNewDoubtLessons();
+    if (textEl) textEl.value = '';
+    modal.classList.add('active');
+    setTimeout(() => { if (textEl) textEl.focus(); }, 60);
+  } catch (err) {
+    alert('Error al cargar tus materias: ' + (err.message || err));
+  }
+};
+
+window.populateNewDoubtLessons = function() {
+  const courseSelect = document.getElementById('new-doubt-course-select');
+  const lessonSelect = document.getElementById('new-doubt-lesson-select');
+  if (!courseSelect || !lessonSelect) return;
+
+  const course = cachedNewDoubtCourses.find(c => c.id === courseSelect.value);
+  const opts = [`<option value="general">Consulta general de la materia</option>`];
+  if (course && Array.isArray(course.modules)) {
+    course.modules.forEach(mod => {
+      (mod.lessons || []).forEach(les => {
+        opts.push(`<option value="${les.id}">${escapeChatHtml(les.title || 'Clase')}</option>`);
+      });
+    });
+  }
+  lessonSelect.innerHTML = opts.join('');
+};
+
+window.submitNewAcademicDoubt = async function(event) {
+  if (event) event.preventDefault();
+  if (!currentUser) return;
+
+  const courseSelect = document.getElementById('new-doubt-course-select');
+  const lessonSelect = document.getElementById('new-doubt-lesson-select');
+  const textEl = document.getElementById('new-doubt-text');
+  const btn = document.getElementById('btn-submit-new-doubt');
+
+  const courseId = courseSelect ? courseSelect.value : '';
+  const lessonId = lessonSelect ? lessonSelect.value : 'general';
+  const text = textEl ? textEl.value.trim() : '';
+  if (!courseId || !text) return;
+
+  if (btn) btn.disabled = true;
+  try {
+    const savedRes = await db.saveLessonFeedback(
+      courseId,
+      lessonId,
+      currentUser.id,
+      5,
+      'Foro de Dudas Académicas',
+      text
+    );
+    const createdFb = Array.isArray(savedRes) ? savedRes[0] : savedRes;
+
+    const instructorId = await resolveDefaultInstructorId(courseId);
+    const courseObj = cachedNewDoubtCourses.find(c => c.id === courseId);
+    if (instructorId) {
+      sendChatPushNotification(
+        instructorId,
+        `💬 Nueva duda académica en ${courseObj ? courseObj.title : 'Foro'}`,
+        `${currentUser.fullName || currentUser.username}: ${text}`
+      );
+    }
+
+    window.closeNewAcademicDoubtModal();
+    await loadStudentHomeworkTab();
+    if (createdFb && createdFb.id) {
+      window.openAcademicForumModal(createdFb.id);
+    }
+  } catch (err) {
+    alert('Error al publicar tu duda: ' + (err.message || err));
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+};
+
 
 

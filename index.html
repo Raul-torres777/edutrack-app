@@ -19,7 +19,7 @@
   <link rel="apple-touch-icon" href="icon-192.png?v=2">
 
   <!-- Custom Styling -->
-  <link rel="stylesheet" href="style.css?v=33">
+  <link rel="stylesheet" href="style.css?v=34">
 </head>
 <body>
   <!-- Splash Screen de Inicio -->
@@ -241,11 +241,19 @@
           </div>
 
           <div id="student-qna-section" style="margin-top: 32px; padding-top: 24px; border-top: 1px solid var(--border-color);">
-            <h3 style="font-size: 1.1rem; margin-bottom: 14px; color: var(--text-primary); display: flex; align-items: center; gap: 8px;">
-              <i class="fas fa-comments" style="color: #60a5fa;"></i> Mis Dudas y Respuestas del Instructor
-            </h3>
-            <div id="student-qna-list" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px;">
-              <!-- Dinámico -->
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px;">
+              <div>
+                <h3 style="font-size: 1.15rem; margin: 0 0 4px 0; color: var(--text-primary); display: flex; align-items: center; gap: 8px;">
+                  <i class="fas fa-comments" style="color: var(--primary-color);"></i> Foros y Dudas Académicas
+                </h3>
+                <small style="color: var(--text-secondary); font-size: 0.82rem;">Haz clic en cualquier tema para ver la respuesta completa de tu instructor o continuar la conversación.</small>
+              </div>
+              <button type="button" class="btn btn-primary btn-sm" onclick="openNewAcademicDoubtModal()">
+                <i class="fas fa-plus-circle"></i> Nueva Duda Académica
+              </button>
+            </div>
+            <div id="student-qna-list" style="display: flex; flex-direction: column; gap: 22px;">
+              <!-- Dinámico: Agrupado por materia estilo UANL -->
             </div>
           </div>
         </div>
@@ -1830,10 +1838,68 @@
     </div>
   </div>
 
+  <!-- MODAL: FORO DE DUDAS ACADÉMICAS (ESTILO UANL) -->
+  <div class="modal-overlay" id="modal-academic-forum" style="z-index: 10050;" onclick="if(event.target === this) closeAcademicForumModal();">
+    <div class="modal-box uanl-feedback-modal-box">
+      <div class="modal-header" style="padding: 16px 22px; border-bottom: 1px solid var(--border-color); gap: 10px; flex-wrap: wrap;">
+        <div style="min-width: 0; flex: 1;">
+          <h3 id="forum-modal-course-title" style="margin: 0; font-size: 1.08rem; display: flex; align-items: center; gap: 8px;">
+            <i class="fas fa-graduation-cap" style="color: var(--primary-color);"></i> Foro de Dudas Académicas
+          </h3>
+          <small id="forum-modal-subtitle" style="color: var(--text-secondary); font-size: 0.78rem;">Selecciona una duda académica para leer y responder</small>
+        </div>
+        <div style="display: inline-flex; align-items: center; gap: 8px;">
+          <div id="forum-modal-header-actions"></div>
+          <button type="button" class="icon-btn" onclick="closeAcademicForumModal()" title="Cerrar"><i class="fas fa-times"></i></button>
+        </div>
+      </div>
+      <div class="uanl-feedback-modal-layout">
+        <aside class="uanl-feedback-sidebar" id="forum-modal-sidebar">
+          <!-- Dinámico -->
+        </aside>
+        <section class="uanl-feedback-detail" id="forum-modal-detail">
+          <!-- Dinámico -->
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CREAR NUEVA DUDA ACADÉMICA -->
+  <div class="modal-overlay" id="modal-new-academic-doubt" style="z-index: 10055;" onclick="if(event.target === this) closeNewAcademicDoubtModal();">
+    <div class="modal-box" style="max-width: 500px;">
+      <div class="modal-header">
+        <h3><i class="fas fa-comments" style="color: var(--primary-color);"></i> Nueva Duda Académica</h3>
+        <button type="button" class="icon-btn" onclick="closeNewAcademicDoubtModal()" title="Cerrar"><i class="fas fa-times"></i></button>
+      </div>
+      <form onsubmit="submitNewAcademicDoubt(event)">
+        <div class="modal-body">
+          <div class="form-group">
+            <label for="new-doubt-course-select"><strong>Materia / Unidad de Aprendizaje</strong></label>
+            <select id="new-doubt-course-select" class="form-control" required onchange="populateNewDoubtLessons()"></select>
+          </div>
+          <div class="form-group">
+            <label for="new-doubt-lesson-select"><strong>Clase o Etapa relacionada</strong></label>
+            <select id="new-doubt-lesson-select" class="form-control" required></select>
+          </div>
+          <div class="form-group" style="margin-bottom: 4px;">
+            <label for="new-doubt-text"><strong>Plantea tu duda para el instructor</strong></label>
+            <textarea id="new-doubt-text" class="form-control" rows="4" required placeholder="Describe tu pregunta con claridad para que tu maestro pueda orientarte..."></textarea>
+          </div>
+        </div>
+        <div class="modal-footer" style="display: flex; justify-content: flex-end; gap: 10px;">
+          <button type="button" class="btn btn-secondary" onclick="closeNewAcademicDoubtModal()">Cancelar</button>
+          <button type="submit" class="btn btn-primary" id="btn-submit-new-doubt">
+            <i class="fas fa-paper-plane"></i> Publicar en Foro
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- HTML5 Canvas Oculto para exportación del certificado en alta definición -->
   <canvas id="cert-canvas" style="display: none;" width="2000" height="1414"></canvas>
 
   <!-- Custom App Logic -->
-  <script type="module" src="app.js?v=2073"></script>
+  <script type="module" src="app.js?v=2074"></script>
 </body>
 </html>

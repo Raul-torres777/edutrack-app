@@ -4605,3 +4605,164 @@ body.light-theme .uanl-fb-thread-msg.theirs {
     max-height: 46vh;
   }
 }
+
+/* ==================== FOROS Y DUDAS ACADÉMICAS (ESTILO UANL) ==================== */
+.uanl-forum-course-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.uanl-forum-course-header {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  padding: 2px 4px;
+}
+
+.uanl-forum-list-box {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: var(--card-shadow);
+}
+
+.uanl-forum-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--border-color);
+  cursor: pointer;
+  transition: background 0.18s ease;
+  text-align: left;
+  width: 100%;
+  background: transparent;
+}
+
+.uanl-forum-row:last-child {
+  border-bottom: none;
+}
+
+.uanl-forum-row:nth-child(even) {
+  background: rgba(255, 255, 255, 0.015);
+}
+
+body.light-theme .uanl-forum-row:nth-child(even) {
+  background: #f8fafc;
+}
+
+.uanl-forum-row:hover {
+  background: rgba(99, 102, 241, 0.06);
+}
+
+body.light-theme .uanl-forum-row:hover {
+  background: #eff6ff;
+}
+
+.uanl-forum-row-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  flex: 1;
+}
+
+.uanl-forum-icon {
+  font-size: 1.25rem;
+  color: var(--text-secondary);
+  flex-shrink: 0;
+  width: 28px;
+  text-align: center;
+}
+
+.uanl-forum-row:hover .uanl-forum-icon {
+  color: var(--primary-color);
+}
+
+.uanl-forum-meta {
+  min-width: 0;
+  flex: 1;
+}
+
+.uanl-forum-title {
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-bottom: 3px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.uanl-forum-sub {
+  font-size: 0.79rem;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.uanl-forum-status {
+  font-size: 0.82rem;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.uanl-forum-status.vigente {
+  color: #16a34a;
+}
+
+body:not(.light-theme) .uanl-forum-status.vigente {
+  color: #34d399;
+}
+
+.uanl-forum-status.pendiente {
+  color: #d97706;
+}
+
+body:not(.light-theme) .uanl-forum-status.pendiente {
+  color: #fbbf24;
+}
+
+.uanl-forum-status.terminado {
+  color: #dc2626;
+}
+
+body:not(.light-theme) .uanl-forum-status.terminado {
+  color: #f87171;
+}
+
+.uanl-student-doubt-card {
+  padding: 13px 16px;
+  border-radius: 12px;
+  background: rgba(59, 130, 246, 0.08);
+  border: 1px solid rgba(59, 130, 246, 0.25);
+  color: var(--text-primary);
+}
+
+body.light-theme .uanl-student-doubt-card {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+  color: #0f172a;
+}
+
+@media (max-width: 600px) {
+  .uanl-forum-row {
+    padding: 12px 14px;
+    gap: 10px;
+  }
+  .uanl-forum-title {
+    font-size: 0.88rem;
+  }
+}
