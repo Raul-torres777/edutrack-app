@@ -1706,6 +1706,28 @@ export const db = {
     return !error;
   },
 
+  async markThreadMessagesRead(feedbackId, receiverId) {
+    if (!feedbackId || !receiverId) return false;
+    try {
+      const cached = JSON.parse(localStorage.getItem('edutrack_chat_cache') || '[]');
+      const updated = cached.map(m =>
+        (m.feedback_id === feedbackId && m.receiver_id === receiverId && !m.is_read)
+          ? { ...m, is_read: true }
+          : m
+      );
+      localStorage.setItem('edutrack_chat_cache', JSON.stringify(updated));
+    } catch (e) {}
+
+    const { error } = await supabase
+      .from('chat_messages')
+      .update({ is_read: true })
+      .eq('feedback_id', feedbackId)
+      .eq('receiver_id', receiverId)
+      .eq('is_read', false);
+    if (error) console.warn('Error marcando comentarios de tarea como leídos:', error);
+    return !error;
+  },
+
   subscribeToChatMessages(onInsert) {
     try {
       return supabase

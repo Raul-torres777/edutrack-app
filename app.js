@@ -1,4 +1,4 @@
-import { db } from './db.js?v=2066';
+import { db } from './db.js?v=2067';
 
 // Sistema de notificaciones Toast integrado (reemplaza alert() nativo del navegador)
 function showToast(message, type = null) {
@@ -6073,6 +6073,7 @@ function closeAllModals() {
   if (DOM.modalAnnouncement) DOM.modalAnnouncement.classList.remove('active');
   pendingResetProgressState = null;
   pendingConfirmActionCallback = null;
+  activeHomeworkFeedbackSubId = null;
 }
 window.closeAllModals = closeAllModals;
 
@@ -6203,7 +6204,10 @@ async function openStudentProfileModal() {
   if (profileHomeworkList) {
     profileHomeworkList.innerHTML = `<div style="color: var(--text-secondary); text-align: center; padding: 12px;"><i class="fas fa-spinner fa-spin"></i> Cargando tus tareas...</div>`;
     try {
-      const subs = await db.getHomeworkSubmissions({ userId: currentUser.id });
+      const [subs, profileChatMsgs] = await Promise.all([
+        db.getHomeworkSubmissions({ userId: currentUser.id }),
+        db.getChatMessages({ userId: currentUser.id }).catch(() => [])
+      ]);
       if (!subs || subs.length === 0) {
         profileHomeworkList.innerHTML = `<p style="color: var(--text-secondary); font-size: 0.88rem; text-align: center; padding: 10px;">Aún no has enviado tareas.</p>`;
       } else {
@@ -6215,6 +6219,8 @@ async function openStudentProfileModal() {
             : (sub.status === 'needs_revision'
               ? `<span class="badge" style="background:rgba(59,130,246,0.15);color:#60a5fa;border:1px solid rgba(59,130,246,0.35);">Requiere corrección</span>`
               : `<span class="badge" style="background:rgba(245,158,11,0.15);color:#f59e0b;border:1px solid rgba(245,158,11,0.3);">Pendiente</span>`);
+          const threadMsgs = getHomeworkThreadMessages(sub.id, profileChatMsgs);
+          const bubbleBtn = renderUanlFeedbackBubble(sub, threadMsgs, 'student');
           return `
             <div style="background: var(--bg-tertiary); border: 1px solid var(--border-color); border-radius: 10px; padding: 12px;">
               <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;">
@@ -6222,13 +6228,15 @@ async function openStudentProfileModal() {
                   <strong style="color:var(--text-primary);font-size:0.9rem;">${sub.course_title || 'Curso'}</strong>
                   <div style="font-size:0.78rem;color:var(--text-secondary);">${sub.lesson_title || ''} · ${dateStr}</div>
                 </div>
-                ${badge}
+                <div style="display:inline-flex;align-items:center;gap:8px;">
+                  ${bubbleBtn}
+                  ${badge}
+                </div>
               </div>
               <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
                 ${sub.pdf_url ? `<a href="${sub.pdf_url}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm"><i class="fas fa-file-pdf" style="color:#ef4444;"></i> PDF</a>` : ''}
                 ${sub.drive_url ? `<a href="${sub.drive_url}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm"><i class="fab fa-google-drive" style="color:#34d399;"></i> Drive</a>` : ''}
               </div>
-              ${sub.instructor_feedback ? `<div style="margin-top:8px;padding:8px 10px;border-radius:8px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.25);font-size:0.84rem;color:var(--text-primary);"><strong>Retroalimentación:</strong> ${sub.instructor_feedback}</div>` : ''}
             </div>
           `;
         }).join('');
@@ -7903,10 +7911,18 @@ async function loadInstructorHomeworkSubmissions() {
   tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:25px;color:var(--text-secondary);"><i class="fas fa-spinner fa-spin"></i> Cargando entregas...</td></tr>`;
 
   try {
-    const [allSubs, allCourses] = await Promise.all([
+    const [allSubs, allCourses, allChatMsgs] = await Promise.all([
       db.getHomeworkSubmissions(),
-      db.getCourses()
+      db.getCourses(),
+      db.getChatMessages().catch(() => [])
     ]);
+    if (Array.isArray(allChatMsgs) && allChatMsgs.length > 0) {
+      allChatMsgs.forEach(m => {
+        if (!cachedChatMessages.some(existing => existing.id === m.id)) {
+          cachedChatMessages.push(m);
+        }
+      });
+    }
 
     const myCourses = (allCourses || []).filter(c => isOwnedByCurrentInstructor(c.instructor));
     const myCourseIds = new Set(myCourses.map(c => c.id));
@@ -7953,9 +7969,13 @@ async function loadInstructorHomeworkSubmissions() {
           ? `<span class="badge" style="background:rgba(59,130,246,0.15);color:#60a5fa;border:1px solid rgba(59,130,246,0.35);">En revisión</span>${avgHtml}`
           : `<span class="badge" style="background:rgba(245,158,11,0.15);color:#f59e0b;border:1px solid rgba(245,158,11,0.3);">Pendiente</span>${avgHtml}`);
 
+      const hwThreadMsgs = getHomeworkThreadMessages(sub.id, allChatMsgs);
+      const hwBubbleBtn = renderUanlFeedbackBubble(sub, hwThreadMsgs, 'instructor');
+
       const actionBtns = `
-        <div style="display:inline-flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
-          ${sub.status !== 'graded' ? `<button type="button" class="btn btn-secondary btn-sm" onclick="reviewHomeworkHandler('${sub.id}', '${safeName}', '${safeFeedback}')" title="Enviar comentarios para que el alumno corrija antes de calificar"><i class="fas fa-comment-dots"></i> Comentar</button>` : ''}
+        <div style="display:inline-flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;align-items:center;">
+          ${hwBubbleBtn}
+          ${sub.status !== 'graded' ? `<button type="button" class="btn btn-secondary btn-sm" onclick="reviewHomeworkHandler('${sub.id}', '${safeName}', '${safeFeedback}')" title="Enviar comentarios para que el alumno corrija antes de calificar"><i class="fas fa-comment-dots"></i> Corregir</button>` : ''}
           <button type="button" class="btn btn-primary btn-sm" onclick="gradeHomeworkHandler('${sub.id}', '${safeName}', '${safeGrade}', '${safeFeedback}')">
             <i class="fas fa-check"></i> Calificar
           </button>
@@ -8306,20 +8326,51 @@ async function loadStudentHomeworkTab() {
       const courseSubs = (subs || []).filter(s => s.course_id === cid);
       const quizRes = quizResults ? quizResults[cid] : null;
       const avgInfo = computeCourseFinalAverage(courseSubs, quizRes);
-      if (courseSubs.length === 0 && !avgInfo) return null;
+      const courseObj = courseMap[cid];
 
-      // Ordenar tareas según el orden del temario del curso
-      const orderLookup = lessonOrderMap[cid] || {};
-      courseSubs.sort((a, b) => {
-        const oa = Object.prototype.hasOwnProperty.call(orderLookup, a.lesson_id) ? orderLookup[a.lesson_id] : 9999;
-        const ob = Object.prototype.hasOwnProperty.call(orderLookup, b.lesson_id) ? orderLookup[b.lesson_id] : 9999;
-        if (oa !== ob) return oa - ob;
-        return (a.lesson_title || '').localeCompare(b.lesson_title || '', 'es', { numeric: true });
+      // Reunir todos los elementos evaluables de la materia en orden del temario
+      const subByLessonId = {};
+      courseSubs.forEach(s => {
+        if (s.lesson_id) subByLessonId[s.lesson_id] = s;
       });
 
-      const courseObj = courseMap[cid];
+      const hwRows = [];
+      const seenLessonIds = new Set();
+      if (courseObj && Array.isArray(courseObj.modules)) {
+        courseObj.modules.forEach((mod, mIdx) => {
+          (mod.lessons || []).forEach((les, lIdx) => {
+            if (les && (les.requiresHomework || subByLessonId[les.id])) {
+              seenLessonIds.add(les.id);
+              hwRows.push({
+                lessonId: les.id,
+                title: les.title || 'Evidencia de aprendizaje',
+                moduleIndex: mIdx,
+                lessonIndex: lIdx,
+                sub: subByLessonId[les.id] || null
+              });
+            }
+          });
+        });
+      }
+
+      // Agregar cualquier entrega histórica cuyo lesson_id ya no esté en el temario actual
+      courseSubs.forEach(s => {
+        if (!s.lesson_id || !seenLessonIds.has(s.lesson_id)) {
+          hwRows.push({
+            lessonId: s.lesson_id || s.id,
+            title: s.lesson_title || 'Evidencia entregada',
+            moduleIndex: null,
+            lessonIndex: null,
+            sub: s
+          });
+        }
+      });
+
+      const hasQuiz = Boolean((courseObj && Array.isArray(courseObj.quiz) && courseObj.quiz.length > 0) || quizRes);
+      if (hwRows.length === 0 && !hasQuiz && !avgInfo) return null;
+
       const courseTitle = (courseObj && courseObj.title) || (courseSubs[0] && courseSubs[0].course_title) || 'Materia';
-      return { cid, courseTitle, courseSubs, avgInfo };
+      return { cid, courseObj, courseTitle, courseSubs, hwRows, hasQuiz, quizRes, avgInfo };
     }).filter(Boolean);
 
     if (filtersBox) {
@@ -8375,8 +8426,8 @@ async function loadStudentHomeworkTab() {
       grid.innerHTML = pendingSectionHtml || `
         <div class="empty-state">
           <i class="fas fa-tasks"></i>
-          <h3>Aún no tienes tareas enviadas</h3>
-          <p>Cuando entregues una tarea en alguna de tus clases, aquí aparecerá tu calificación final por materia y la retroalimentación de tu instructor.</p>
+          <h3>Aún no tienes actividades evaluables</h3>
+          <p>Cuando tengas tareas o evaluaciones asignadas en tus materias, aquí verás tu tabla de calificaciones y retroalimentación estilo kárdex.</p>
         </div>
       `;
       return;
@@ -8387,72 +8438,152 @@ async function loadStudentHomeworkTab() {
       : groups.filter(g => g.cid === activeHomeworkCourseFilter);
 
     grid.innerHTML = pendingSectionHtml + visibleGroups.map(group => {
-      const { cid, courseTitle, courseSubs, avgInfo } = group;
-      const isComplete = avgInfo && avgInfo.hwAvg !== null && avgInfo.quizScore !== null;
+      const { cid, courseObj, courseTitle, hwRows, hasQuiz, quizRes } = group;
+      const hwCount = hwRows.length;
+      const hwPool = (hwCount > 0 && hasQuiz) ? 60 : (hwCount > 0 ? 100 : 0);
+      const quizWeight = (hasQuiz && hwCount > 0) ? 40 : (hasQuiz ? 100 : 0);
+      const baseHwValor = hwCount > 0 ? +(hwPool / hwCount).toFixed(2) : 0;
 
-      const gradeHeaderHtml = avgInfo
-        ? `
-          <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
-            <div style="font-size:1.35rem;font-weight:800;color:#34d399;">
-              ${avgInfo.finalAvg}<span style="font-size:0.82rem;color:var(--text-secondary);font-weight:500;">/100</span>
-            </div>
-            <div style="font-size:0.78rem;color:var(--text-secondary);">
-              Tareas (60%): <strong>${avgInfo.hwAvg !== null ? avgInfo.hwAvg + '/100' : 'Pendiente'}</strong> ·
-              Quiz (40%): <strong>${avgInfo.quizScore !== null ? avgInfo.quizScore + '/100' : 'Pendiente'}</strong>
-            </div>
-            <span class="badge ${isComplete ? 'badge-success' : ''}" style="${!isComplete ? 'background:rgba(255,255,255,0.08);color:var(--text-secondary);border:1px solid var(--border-color);' : ''}">
-              ${isComplete ? 'Final' : 'Parcial'}
-            </span>
-          </div>
-        `
-        : `<span style="font-size:0.82rem;color:var(--text-secondary);">Sin calificaciones aún</span>`;
+      let totalPuntos = 0;
 
-      const cardsHtml = courseSubs.length === 0
-        ? `<p style="color:var(--text-secondary);font-size:0.86rem;margin:0;">Aún no has entregado tareas en esta materia.</p>`
-        : `
-          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px;">
-            ${courseSubs.map(sub => {
-              const dateStr = sub.submitted_at ? new Date(sub.submitted_at).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
-              const isGraded = sub.status === 'graded' && sub.grade;
-              const badge = isGraded
-                ? `<span class="badge badge-success">Calificación: ${sub.grade}/100</span>`
-                : (sub.status === 'needs_revision'
-                  ? `<span class="badge" style="background:rgba(59,130,246,0.15);color:#60a5fa;border:1px solid rgba(59,130,246,0.35);">Requiere corrección</span>`
-                  : `<span class="badge" style="background:rgba(245,158,11,0.15);color:#f59e0b;border:1px solid rgba(245,158,11,0.3);">Pendiente</span>`);
+      const hwTableRowsHtml = hwRows.map((row, idx) => {
+        const rowValor = (idx === hwCount - 1)
+          ? +(hwPool - baseHwValor * (hwCount - 1)).toFixed(2)
+          : baseHwValor;
+        const sub = row.sub;
 
-              return `
-                <div style="background:rgba(255,255,255,0.02);border:1px solid var(--border-color);border-radius:12px;padding:15px;display:flex;flex-direction:column;gap:8px;">
-                  <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;">
-                    <div>
-                      <strong style="color:var(--text-primary);font-size:0.95rem;">${sub.lesson_title || 'Clase'}</strong>
-                      <div style="font-size:0.78rem;color:var(--text-secondary);margin-top:2px;">${dateStr}</div>
-                    </div>
-                    ${badge}
+        if (!sub) {
+          const uploadBtn = (row.moduleIndex !== null && row.lessonIndex !== null)
+            ? `<button type="button" class="btn btn-primary btn-sm" style="padding:3px 9px;font-size:0.74rem;margin-left:8px;" onclick="openPendingHomeworkInPlayer('${cid}', ${row.moduleIndex}, ${row.lessonIndex})"><i class="fas fa-upload"></i> Subir</button>`
+            : '';
+          return `
+            <tr>
+              <td class="col-center" style="width:52px;color:var(--text-secondary);"><i class="fas fa-file-alt"></i></td>
+              <td>
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                  <div>
+                    <strong style="font-weight:600;">${escapeChatHtml(row.title)}</strong>
+                    <div style="font-size:0.75rem;color:var(--text-secondary);">Sin entregar aún</div>
                   </div>
-                  ${sub.notes ? `<div style="font-size:0.82rem;color:var(--text-secondary);font-style:italic;">Tu comentario: "${sub.notes}"</div>` : ''}
-                  ${sub.instructor_feedback ? `<div style="padding:8px 10px;border-radius:8px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.25);font-size:0.84rem;color:var(--text-primary);"><strong>Retroalimentación:</strong><br>${sub.instructor_feedback}</div>` : ''}
-                  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;padding-top:4px;">
-                    ${sub.pdf_url ? `<a href="${sub.pdf_url}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm"><i class="fas fa-file-pdf" style="color:#ef4444;"></i> Ver PDF</a>` : ''}
-                    ${sub.drive_url ? `<a href="${sub.drive_url}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm"><i class="fab fa-google-drive" style="color:#34d399;"></i> Ver Drive</a>` : ''}
-                  </div>
+                  ${uploadBtn}
                 </div>
-              `;
-            }).join('')}
-          </div>
+              </td>
+              <td class="col-center" style="width:68px;"></td>
+              <td class="col-center" style="width:105px;color:var(--text-secondary);">-</td>
+              <td class="col-center" style="width:80px;">${formatEvalNum(rowValor)}</td>
+              <td class="col-center" style="width:85px;color:var(--text-secondary);">0</td>
+            </tr>
+          `;
+        }
+
+        const dateStr = sub.submitted_at
+          ? new Date(sub.submitted_at).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' })
+          : '';
+        const isGraded = sub.status === 'graded' && sub.grade !== undefined && sub.grade !== null && String(sub.grade).trim() !== '';
+        const gradeNum = isGraded ? parseNumericGrade(sub.grade) : null;
+        const puntos = gradeNum !== null ? +((gradeNum / 100) * rowValor).toFixed(2) : 0;
+        if (gradeNum !== null) totalPuntos += puntos;
+
+        const calificacionHtml = gradeNum !== null
+          ? `<strong style="font-size:0.95rem;">${formatEvalNum(gradeNum)}</strong>`
+          : (sub.status === 'needs_revision'
+            ? `<span class="badge" style="background:rgba(59,130,246,0.15);color:#60a5fa;border:1px solid rgba(59,130,246,0.35);font-size:0.73rem;">Corregir</span>`
+            : `<span class="badge" style="background:rgba(245,158,11,0.15);color:#d97706;border:1px solid rgba(245,158,11,0.3);font-size:0.73rem;">En revisión</span>`);
+
+        const threadMsgs = getHomeworkThreadMessages(sub.id, chatMsgs);
+        const bubbleHtml = renderUanlFeedbackBubble(sub, threadMsgs, 'student');
+
+        const miniActions = [
+          sub.pdf_url ? `<a href="${sub.pdf_url}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm" style="padding:2px 8px;font-size:0.73rem;"><i class="fas fa-file-pdf" style="color:#ef4444;"></i> PDF</a>` : '',
+          sub.drive_url ? `<a href="${sub.drive_url}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm" style="padding:2px 8px;font-size:0.73rem;"><i class="fab fa-google-drive" style="color:#34d399;"></i> Drive</a>` : '',
+          (sub.status === 'needs_revision' && row.moduleIndex !== null && row.lessonIndex !== null)
+            ? `<button type="button" class="btn btn-primary btn-sm" style="padding:2px 8px;font-size:0.73rem;" onclick="openPendingHomeworkInPlayer('${cid}', ${row.moduleIndex}, ${row.lessonIndex})"><i class="fas fa-redo"></i> Corregir entrega</button>`
+            : ''
+        ].filter(Boolean).join('');
+
+        return `
+          <tr>
+            <td class="col-center" style="width:52px;color:var(--primary-color);"><i class="fas fa-users"></i></td>
+            <td>
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                <div>
+                  <strong style="font-weight:600;">${escapeChatHtml(row.title)}</strong>
+                  <div style="font-size:0.75rem;color:var(--text-secondary);">Entregada: ${dateStr}</div>
+                </div>
+                ${miniActions ? `<div style="display:inline-flex;gap:6px;flex-wrap:wrap;">${miniActions}</div>` : ''}
+              </div>
+            </td>
+            <td class="col-center" style="width:68px;">${bubbleHtml}</td>
+            <td class="col-center" style="width:105px;">${calificacionHtml}</td>
+            <td class="col-center" style="width:80px;">${formatEvalNum(rowValor)}</td>
+            <td class="col-center" style="width:85px;font-weight:600;">${gradeNum !== null ? formatEvalNum(puntos) : '0'}</td>
+          </tr>
         `;
+      }).join('');
+
+      let quizRowHtml = '';
+      if (hasQuiz) {
+        const quizTitle = (courseObj && courseObj.formTitle) ? courseObj.formTitle : 'Evaluación / Examen Final';
+        const quizScore = (quizRes && typeof quizRes.score === 'number') ? quizRes.score : null;
+        const quizPuntos = quizScore !== null ? +((quizScore / 100) * quizWeight).toFixed(2) : 0;
+        if (quizScore !== null) totalPuntos += quizPuntos;
+
+        quizRowHtml = `
+          <tr>
+            <td class="col-center" style="width:52px;color:var(--text-secondary);"><i class="fas fa-user"></i></td>
+            <td>
+              <strong style="font-weight:600;">${escapeChatHtml(quizTitle)}</strong>
+              <div style="font-size:0.75rem;color:var(--text-secondary);">${quizScore !== null ? 'Evaluación completada' : 'Pendiente de presentar'}</div>
+            </td>
+            <td class="col-center" style="width:68px;"></td>
+            <td class="col-center" style="width:105px;">${quizScore !== null ? `<strong>${formatEvalNum(quizScore)}</strong>` : '-'}</td>
+            <td class="col-center" style="width:80px;">${formatEvalNum(quizWeight)}</td>
+            <td class="col-center" style="width:85px;font-weight:600;">${quizScore !== null ? formatEvalNum(quizPuntos) : '0'}</td>
+          </tr>
+        `;
+      }
+
+      const roundedTotalPuntos = +totalPuntos.toFixed(2);
 
       return `
-        <section style="background:var(--bg-secondary);border:1px solid var(--border-color);border-radius:16px;padding:20px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;padding-bottom:14px;margin-bottom:16px;border-bottom:1px solid var(--border-color);">
-            <div>
-              <h3 style="margin:0 0 6px 0;font-size:1.15rem;color:var(--text-primary);">${courseTitle}</h3>
-              ${gradeHeaderHtml}
+        <section class="uanl-kardex-card">
+          <div class="uanl-kardex-header">
+            <div style="display:flex;align-items:center;gap:10px;">
+              <i class="fas fa-graduation-cap" style="font-size:1.25rem;color:var(--primary-color);"></i>
+              <div>
+                <h3 style="margin:0;font-size:1.12rem;color:var(--text-primary);">${escapeChatHtml(courseTitle)}</h3>
+                <span style="font-size:0.76rem;color:var(--text-secondary);">Haz clic en la burbuja roja <strong style="color:#ef4444;">(!)</strong> para ver la retroalimentación del maestro y comentar</span>
+              </div>
             </div>
             <button type="button" class="btn btn-primary btn-sm" onclick="startCourse('${cid}')">
               <i class="fas fa-play-circle"></i> Abrir Curso
             </button>
           </div>
-          ${cardsHtml}
+          <div class="uanl-eval-table-wrap">
+            <table class="uanl-eval-table">
+              <thead>
+                <tr>
+                  <th class="col-center">Trabajo</th>
+                  <th>Elemento Evaluable</th>
+                  <th class="col-center" title="Retroalimentación y comentarios">Comentarios</th>
+                  <th class="col-center">Calificación</th>
+                  <th class="col-center" title="Peso sobre 100 puntos">Valor</th>
+                  <th class="col-center" title="Puntos obtenidos">Puntos</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${hwTableRowsHtml}
+                ${quizRowHtml}
+              </tbody>
+              <tfoot>
+                <tr class="uanl-eval-footer">
+                  <td colspan="4" style="text-align:right;color:var(--text-secondary);font-size:0.84rem;">Total de la Materia:</td>
+                  <td class="col-center"><span class="uanl-total-score">100</span></td>
+                  <td class="col-center"><span class="uanl-total-score">${formatEvalNum(roundedTotalPuntos)}</span></td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
         </section>
       `;
     }).join('');
@@ -8867,6 +8998,25 @@ async function startChatRealtime() {
     updateChatBadges();
 
     if (newMsg.feedback_id) {
+      if (String(newMsg.feedback_id).startsWith('hw_')) {
+        const hwId = String(newMsg.feedback_id).slice(3);
+        if (activeHomeworkFeedbackSubId === hwId) {
+          if (newMsg.receiver_id === currentUser.id && !newMsg.is_read) {
+            newMsg.is_read = true;
+            db.markThreadMessagesRead(newMsg.feedback_id, currentUser.id).catch(() => {});
+          }
+          renderHomeworkFeedbackModalContent();
+        }
+        const subviewHw = document.getElementById('subview-student-homework');
+        if (subviewHw && subviewHw.style.display !== 'none') {
+          loadStudentHomeworkTab();
+        }
+        const insHwSec = document.getElementById('ins-homework-section');
+        if (insHwSec && insHwSec.style.display !== 'none') {
+          loadInstructorHomeworkSubmissions();
+        }
+        return;
+      }
       const qnaEl = document.getElementById('student-qna-list');
       const insFbBody = document.getElementById('ins-feedbacks-table-body');
       const subviewHw = document.getElementById('subview-student-homework');
@@ -9597,4 +9747,408 @@ window.exportInstructorGradesToExcel = function() {
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
 };
+
+// ==================== RETROALIMENTACIÓN E HILO DE TAREAS (ESTILO UANL) ====================
+let activeHomeworkFeedbackSubId = null;
+let activeHomeworkFeedbackSiblingSubs = [];
+
+function formatEvalNum(val) {
+  const n = Number(val);
+  if (Number.isNaN(n)) return '-';
+  if (Number.isInteger(n)) return String(n);
+  return n.toFixed(2).replace(/\.?0+$/, '');
+}
+
+function getHomeworkThreadId(subId) {
+  return 'hw_' + String(subId || '');
+}
+
+function getHomeworkThreadMessages(subId, msgPool = null) {
+  if (!subId) return [];
+  const targetFbId = getHomeworkThreadId(subId);
+  const source = Array.isArray(msgPool) ? [...cachedChatMessages, ...msgPool] : cachedChatMessages;
+  const seen = new Set();
+  const list = [];
+  (source || []).forEach(m => {
+    if (m && m.feedback_id === targetFbId && m.id && !seen.has(m.id)) {
+      seen.add(m.id);
+      list.push(m);
+    }
+  });
+  return list.sort((a, b) => new Date(a.created_at || 0) - new Date(b.created_at || 0));
+}
+
+function getHwFeedbackSeenKey(sub) {
+  if (!sub || !sub.id) return '';
+  const fbLen = (sub.instructor_feedback || '').trim().length;
+  return `${sub.id}:${fbLen}`;
+}
+
+function isHwFeedbackSeen(userId, sub) {
+  if (!userId || !sub) return true;
+  try {
+    const set = new Set(JSON.parse(localStorage.getItem(`edutrack_seen_hw_fb_${userId}`) || '[]'));
+    return set.has(getHwFeedbackSeenKey(sub));
+  } catch {
+    return true;
+  }
+}
+
+function markHwFeedbackSeen(userId, sub) {
+  if (!userId || !sub || !(sub.instructor_feedback || '').trim()) return;
+  try {
+    const key = `edutrack_seen_hw_fb_${userId}`;
+    const set = new Set(JSON.parse(localStorage.getItem(key) || '[]'));
+    set.add(getHwFeedbackSeenKey(sub));
+    localStorage.setItem(key, JSON.stringify(Array.from(set).slice(-300)));
+  } catch {}
+}
+
+function renderUanlFeedbackBubble(sub, threadMsgs, viewerRole = 'student') {
+  if (!sub || !sub.id) return '';
+  const hasTeacherFb = Boolean((sub.instructor_feedback || '').trim());
+  const msgCount = Array.isArray(threadMsgs) ? threadMsgs.length : 0;
+  const hasAny = hasTeacherFb || msgCount > 0;
+  const unreadThread = currentUser
+    ? (threadMsgs || []).filter(m => m.receiver_id === currentUser.id && !m.is_read).length
+    : 0;
+  const unseenFb = (viewerRole === 'student' && currentUser && hasTeacherFb)
+    ? !isHwFeedbackSeen(currentUser.id, sub)
+    : false;
+  const isUnread = unreadThread > 0 || unseenFb;
+
+  if (hasAny) {
+    const tooltip = viewerRole === 'instructor'
+      ? 'Ver retroalimentación y comentarios del alumno'
+      : 'Ver retroalimentación del maestro y comentar';
+    return `
+      <button type="button" class="uanl-feedback-bubble has-feedback ${isUnread ? 'is-unread' : ''}" onclick="openHomeworkFeedbackModal('${sub.id}')" title="${tooltip}">
+        <span class="uanl-bubble-icon-wrap">
+          <i class="far fa-comment-dots"></i><span class="uanl-bubble-excl">!</span>
+        </span>
+        ${msgCount > 0 ? `<span class="uanl-bubble-count">${msgCount}</span>` : ''}
+      </button>
+    `;
+  }
+
+  return `
+    <button type="button" class="uanl-feedback-bubble is-empty" onclick="openHomeworkFeedbackModal('${sub.id}')" title="Agregar o ver comentarios en esta tarea">
+      <i class="far fa-comment"></i>
+    </button>
+  `;
+}
+
+function formatUanlDateTime(iso) {
+  if (!iso) return '';
+  try {
+    const d = new Date(iso);
+    return d.toLocaleDateString('es-MX', { day: '2-digit', month: 'long', year: 'numeric' }) +
+      ' ' +
+      d.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
+  } catch {
+    return '';
+  }
+}
+
+window.closeHomeworkFeedbackModal = function() {
+  const modal = document.getElementById('modal-homework-feedback');
+  if (modal) modal.classList.remove('active');
+  activeHomeworkFeedbackSubId = null;
+};
+
+window.openHomeworkFeedbackModal = async function(subId) {
+  if (!currentUser || !subId) return;
+  const modal = document.getElementById('modal-homework-feedback');
+  const sidebar = document.getElementById('hw-fb-modal-sidebar');
+  const detail = document.getElementById('hw-fb-modal-detail');
+  if (!modal || !sidebar || !detail) return;
+
+  activeHomeworkFeedbackSubId = subId;
+  modal.classList.add('active');
+  detail.innerHTML = `<div style="padding:40px;text-align:center;color:var(--text-secondary);"><i class="fas fa-spinner fa-spin"></i> Cargando retroalimentación...</div>`;
+
+  try {
+    const isStaff = currentUser.role === 'instructor' || currentUser.role === 'admin' || currentUser.id === 'admin';
+    const [subs, threadMsgs] = await Promise.all([
+      db.getHomeworkSubmissions(isStaff ? {} : { userId: currentUser.id }),
+      db.getChatMessages({ feedbackId: getHomeworkThreadId(subId) }).catch(() => [])
+    ]);
+
+    (threadMsgs || []).forEach(m => {
+      if (!cachedChatMessages.some(existing => existing.id === m.id)) {
+        cachedChatMessages.push(m);
+      }
+    });
+
+    const targetSub = (subs || []).find(s => s.id === subId);
+    if (!targetSub) {
+      detail.innerHTML = `<div style="padding:30px;text-align:center;color:var(--text-secondary);">No se encontró la entrega seleccionada.</div>`;
+      return;
+    }
+
+    activeHomeworkFeedbackSiblingSubs = (subs || []).filter(
+      s => s.user_id === targetSub.user_id && s.course_id === targetSub.course_id
+    );
+
+    if (currentUser.id === targetSub.user_id) {
+      markHwFeedbackSeen(currentUser.id, targetSub);
+    }
+
+    const fbId = getHomeworkThreadId(subId);
+    const hasUnread = cachedChatMessages.some(m => m.feedback_id === fbId && m.receiver_id === currentUser.id && !m.is_read);
+    if (hasUnread) {
+      cachedChatMessages.forEach(m => {
+        if (m.feedback_id === fbId && m.receiver_id === currentUser.id) m.is_read = true;
+      });
+      await db.markThreadMessagesRead(fbId, currentUser.id);
+    }
+
+    renderHomeworkFeedbackModalContent();
+
+    const subviewHw = document.getElementById('subview-student-homework');
+    if (subviewHw && subviewHw.style.display !== 'none') {
+      loadStudentHomeworkTab();
+    }
+    const insHwSec = document.getElementById('ins-homework-section');
+    if (insHwSec && insHwSec.style.display !== 'none') {
+      loadInstructorHomeworkSubmissions();
+    }
+  } catch (err) {
+    console.error('Error abriendo modal de retroalimentación:', err);
+    detail.innerHTML = `<div style="padding:30px;text-align:center;color:var(--danger-color);">Error al cargar comentarios.</div>`;
+  }
+};
+
+window.selectHomeworkFeedbackSibling = async function(subId) {
+  if (!subId || subId === activeHomeworkFeedbackSubId) return;
+  activeHomeworkFeedbackSubId = subId;
+  try {
+    const msgs = await db.getChatMessages({ feedbackId: getHomeworkThreadId(subId) }).catch(() => []);
+    (msgs || []).forEach(m => {
+      if (!cachedChatMessages.some(existing => existing.id === m.id)) {
+        cachedChatMessages.push(m);
+      }
+    });
+    const sub = activeHomeworkFeedbackSiblingSubs.find(s => s.id === subId);
+    if (sub && currentUser && currentUser.id === sub.user_id) {
+      markHwFeedbackSeen(currentUser.id, sub);
+    }
+    const fbId = getHomeworkThreadId(subId);
+    if (currentUser && cachedChatMessages.some(m => m.feedback_id === fbId && m.receiver_id === currentUser.id && !m.is_read)) {
+      cachedChatMessages.forEach(m => {
+        if (m.feedback_id === fbId && m.receiver_id === currentUser.id) m.is_read = true;
+      });
+      await db.markThreadMessagesRead(fbId, currentUser.id);
+    }
+  } catch {}
+  renderHomeworkFeedbackModalContent();
+};
+
+function renderHomeworkFeedbackModalContent() {
+  const sidebar = document.getElementById('hw-fb-modal-sidebar');
+  const detail = document.getElementById('hw-fb-modal-detail');
+  const courseTitleEl = document.getElementById('hw-fb-modal-course-title');
+  const subtitleEl = document.getElementById('hw-fb-modal-subtitle');
+  if (!sidebar || !detail) return;
+
+  const sub = activeHomeworkFeedbackSiblingSubs.find(s => s.id === activeHomeworkFeedbackSubId);
+  if (!sub) return;
+
+  const isStaff = currentUser && (currentUser.role === 'instructor' || currentUser.role === 'admin' || currentUser.id === 'admin');
+  if (courseTitleEl) {
+    courseTitleEl.innerHTML = `<i class="fas fa-graduation-cap" style="color: var(--primary-color);"></i> ${escapeChatHtml(sub.course_title || 'Materia')}`;
+  }
+  if (subtitleEl) {
+    subtitleEl.textContent = isStaff
+      ? `Alumno: ${sub.student_name || 'Estudiante'} · Retroalimentación e hilo de entrega`
+      : 'Retroalimentación del instructor y espacio para tus comentarios';
+  }
+
+  // Renderizar barra izquierda estilo UANL
+  sidebar.innerHTML = activeHomeworkFeedbackSiblingSubs.map(item => {
+    const isActive = item.id === sub.id;
+    const itemMsgs = getHomeworkThreadMessages(item.id);
+    const fileCount = (item.pdf_url ? 1 : 0) + (item.drive_url ? 1 : 0);
+    const snippet = (item.instructor_feedback || '').trim()
+      ? item.instructor_feedback.trim()
+      : (itemMsgs.length > 0 ? itemMsgs[itemMsgs.length - 1].message : 'Sin observaciones escritas aún');
+    const dateShort = item.submitted_at
+      ? new Date(item.submitted_at).toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' })
+      : '';
+    return `
+      <div class="uanl-fb-list-item ${isActive ? 'active' : ''}" onclick="selectHomeworkFeedbackSibling('${item.id}')">
+        <div style="color:var(--primary-color);font-size:1rem;padding-top:2px;"><i class="fas fa-users"></i></div>
+        <div style="min-width:0;flex:1;">
+          <div style="font-size:0.72rem;color:var(--text-secondary);">${dateShort}</div>
+          <div style="font-size:0.84rem;font-weight:700;color:var(--text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeChatHtml(item.lesson_title || 'Tarea')}</div>
+          <div style="font-size:0.78rem;color:var(--text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;">${escapeChatHtml(snippet)}</div>
+          <div style="display:flex;align-items:center;gap:10px;margin-top:6px;font-size:0.72rem;color:var(--text-secondary);">
+            <span title="Comentarios en el hilo"><i class="far fa-comment-dots"></i> ${itemMsgs.length}</span>
+            <span title="Archivos adjuntos"><i class="far fa-file-alt"></i> ${fileCount}</span>
+            ${item.status === 'graded' && item.grade ? `<span style="margin-left:auto;font-weight:800;color:#10b981;">${escapeChatHtml(item.grade)}/100</span>` : ''}
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  // Renderizar panel derecho (detalle + retroalimentación del maestro + conversación)
+  const threadMsgs = getHomeworkThreadMessages(sub.id);
+  const statusBadge = (sub.status === 'graded' && sub.grade)
+    ? `<span class="badge badge-success" style="font-size:0.82rem;">Calificación: ${escapeChatHtml(sub.grade)}/100</span>`
+    : (sub.status === 'needs_revision'
+      ? `<span class="badge" style="background:rgba(59,130,246,0.15);color:#60a5fa;border:1px solid rgba(59,130,246,0.35);">Requiere corrección</span>`
+      : `<span class="badge" style="background:rgba(245,158,11,0.15);color:#d97706;border:1px solid rgba(245,158,11,0.3);">Pendiente de calificar</span>`);
+
+  const safeName = (sub.student_name || 'Estudiante').replace(/'/g, "\\'");
+  const safeGrade = (sub.grade || '').replace(/'/g, "\\'");
+  const safeFeedback = (sub.instructor_feedback || '').replace(/'/g, "\\'");
+
+  const filesBar = `
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+      ${sub.pdf_url ? `<a href="${sub.pdf_url}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm"><i class="fas fa-file-pdf" style="color:#ef4444;"></i> Ver PDF entregado</a>` : ''}
+      ${sub.drive_url ? `<a href="${sub.drive_url}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm"><i class="fab fa-google-drive" style="color:#34d399;"></i> Ver Google Drive</a>` : ''}
+      ${isStaff ? `<button type="button" class="btn btn-secondary btn-sm" onclick="closeHomeworkFeedbackModal(); gradeHomeworkHandler('${sub.id}', '${safeName}', '${safeGrade}', '${safeFeedback}')"><i class="fas fa-edit"></i> Editar calificación</button>` : ''}
+    </div>
+  `;
+
+  const teacherCardHtml = (sub.instructor_feedback || '').trim()
+    ? `
+      <div class="uanl-teacher-feedback-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
+          <strong style="font-size:0.86rem;display:inline-flex;align-items:center;gap:6px;color:#059669;">
+            <i class="fas fa-chalkboard-teacher"></i> Retroalimentación del Maestro
+          </strong>
+          <span style="font-size:0.74rem;opacity:0.8;">${formatUanlDateTime(sub.graded_at || sub.submitted_at)}</span>
+        </div>
+        <div style="font-size:0.9rem;line-height:1.5;white-space:pre-wrap;">${escapeChatHtml(sub.instructor_feedback)}</div>
+      </div>
+    `
+    : `
+      <div style="padding:12px 14px;border-radius:10px;border:1px dashed var(--border-color);color:var(--text-secondary);font-size:0.84rem;">
+        <i class="fas fa-info-circle"></i> El maestro aún no ha registrado una observación general en esta entrega. Puedes escribir un comentario abajo.
+      </div>
+    `;
+
+  const threadHtml = threadMsgs.length === 0
+    ? `<div style="text-align:center;padding:14px 10px;color:var(--text-secondary);font-size:0.82rem;">Aún no hay comentarios adicionales en esta tarea. ¡Escribe abajo si tienes alguna duda o comentario!</div>`
+    : threadMsgs.map(m => {
+        const mine = currentUser && m.sender_id === currentUser.id;
+        const senderStaff = m.sender_role === 'instructor' || m.sender_role === 'admin';
+        const roleTag = senderStaff
+          ? `<span style="font-size:0.68rem;padding:1px 6px;border-radius:8px;background:rgba(16,185,129,0.18);color:#10b981;font-weight:700;">Maestro</span>`
+          : `<span style="font-size:0.68rem;padding:1px 6px;border-radius:8px;background:rgba(59,130,246,0.18);color:#3b82f6;font-weight:700;">Alumno</span>`;
+        return `
+          <div class="uanl-fb-thread-msg ${mine ? 'mine' : 'theirs'}">
+            <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;font-size:0.75rem;">
+              <strong>${escapeChatHtml(m.sender_name || (senderStaff ? 'Maestro' : 'Alumno'))}</strong>
+              ${roleTag}
+              <span style="margin-left:auto;color:var(--text-secondary);font-size:0.7rem;">${formatUanlDateTime(m.created_at)}</span>
+            </div>
+            <div style="white-space:pre-wrap;">${escapeChatHtml(m.message)}</div>
+          </div>
+        `;
+      }).join('');
+
+  detail.innerHTML = `
+    <div class="uanl-fb-detail-scroll" id="hw-fb-detail-scroll">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;padding-bottom:10px;border-bottom:1px solid var(--border-color);">
+        <div>
+          <h4 style="margin:0 0 4px 0;font-size:1.02rem;color:var(--text-primary);">${escapeChatHtml(sub.lesson_title || 'Evidencia de aprendizaje')}</h4>
+          <div style="font-size:0.77rem;color:var(--text-secondary);">Entregada: ${formatUanlDateTime(sub.submitted_at)}</div>
+        </div>
+        ${statusBadge}
+      </div>
+      ${filesBar}
+      ${sub.notes ? `<div style="font-size:0.83rem;color:var(--text-secondary);padding:8px 12px;border-radius:8px;background:rgba(99,102,241,0.06);border:1px solid var(--border-color);"><strong>Nota de entrega del alumno:</strong> "${escapeChatHtml(sub.notes)}"</div>` : ''}
+      ${teacherCardHtml}
+      <div style="margin-top:4px;">
+        <div style="font-size:0.78rem;font-weight:700;color:var(--text-secondary);text-transform:uppercase;letter-spacing:0.04em;margin-bottom:8px;">
+          <i class="far fa-comments"></i> Comentarios sobre esta tarea
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          ${threadHtml}
+        </div>
+      </div>
+    </div>
+    <form class="uanl-fb-reply-bar" onsubmit="submitHomeworkFeedbackComment(event)">
+      <input type="text" id="hw-fb-comment-input" class="form-control" placeholder="${isStaff ? 'Responder comentario al alumno...' : 'Escribir un comentario o duda al maestro...'}" required style="flex:1;">
+      <button type="submit" class="btn btn-primary btn-sm" id="btn-send-hw-fb-comment" style="white-space:nowrap;padding:9px 14px;">
+        <i class="fas fa-paper-plane"></i> Comentar
+      </button>
+    </form>
+  `;
+
+  const scrollBox = document.getElementById('hw-fb-detail-scroll');
+  if (scrollBox) {
+    scrollBox.scrollTop = scrollBox.scrollHeight;
+  }
+}
+
+window.submitHomeworkFeedbackComment = async function(event) {
+  if (event) event.preventDefault();
+  if (!currentUser || !activeHomeworkFeedbackSubId) return;
+
+  const sub = activeHomeworkFeedbackSiblingSubs.find(s => s.id === activeHomeworkFeedbackSubId);
+  if (!sub) return;
+
+  const input = document.getElementById('hw-fb-comment-input');
+  const btn = document.getElementById('btn-send-hw-fb-comment');
+  const text = input ? input.value.trim() : '';
+  if (!text) return;
+
+  const isStudentSender = currentUser.id === sub.user_id;
+  let receiverId = null;
+  if (isStudentSender) {
+    const existingStaffMsg = getHomeworkThreadMessages(sub.id).find(m => m.sender_id !== currentUser.id);
+    receiverId = existingStaffMsg ? existingStaffMsg.sender_id : await resolveDefaultInstructorId(sub.course_id);
+  } else {
+    receiverId = sub.user_id;
+  }
+
+  if (!receiverId) {
+    alert('No se encontró destinatario para este comentario.');
+    return;
+  }
+
+  if (btn) btn.disabled = true;
+  if (input) input.value = '';
+
+  try {
+    const msg = await db.sendChatMessage({
+      senderId: currentUser.id,
+      senderName: currentUser.fullName || currentUser.username || 'Usuario',
+      senderRole: currentUser.role || (isStudentSender ? 'student' : 'instructor'),
+      receiverId,
+      courseId: sub.course_id || null,
+      feedbackId: getHomeworkThreadId(sub.id),
+      message: text
+    });
+
+    if (!cachedChatMessages.some(existing => existing.id === msg.id)) {
+      cachedChatMessages.push(msg);
+    }
+
+    renderHomeworkFeedbackModalContent();
+
+    const pushTitle = isStudentSender
+      ? `💬 Comentario en tarea: ${sub.lesson_title || 'Tarea'}`
+      : `💬 Tu maestro comentó en: ${sub.lesson_title || 'Tarea'}`;
+    sendChatPushNotification(receiverId, pushTitle, `${currentUser.fullName || currentUser.username}: ${text}`);
+
+    const subviewHw = document.getElementById('subview-student-homework');
+    if (subviewHw && subviewHw.style.display !== 'none') {
+      loadStudentHomeworkTab();
+    }
+    const insHwSec = document.getElementById('ins-homework-section');
+    if (insHwSec && insHwSec.style.display !== 'none') {
+      loadInstructorHomeworkSubmissions();
+    }
+  } catch (err) {
+    alert('Error al enviar comentario: ' + (err.message || err));
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+};
+
 
