@@ -1,4 +1,4 @@
-import { db } from './db.js?v=2068';
+import { db } from './db.js?v=2069';
 
 // Sistema de notificaciones Toast integrado (reemplaza alert() nativo del navegador)
 function showToast(message, type = null) {
@@ -3794,6 +3794,7 @@ async function loadAdminPanel() {
   }
 
   const isCoordinator = currentUser && currentUser.role === 'coordinator';
+  renderAdminStorageControlPanel(isCoordinator);
   const visibleUsers = isCoordinator
     ? allAdminUsers.filter(u => u.role === 'student' || u.role === 'instructor')
     : allAdminUsers;
@@ -4488,6 +4489,7 @@ async function loadInstructorDashboard() {
     DOM.btnInsStudentsTab.style.display = isAdminUser ? 'inline-flex' : 'none';
   }
   switchInstructorTab('courses');
+  renderInstructorSchoolQuotaMeter();
   try {
     await populateCategoriesDatalist();
     const allCourses = await db.getCourses();
@@ -5666,7 +5668,7 @@ window.openAddLessonModal = function(moduleIndex) {
   DOM.newLessonTitle.value = '';
   DOM.newLessonType.value = 'video';
   DOM.newLessonDuration.value = '10:00';
-  DOM.newLessonSourceType.value = 'file';
+  DOM.newLessonSourceType.value = 'url';
   DOM.newLessonUrl.value = '';
   DOM.newLessonFileInput.value = '';
   DOM.newLessonNotes.value = '';
@@ -5725,17 +5727,28 @@ function toggleLessonSourceFields() {
   if (type === 'file') {
     document.getElementById('group-lesson-file').style.display = 'block';
     document.getElementById('group-lesson-url').style.display = 'none';
+    renderLessonModalQuotaMeter();
   } else {
     document.getElementById('group-lesson-file').style.display = 'none';
     document.getElementById('group-lesson-url').style.display = 'block';
   }
 }
 
-function handleLessonFileSelect(e) {
+async function handleLessonFileSelect(e) {
   const file = e.target.files[0];
   if (file) {
+    const quotas = await db.getStorageQuotaSettings().catch(() => ({ allowLocalVideoUpload: false }));
+    const isVideo = file.type.startsWith('video/') || /\.(mp4|mov|webm|mkv|avi)$/i.test(file.name);
+    if (isVideo && !quotas.allowLocalVideoUpload) {
+      alert('Por política de espacio escolar, los videos en HD se enlazan gratis desde YouTube (Oculto), Vimeo o Google Drive (0 MB). Cambia "Origen del Archivo" a Enlace Web Externo.');
+      e.target.value = '';
+      selectedLocalFile = null;
+      DOM.filenamePreview.style.display = 'none';
+      return;
+    }
+
     selectedLocalFile = file;
-    DOM.fileUploadStatus.textContent = 'Archivo seleccionado para carga interactiva:';
+    DOM.fileUploadStatus.textContent = 'Archivo seleccionado para subir al almacenamiento escolar:';
     DOM.filenamePreview.textContent = `${file.name} (${(file.size / (1024 * 1024)).toFixed(2)} MB)`;
     DOM.filenamePreview.style.display = 'block';
     
@@ -5749,7 +5762,7 @@ function handleLessonFileSelect(e) {
   }
 }
 
-function submitAddLesson() {
+async function submitAddLesson() {
   const title = DOM.newLessonTitle.value.trim();
   const type = DOM.newLessonType.value;
   const duration = DOM.newLessonDuration.value.trim();
@@ -5758,6 +5771,7 @@ function submitAddLesson() {
   const materialUrl = DOM.newLessonMaterialUrl ? DOM.newLessonMaterialUrl.value.trim() : '';
   const hwChk = document.getElementById('new-lesson-requires-homework');
   const requiresHomework = Boolean(hwChk && hwChk.checked);
+  const submitBtn = document.getElementById('btn-submit-add-lesson');
   
   if (!title) {
     alert('Ingresa el título de la clase.');
@@ -5782,7 +5796,33 @@ function submitAddLesson() {
         alert('Por favor selecciona un archivo.');
         return;
       }
-      targetUrl = URL.createObjectURL(selectedLocalFile);
+      const prevUrl = editingLessonIndex !== null
+        ? (editingCourse.modules[activeEditingModuleIndex].lessons[editingLessonIndex].url || '')
+        : '';
+      try {
+        if (submitBtn) {
+          submitBtn.disabled = true;
+          submitBtn.textContent = 'Subiendo archivo...';
+        }
+        const uploaded = await db.uploadLessonResourceFile(
+          selectedLocalFile,
+          (editingCourse && (editingCourse.id || editingCourse.title)) || 'curso',
+          prevUrl
+        );
+        targetUrl = uploaded.publicUrl;
+      } catch (upErr) {
+        alert(upErr.message || upErr);
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = editingLessonIndex !== null ? 'Guardar Cambios' : 'Agregar Clase';
+        }
+        return;
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = editingLessonIndex !== null ? 'Guardar Cambios' : 'Agregar Clase';
+        }
+      }
     }
   }
   
@@ -6222,6 +6262,7 @@ async function openStudentProfileModal() {
   }
 
   // 3. Cargar Tareas Entregadas, Calificaciones y Retroalimentación
+  renderStudentQuotaMeter('profile-student-quota-meter');
   const profileHomeworkList = document.getElementById('profile-homework-list');
   if (profileHomeworkList) {
     profileHomeworkList.innerHTML = `<div style="color: var(--text-secondary); text-align: center; padding: 12px;"><i class="fas fa-spinner fa-spin"></i> Cargando tus tareas...</div>`;
@@ -7789,6 +7830,8 @@ async function loadLessonHomeworkState(course, lesson) {
 
   if (!requiresHw || !currentUser || !course || !lesson || !statusBox) return;
 
+  renderStudentQuotaMeter('student-player-quota-meter');
+
   try {
     const [list, courseSubs, quizResults] = await Promise.all([
       db.getHomeworkSubmissions({
@@ -7887,7 +7930,8 @@ async function submitLessonHomework() {
     let pdfName = currentLessonSubmission ? (currentLessonSubmission.pdf_name || '') : '';
 
     if (file) {
-      const uploaded = await db.uploadHomeworkPdf(file, currentUser.id, activeCourse.id, activeLesson.id);
+      const prevPdfUrl = currentLessonSubmission ? (currentLessonSubmission.pdf_url || '') : '';
+      const uploaded = await db.uploadHomeworkPdf(file, currentUser.id, activeCourse.id, activeLesson.id, prevPdfUrl);
       pdfUrl = uploaded.publicUrl;
       pdfName = uploaded.fileName;
     }
@@ -10737,6 +10781,274 @@ window.submitNewAcademicDoubt = async function(event) {
     if (btn) btn.disabled = false;
   }
 };
+
+// ==================== MEDIDORES Y TOPES DE ALMACENAMIENTO (ESTUDIANTE, ESCUELA, ADMIN) ====================
+function getQuotaBarColorClass(percent) {
+  if (percent >= 90) return 'danger';
+  if (percent >= 70) return 'warn';
+  return 'ok';
+}
+
+function formatStorageAmount(mb) {
+  const val = Number(mb) || 0;
+  if (val >= 1024) {
+    return `${(val / 1024).toFixed(2)} GB`;
+  }
+  return `${val.toFixed(2)} MB`;
+}
+
+async function renderStudentQuotaMeter(containerId) {
+  const el = document.getElementById(containerId);
+  if (!el || !currentUser) return;
+
+  try {
+    const usage = await db.getStudentStorageUsage(currentUser.id);
+    const barClass = getQuotaBarColorClass(usage.percent);
+    const pdfLabel = document.querySelector('label[for="homework-pdf-input"]');
+    if (pdfLabel && containerId === 'student-player-quota-meter') {
+      pdfLabel.innerHTML = `<strong><i class="fas fa-file-pdf" style="color: #ef4444; margin-right: 6px;"></i>Subir Tarea en PDF (Opcional, máx. ${usage.maxPdfFileMB} MB)</strong>`;
+    }
+
+    el.innerHTML = `
+      <div class="quota-meter-box">
+        <div class="quota-meter-header">
+          <span style="color:var(--text-primary);font-weight:700;display:inline-flex;align-items:center;gap:6px;">
+            <i class="fas fa-hdd" style="color:var(--primary-color);"></i> Tu espacio para tareas PDF
+          </span>
+          <span style="color:var(--text-secondary);font-weight:600;">
+            <strong style="color:var(--text-primary);">${usage.usedMB} MB</strong> / ${usage.limitMB} MB (${usage.percent}%)
+          </span>
+        </div>
+        <div class="quota-meter-track">
+          <div class="quota-meter-fill ${barClass}" style="width:${Math.max(usage.usedMB > 0 ? 2 : 0, usage.percent)}%;"></div>
+        </div>
+        <div style="font-size:0.74rem;color:var(--text-secondary);margin-top:5px;">
+          ${usage.percent >= 95
+            ? '<span style="color:#ef4444;font-weight:600;">Límite casi lleno. Usa enlaces de Google Drive para nuevas entregas (0 MB).</span>'
+            : `Archivos actuales: ${usage.fileCount} · Los enlaces de Google Drive no consumen espacio.`}
+        </div>
+      </div>
+    `;
+  } catch (e) {
+    console.warn('Error renderizando medidor de alumno:', e);
+  }
+}
+
+async function renderInstructorSchoolQuotaMeter() {
+  const el = document.getElementById('instructor-school-quota-meter');
+  if (!el) return;
+
+  try {
+    const s = await db.getSchoolAndServerStorageSummary();
+    const barClass = getQuotaBarColorClass(s.schoolPercent);
+    el.innerHTML = `
+      <div class="quota-meter-box">
+        <div class="quota-meter-header">
+          <span style="color:var(--text-primary);font-weight:700;display:inline-flex;align-items:center;gap:7px;">
+            <i class="fas fa-school" style="color:var(--primary-color);"></i> Almacenamiento Escolar Disponible
+          </span>
+          <span style="color:var(--text-secondary);font-weight:600;">
+            <strong style="color:var(--text-primary);">${formatStorageAmount(s.totalUsedMB)}</strong> de ${formatStorageAmount(s.schoolLimitMB)} (${s.schoolPercent}%)
+          </span>
+        </div>
+        <div class="quota-meter-track">
+          <div class="quota-meter-fill ${barClass}" style="width:${Math.max(s.totalUsedMB > 0 ? 2 : 0, s.schoolPercent)}%;"></div>
+        </div>
+        <div style="font-size:0.76rem;color:var(--text-secondary);margin-top:6px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+          <span>Documentos de clases: <strong>${s.schoolMaterialMB} MB</strong> · Tareas de alumnos: <strong>${s.studentMB} MB</strong></span>
+          <span><i class="fab fa-youtube" style="color:#ef4444;"></i> Clases en video por enlace YouTube/Drive: <strong>Ilimitadas (0 MB)</strong></span>
+        </div>
+      </div>
+    `;
+  } catch (e) {
+    console.warn('Error renderizando medidor escolar en Instructor:', e);
+  }
+}
+
+async function renderLessonModalQuotaMeter() {
+  const el = document.getElementById('lesson-modal-quota-meter');
+  if (!el) return;
+  try {
+    const s = await db.getSchoolAndServerStorageSummary();
+    const barClass = getQuotaBarColorClass(s.schoolPercent);
+    const fileInput = document.getElementById('new-lesson-file-input');
+    if (fileInput) {
+      fileInput.accept = s.quotas.allowLocalVideoUpload ? 'video/*,application/pdf,.pdf' : 'application/pdf,.pdf';
+    }
+    if (DOM.fileUploadStatus && !selectedLocalFile) {
+      DOM.fileUploadStatus.textContent = s.quotas.allowLocalVideoUpload
+        ? 'Arrastra o selecciona un PDF o video de tu computadora'
+        : 'Selecciona un documento PDF de tu computadora (para videos usa Enlace Web Externo)';
+    }
+    el.innerHTML = `
+      <div class="quota-meter-box" style="padding:10px 12px;">
+        <div class="quota-meter-header" style="margin-bottom:5px;font-size:0.79rem;">
+          <span style="font-weight:700;color:var(--text-primary);"><i class="fas fa-database" style="color:var(--primary-color);"></i> Bolsa Escolar</span>
+          <span><strong>${formatStorageAmount(s.totalUsedMB)}</strong> / ${formatStorageAmount(s.schoolLimitMB)}</span>
+        </div>
+        <div class="quota-meter-track" style="height:7px;">
+          <div class="quota-meter-fill ${barClass}" style="width:${Math.max(s.totalUsedMB > 0 ? 2 : 0, s.schoolPercent)}%;"></div>
+        </div>
+      </div>
+    `;
+  } catch (e) {}
+}
+
+async function renderAdminStorageControlPanel(isCoordinator = false) {
+  const panel = document.getElementById('admin-storage-control-panel');
+  if (!panel) return;
+
+  panel.innerHTML = `<div class="quota-meter-box" style="text-align:center;color:var(--text-secondary);font-size:0.86rem;"><i class="fas fa-spinner fa-spin"></i> Calculando almacenamiento en tiempo real...</div>`;
+
+  try {
+    const s = await db.getSchoolAndServerStorageSummary(true);
+    const schoolClass = getQuotaBarColorClass(s.schoolPercent);
+    const serverClass = getQuotaBarColorClass(s.serverPercent);
+
+    if (isCoordinator) {
+      panel.innerHTML = `
+        <div class="admin-storage-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+            <h3 style="margin:0;font-size:1.05rem;display:flex;align-items:center;gap:8px;">
+              <i class="fas fa-hdd" style="color:var(--primary-color);"></i> Almacenamiento Escolar Contratado
+            </h3>
+            <span style="font-size:0.84rem;color:var(--text-secondary);">Cuota por alumno: <strong>${s.quotas.studentQuotaMB} MB</strong></span>
+          </div>
+          <div class="admin-quota-bars-grid">
+            <div class="quota-meter-box">
+              <div class="quota-meter-header">
+                <strong>Uso Institucional Total</strong>
+                <span><strong>${formatStorageAmount(s.totalUsedMB)}</strong> / ${formatStorageAmount(s.schoolLimitMB)} (${s.schoolPercent}%)</span>
+              </div>
+              <div class="quota-meter-track">
+                <div class="quota-meter-fill ${schoolClass}" style="width:${Math.max(s.totalUsedMB > 0 ? 2 : 0, s.schoolPercent)}%;"></div>
+              </div>
+              <div style="font-size:0.75rem;color:var(--text-secondary);margin-top:6px;">
+                Entregas PDF de alumnos (${s.studentFileCount}): <strong>${s.studentMB} MB</strong> · Materiales de clases (${s.schoolMaterialCount}): <strong>${s.schoolMaterialMB} MB</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    const schoolGBVal = +(s.quotas.schoolQuotaMB / 1024).toFixed(2);
+
+    panel.innerHTML = `
+      <div class="admin-storage-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+          <div>
+            <h3 style="margin:0 0 3px 0;font-size:1.08rem;display:flex;align-items:center;gap:8px;">
+              <i class="fas fa-server" style="color:var(--primary-color);"></i> Control de Almacenamiento y Topes por Escuela / Alumno
+            </h3>
+            <small style="color:var(--text-secondary);font-size:0.8rem;">Monitorea el espacio real en Supabase Storage y ajusta las cuotas incluidas en tu plan.</small>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="renderAdminStorageControlPanel(false)" title="Actualizar medición">
+            <i class="fas fa-sync-alt"></i> Actualizar
+          </button>
+        </div>
+
+        <div class="admin-quota-bars-grid">
+          <div class="quota-meter-box">
+            <div class="quota-meter-header">
+              <span style="font-weight:700;color:var(--text-primary);"><i class="fas fa-cloud" style="color:#6366f1;"></i> Tu Servidor Global (Supabase)</span>
+              <span><strong>${formatStorageAmount(s.totalUsedMB)}</strong> / ${formatStorageAmount(s.serverLimitMB)} (${s.serverPercent}%)</span>
+            </div>
+            <div class="quota-meter-track">
+              <div class="quota-meter-fill ${serverClass}" style="width:${Math.max(s.totalUsedMB > 0 ? 2 : 0, s.serverPercent)}%;"></div>
+            </div>
+            <div style="font-size:0.75rem;color:var(--text-secondary);margin-top:6px;">
+              Total de archivos alojados: <strong>${s.studentFileCount + s.schoolMaterialCount}</strong> (Al reiniciar avance se recupera el espacio automáticamente).
+            </div>
+          </div>
+
+          <div class="quota-meter-box">
+            <div class="quota-meter-header">
+              <span style="font-weight:700;color:var(--text-primary);"><i class="fas fa-school" style="color:#10b981;"></i> Bolsa Asignada a la Escuela</span>
+              <span><strong>${formatStorageAmount(s.totalUsedMB)}</strong> / ${formatStorageAmount(s.schoolLimitMB)} (${s.schoolPercent}%)</span>
+            </div>
+            <div class="quota-meter-track">
+              <div class="quota-meter-fill ${schoolClass}" style="width:${Math.max(s.totalUsedMB > 0 ? 2 : 0, s.schoolPercent)}%;"></div>
+            </div>
+            <div style="font-size:0.75rem;color:var(--text-secondary);margin-top:6px;">
+              Tareas PDF Alumnos: <strong>${s.studentMB} MB</strong> · Documentos Maestros: <strong>${s.schoolMaterialMB} MB</strong>
+            </div>
+          </div>
+        </div>
+
+        <form class="admin-quota-form-grid" onsubmit="saveAdminStorageQuotasHandler(event)">
+          <div>
+            <label style="font-size:0.76rem;font-weight:700;color:var(--text-secondary);display:block;margin-bottom:4px;">Cuota por Alumno (MB)</label>
+            <input type="number" id="quota-input-student-mb" class="form-control" min="5" max="5000" step="5" value="${s.quotas.studentQuotaMB}" style="padding:7px 10px;font-size:0.85rem;">
+          </div>
+          <div>
+            <label style="font-size:0.76rem;font-weight:700;color:var(--text-secondary);display:block;margin-bottom:4px;">Máx. por PDF (MB)</label>
+            <input type="number" id="quota-input-max-pdf-mb" class="form-control" min="1" max="50" step="1" value="${s.quotas.maxPdfFileMB}" style="padding:7px 10px;font-size:0.85rem;">
+          </div>
+          <div>
+            <label style="font-size:0.76rem;font-weight:700;color:var(--text-secondary);display:block;margin-bottom:4px;">Bolsa Escolar (GB)</label>
+            <input type="number" id="quota-input-school-gb" class="form-control" min="0.5" max="500" step="0.5" value="${schoolGBVal}" style="padding:7px 10px;font-size:0.85rem;">
+          </div>
+          <div>
+            <label style="font-size:0.76rem;font-weight:700;color:var(--text-secondary);display:block;margin-bottom:4px;">Tu Plan Supabase</label>
+            <select id="quota-input-server-plan" class="form-control" style="padding:7px 10px;font-size:0.85rem;">
+              <option value="1024" ${s.quotas.serverPlanMB <= 1024 ? 'selected' : ''}>1 GB (Plan Gratis)</option>
+              <option value="102400" ${s.quotas.serverPlanMB === 102400 ? 'selected' : ''}>100 GB (Plan Pro)</option>
+              <option value="256000" ${s.quotas.serverPlanMB >= 256000 ? 'selected' : ''}>250 GB (Plan Escala)</option>
+            </select>
+          </div>
+          <div style="grid-column: 1 / -1; display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-top:4px;">
+            <label style="display:inline-flex;align-items:center;gap:8px;font-size:0.82rem;color:var(--text-primary);cursor:pointer;">
+              <input type="checkbox" id="quota-input-allow-video" ${s.quotas.allowLocalVideoUpload ? 'checked' : ''} style="width:16px;height:16px;accent-color:var(--primary-color);">
+              <span>Permitir subir videos <code>.MP4</code> locales al servidor <small style="color:var(--text-secondary);">(Desmarcado = exige YouTube/Drive y ahorra 100% de ancho de banda)</small></span>
+            </label>
+            <button type="submit" class="btn btn-primary btn-sm" id="btn-save-admin-quotas" style="padding:8px 16px;">
+              <i class="fas fa-save"></i> Guardar Topes
+            </button>
+          </div>
+        </form>
+      </div>
+    `;
+  } catch (e) {
+    console.warn('Error cargando panel de cuotas en Admin:', e);
+    panel.innerHTML = '';
+  }
+}
+window.renderAdminStorageControlPanel = renderAdminStorageControlPanel;
+
+window.saveAdminStorageQuotasHandler = async function(event) {
+  if (event) event.preventDefault();
+  if (!currentUser || (currentUser.role !== 'admin' && currentUser.id !== 'admin')) {
+    alert('Solo un Administrador puede modificar los topes de almacenamiento.');
+    return;
+  }
+
+  const studentMB = Number(document.getElementById('quota-input-student-mb')?.value) || 100;
+  const maxPdfMB = Number(document.getElementById('quota-input-max-pdf-mb')?.value) || 10;
+  const schoolGB = Number(document.getElementById('quota-input-school-gb')?.value) || 10;
+  const serverPlanMB = Number(document.getElementById('quota-input-server-plan')?.value) || 1024;
+  const allowVideo = Boolean(document.getElementById('quota-input-allow-video')?.checked);
+  const btn = document.getElementById('btn-save-admin-quotas');
+
+  if (btn) btn.disabled = true;
+  try {
+    await db.saveStorageQuotaSettings({
+      studentQuotaMB: studentMB,
+      maxPdfFileMB: maxPdfMB,
+      schoolQuotaMB: Math.round(schoolGB * 1024),
+      serverPlanMB,
+      allowLocalVideoUpload: allowVideo
+    });
+    alert('✅ Topes de almacenamiento actualizados y sincronizados.');
+    await renderAdminStorageControlPanel(false);
+  } catch (err) {
+    alert('Error al guardar topes: ' + (err.message || err));
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+};
+
 
 
 

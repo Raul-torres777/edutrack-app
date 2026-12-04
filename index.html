@@ -19,7 +19,7 @@
   <link rel="apple-touch-icon" href="icon-192.png?v=2">
 
   <!-- Custom Styling -->
-  <link rel="stylesheet" href="style.css?v=34">
+  <link rel="stylesheet" href="style.css?v=35">
 </head>
 <body>
   <!-- Splash Screen de Inicio -->
@@ -414,6 +414,7 @@
                 </div>
                 <!-- Pestaña Entregar Tarea (PDF / Google Drive) -->
                 <div class="tab-pane" id="tab-homework">
+                  <div id="student-player-quota-meter" style="margin-bottom: 14px;"></div>
                   <div id="homework-existing-status" style="display: none; margin-bottom: 16px; padding: 14px; border-radius: 12px; background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.3);"></div>
                   <form id="form-submit-homework" onsubmit="event.preventDefault(); submitLessonHomework();" style="display: flex; flex-direction: column; gap: 14px;">
                     <div class="form-group" style="margin-bottom: 0;">
@@ -570,7 +571,10 @@
         </div>
 
         <!-- Stats Row -->
-        <div class="stats-grid" id="admin-stats-grid" style="margin-bottom: 30px;"></div>
+        <div class="stats-grid" id="admin-stats-grid" style="margin-bottom: 24px;"></div>
+
+        <!-- Panel de Control de Almacenamiento y Cuotas -->
+        <div id="admin-storage-control-panel" style="margin-bottom: 28px;"></div>
 
         <!-- Todos los Usuarios -->
         <div class="section-header" style="margin-top: 30px;">
@@ -658,6 +662,9 @@
             <i class="fas fa-plus"></i> Crear Nuevo Curso
           </button>
         </div>
+
+        <!-- Medidor Institucional de Almacenamiento -->
+        <div id="instructor-school-quota-meter" style="margin-bottom: 18px;"></div>
 
         <!-- Pestañas de Navegación del Panel de Instructor -->
         <div class="instructor-tabs">
@@ -1154,19 +1161,20 @@
         <div class="form-group">
           <label>Origen del Archivo</label>
           <select class="form-control" id="new-lesson-source-type">
-            <option value="file">Subir Archivo Local (Video/PDF)</option>
-            <option value="url">Enlace Web Externo (URL)</option>
+            <option value="url">Enlace Web Externo (YouTube Oculto / Drive / Vimeo — 0 MB)</option>
+            <option value="file">Subir Documento PDF Local (usa almacenamiento escolar)</option>
           </select>
         </div>
 
         <!-- Grupo Entrada URL -->
-        <div class="form-group" id="group-lesson-url" style="display: none;">
-          <label for="new-lesson-url">URL del Recurso</label>
-          <input type="url" class="form-control" id="new-lesson-url" placeholder="https://example.com/mi-video.mp4">
+        <div class="form-group" id="group-lesson-url">
+          <label for="new-lesson-url">URL del Recurso (YouTube, Google Drive, Vimeo o enlace directo)</label>
+          <input type="url" class="form-control" id="new-lesson-url" placeholder="https://youtu.be/... o https://drive.google.com/...">
         </div>
 
         <!-- Grupo Subida de Archivos Local -->
-        <div class="form-group" id="group-lesson-file">
+        <div class="form-group" id="group-lesson-file" style="display: none;">
+          <div id="lesson-modal-quota-meter" style="margin-bottom: 10px;"></div>
           <label>Selecciona tu archivo</label>
           <div class="file-upload-wrapper">
             <input type="file" class="file-upload-input" id="new-lesson-file-input" accept="video/*,application/pdf">
@@ -1438,6 +1446,7 @@
           <h4 style="margin-bottom: 12px; color: var(--accent-color); font-size: 0.95rem; display: flex; align-items: center; gap: 8px;">
             <i class="fas fa-tasks"></i> Mis Tareas y Retroalimentación
           </h4>
+          <div id="profile-student-quota-meter" style="margin-bottom: 10px;"></div>
           <div id="profile-homework-list" style="display: flex; flex-direction: column; gap: 10px; max-height: 220px; overflow-y: auto; padding-right: 5px;">
             <!-- Dinámico: Tareas entregadas -->
           </div>
@@ -1900,6 +1909,6 @@
   <canvas id="cert-canvas" style="display: none;" width="2000" height="1414"></canvas>
 
   <!-- Custom App Logic -->
-  <script type="module" src="app.js?v=2076"></script>
+  <script type="module" src="app.js?v=2077"></script>
 </body>
 </html>

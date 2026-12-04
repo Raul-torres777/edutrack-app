@@ -774,6 +774,13 @@ export const db = {
 
     console.log('[RESET] IDs encontrados para el usuario:', userIds);
 
+    // 1.5 Liberar archivos PDF del alumno en Supabase Storage para recuperar espacio
+    try {
+      await this.cleanupStudentStorageFiles(userIds, courseId);
+    } catch (stCleanErr) {
+      console.warn('[RESET] Aviso al limpiar PDFs del alumno en Storage:', stCleanErr);
+    }
+
     // 2. Borrar registros en Supabase usando fetch REST API directo (método más confiable)
     const tables = ['progress', 'quiz_results', 'certificates', 'lesson_feedbacks', 'homework_submissions'];
     const headers = {
@@ -947,6 +954,12 @@ export const db = {
 
   async resetAllStudentsProgress() {
     console.log('[RESET ALL] Iniciando reinicio global de avance...');
+    // 0. Liberar todos los PDFs de tareas de alumnos en Supabase Storage (conservando materiales de escuela)
+    try {
+      await this.cleanupAllStudentsStorageFiles();
+    } catch (stAllErr) {
+      console.warn('[RESET ALL] Aviso al limpiar PDFs globales en Storage:', stAllErr);
+    }
     // 1. Limpiar todo en Supabase usando REST API directo
     const tables = ['progress', 'quiz_results', 'certificates', 'lesson_feedbacks', 'homework_submissions'];
     const headers = {
@@ -1551,17 +1564,345 @@ export const db = {
     return true;
   },
 
+  // ==================== CUOTAS DE ALMACENAMIENTO Y ENTREGAS ====================
+  _defaultStorageQuotas() {
+    return {
+      studentQuotaMB: 100,
+      maxPdfFileMB: 10,
+      schoolQuotaMB: 10240,
+      serverPlanMB: 1024,
+      allowLocalVideoUpload: false
+    };
+  },
+
+  _extractStoragePathFromPublicUrl(url) {
+    if (!url || typeof url !== 'string') return '';
+    const marker = '/object/public/homework-submissions/';
+    const idx = url.indexOf(marker);
+    if (idx === -1) return '';
+    return decodeURIComponent(url.slice(idx + marker.length).split('?')[0]);
+  },
+
+  _extractByteSizeFromUrl(url) {
+    if (!url || typeof url !== 'string') return 0;
+    const m = url.match(/__sz(\d+)\.[a-z0-9]+(?:\?|$)/i);
+    return m ? (parseInt(m[1], 10) || 0) : 0;
+  },
+
+  async getStorageQuotaSettings(forceRefresh = false) {
+    const defaults = this._defaultStorageQuotas();
+    if (!forceRefresh && this._cachedQuotaSettings && (Date.now() - (this._cachedQuotaTs || 0) < 30000)) {
+      return { ...defaults, ...this._cachedQuotaSettings };
+    }
+
+    try {
+      const { data: urlData } = supabase.storage
+        .from('homework-submissions')
+        .getPublicUrl('_system/storage_quotas.json');
+      if (urlData && urlData.publicUrl) {
+        const res = await fetch(`${urlData.publicUrl}?t=${Date.now()}`, { cache: 'no-store' });
+        if (res.ok) {
+          const remote = await res.json();
+          if (remote && typeof remote === 'object') {
+            const merged = { ...defaults, ...remote };
+            this._cachedQuotaSettings = merged;
+            this._cachedQuotaTs = Date.now();
+            try { localStorage.setItem('edutrack_storage_quotas', JSON.stringify(merged)); } catch {}
+            return merged;
+          }
+        }
+      }
+    } catch (e) {}
+
+    try {
+      const localRaw = localStorage.getItem('edutrack_storage_quotas');
+      if (localRaw) {
+        const parsed = JSON.parse(localRaw);
+        return { ...defaults, ...parsed };
+      }
+    } catch (e) {}
+
+    return defaults;
+  },
+
+  async saveStorageQuotaSettings(settings) {
+    const defaults = this._defaultStorageQuotas();
+    const payload = {
+      studentQuotaMB: Math.max(5, Number(settings.studentQuotaMB) || defaults.studentQuotaMB),
+      maxPdfFileMB: Math.max(1, Number(settings.maxPdfFileMB) || defaults.maxPdfFileMB),
+      schoolQuotaMB: Math.max(100, Number(settings.schoolQuotaMB) || defaults.schoolQuotaMB),
+      serverPlanMB: Math.max(256, Number(settings.serverPlanMB) || defaults.serverPlanMB),
+      allowLocalVideoUpload: Boolean(settings.allowLocalVideoUpload),
+      updatedAt: new Date().toISOString()
+    };
+
+    try { localStorage.setItem('edutrack_storage_quotas', JSON.stringify(payload)); } catch {}
+    this._cachedQuotaSettings = payload;
+    this._cachedQuotaTs = Date.now();
+
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const { error } = await supabase.storage
+      .from('homework-submissions')
+      .upload('_system/storage_quotas.json', blob, {
+        upsert: true,
+        contentType: 'application/json',
+        cacheControl: '0'
+      });
+    if (error) {
+      console.warn('Aviso: cuotas guardadas localmente, pendiente sincronizar en bucket:', error.message);
+    }
+    return payload;
+  },
+
+  async _listBucketFilesUnderPrefix(prefix) {
+    const results = [];
+    try {
+      const { data: level1, error: err1 } = await supabase.storage
+        .from('homework-submissions')
+        .list(prefix, { limit: 200 });
+      if (err1 || !Array.isArray(level1)) return results;
+
+      const subfolders = [];
+      level1.forEach(entry => {
+        if (!entry || !entry.name || entry.name === '.emptyFolderPlaceholder') return;
+        const fullPath = prefix ? `${prefix}/${entry.name}` : entry.name;
+        if (entry.id && entry.metadata && typeof entry.metadata.size === 'number') {
+          results.push({ path: fullPath, size: entry.metadata.size });
+        } else {
+          subfolders.push(fullPath);
+        }
+      });
+
+      if (subfolders.length > 0) {
+        const nestedLists = await Promise.all(
+          subfolders.map(async subPath => {
+            const { data: level2 } = await supabase.storage
+              .from('homework-submissions')
+              .list(subPath, { limit: 200 });
+            return (level2 || [])
+              .filter(f => f && f.name && f.name !== '.emptyFolderPlaceholder')
+              .map(f => ({
+                path: `${subPath}/${f.name}`,
+                size: (f.metadata && typeof f.metadata.size === 'number')
+                  ? f.metadata.size
+                  : this._extractByteSizeFromUrl(f.name)
+              }));
+          })
+        );
+        nestedLists.forEach(arr => results.push(...arr));
+      }
+    } catch (e) {
+      console.warn('Error inspeccionando archivos en Storage:', e);
+    }
+    return results;
+  },
+
+  async getStudentStorageUsage(userId) {
+    const quotas = await this.getStorageQuotaSettings();
+    const limitMB = quotas.studentQuotaMB;
+    const limitBytes = limitMB * 1024 * 1024;
+    if (!userId) {
+      return { usedBytes: 0, limitBytes, usedMB: 0, limitMB, percent: 0, fileCount: 0, maxPdfFileMB: quotas.maxPdfFileMB };
+    }
+
+    const safeUser = String(userId).replace(/[^a-zA-Z0-9_-]/g, '_');
+    const files = await this._listBucketFilesUnderPrefix(safeUser);
+    let usedBytes = files.reduce((acc, f) => acc + (f.size || 0), 0);
+    let fileCount = files.length;
+
+    if (fileCount === 0) {
+      const subs = await this.getHomeworkSubmissions({ userId }).catch(() => []);
+      const pdfSubs = (subs || []).filter(s => s && s.pdf_url);
+      fileCount = pdfSubs.length;
+      usedBytes = pdfSubs.reduce((acc, s) => acc + this._extractByteSizeFromUrl(s.pdf_url), 0);
+    }
+
+    const usedMB = +(usedBytes / (1024 * 1024)).toFixed(2);
+    const percent = limitBytes > 0 ? Math.min(100, +((usedBytes / limitBytes) * 100).toFixed(1)) : 0;
+    return { usedBytes, limitBytes, usedMB, limitMB, percent, fileCount, maxPdfFileMB: quotas.maxPdfFileMB };
+  },
+
+  async getSchoolAndServerStorageSummary(forceRefreshQuotas = false) {
+    const quotas = await this.getStorageQuotaSettings(forceRefreshQuotas);
+    let studentBytes = 0;
+    let studentFileCount = 0;
+    let schoolMaterialBytes = 0;
+    let schoolMaterialCount = 0;
+    const byUserFolder = {};
+
+    try {
+      const { data: rootEntries } = await supabase.storage
+        .from('homework-submissions')
+        .list('', { limit: 200 });
+
+      const validRoots = (rootEntries || []).filter(
+        e => e && e.name && e.name !== '_system' && e.name !== '.emptyFolderPlaceholder'
+      );
+
+      await Promise.all(
+        validRoots.map(async root => {
+          const files = await this._listBucketFilesUnderPrefix(root.name);
+          const folderBytes = files.reduce((acc, f) => acc + (f.size || 0), 0);
+          if (root.name === '_school_materials') {
+            schoolMaterialBytes += folderBytes;
+            schoolMaterialCount += files.length;
+          } else {
+            studentBytes += folderBytes;
+            studentFileCount += files.length;
+            byUserFolder[root.name] = folderBytes;
+          }
+        })
+      );
+    } catch (e) {
+      console.warn('Error calculando resumen global de Storage:', e);
+    }
+
+    const totalUsedBytes = studentBytes + schoolMaterialBytes;
+    const schoolLimitBytes = quotas.schoolQuotaMB * 1024 * 1024;
+    const serverLimitBytes = quotas.serverPlanMB * 1024 * 1024;
+
+    return {
+      quotas,
+      studentBytes,
+      studentMB: +(studentBytes / (1024 * 1024)).toFixed(2),
+      studentFileCount,
+      schoolMaterialBytes,
+      schoolMaterialMB: +(schoolMaterialBytes / (1024 * 1024)).toFixed(2),
+      schoolMaterialCount,
+      totalUsedBytes,
+      totalUsedMB: +(totalUsedBytes / (1024 * 1024)).toFixed(2),
+      schoolLimitMB: quotas.schoolQuotaMB,
+      schoolPercent: schoolLimitBytes > 0 ? Math.min(100, +((totalUsedBytes / schoolLimitBytes) * 100).toFixed(1)) : 0,
+      serverLimitMB: quotas.serverPlanMB,
+      serverPercent: serverLimitBytes > 0 ? Math.min(100, +((totalUsedBytes / serverLimitBytes) * 100).toFixed(1)) : 0,
+      byUserFolder
+    };
+  },
+
+  async cleanupStudentStorageFiles(userIds, courseId = null) {
+    const pathsToDelete = new Set();
+    const subs = await this.getHomeworkSubmissions().catch(() => []);
+    (subs || []).forEach(s => {
+      if (!s || !s.pdf_url) return;
+      if (!userIds.includes(s.user_id)) return;
+      if (courseId && s.course_id !== courseId) return;
+      const p = this._extractStoragePathFromPublicUrl(s.pdf_url);
+      if (p) pathsToDelete.add(p);
+    });
+
+    for (const uid of (userIds || [])) {
+      const safeUser = String(uid).replace(/[^a-zA-Z0-9_-]/g, '_');
+      const prefix = courseId
+        ? `${safeUser}/${String(courseId).replace(/[^a-zA-Z0-9_-]/g, '_')}`
+        : safeUser;
+      const found = await this._listBucketFilesUnderPrefix(prefix);
+      found.forEach(f => { if (f.path) pathsToDelete.add(f.path); });
+    }
+
+    const list = Array.from(pathsToDelete);
+    if (list.length > 0) {
+      await supabase.storage.from('homework-submissions').remove(list);
+    }
+    return list.length;
+  },
+
+  async cleanupAllStudentsStorageFiles() {
+    const pathsToDelete = [];
+    const { data: rootEntries } = await supabase.storage
+      .from('homework-submissions')
+      .list('', { limit: 200 });
+    for (const root of (rootEntries || [])) {
+      if (!root || !root.name || root.name === '_system' || root.name === '_school_materials' || root.name === '.emptyFolderPlaceholder') {
+        continue;
+      }
+      const files = await this._listBucketFilesUnderPrefix(root.name);
+      files.forEach(f => { if (f.path) pathsToDelete.push(f.path); });
+    }
+    if (pathsToDelete.length > 0) {
+      await supabase.storage.from('homework-submissions').remove(pathsToDelete);
+    }
+    return pathsToDelete.length;
+  },
+
+  async uploadLessonResourceFile(file, courseId, oldUrl = '') {
+    if (!file) throw new Error('No se seleccionó ningún archivo.');
+    const quotas = await this.getStorageQuotaSettings();
+    const isVideo = file.type.startsWith('video/') || /\.(mp4|mov|webm|mkv|avi)$/i.test(file.name);
+    const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+
+    if (isVideo && !quotas.allowLocalVideoUpload) {
+      throw new Error('La subida directa de archivos de video está deshabilitada para cuidar el espacio escolar. Sube tu video a YouTube (No listado), Vimeo o Google Drive y pega su enlace (0 MB consumidos).');
+    }
+    if (!isPdf && !isVideo) {
+      throw new Error('Selecciona un documento PDF (o usa un enlace externo para otros formatos).');
+    }
+
+    const summary = await this.getSchoolAndServerStorageSummary();
+    const oldBytes = this._extractByteSizeFromUrl(oldUrl);
+    const schoolLimitBytes = quotas.schoolQuotaMB * 1024 * 1024;
+    if ((summary.totalUsedBytes - oldBytes + file.size) > schoolLimitBytes) {
+      throw new Error(`Se alcanzó el tope de almacenamiento institucional (${(quotas.schoolQuotaMB / 1024).toFixed(1)} GB). Usa enlaces de Google Drive o YouTube.`);
+    }
+
+    const safeCourse = String(courseId || 'general').replace(/[^a-zA-Z0-9_-]/g, '_');
+    const ext = (file.name.split('.').pop() || 'pdf').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const filePath = `_school_materials/${safeCourse}/recurso-${Date.now()}__sz${file.size}.${ext}`;
+
+    const { error: uploadError } = await supabase.storage
+      .from('homework-submissions')
+      .upload(filePath, file, { upsert: true, contentType: file.type || 'application/octet-stream' });
+
+    if (uploadError) {
+      throw new Error('No se pudo subir el recurso a Supabase Storage: ' + uploadError.message);
+    }
+
+    const oldPath = this._extractStoragePathFromPublicUrl(oldUrl);
+    if (oldPath && oldPath.startsWith('_school_materials/')) {
+      supabase.storage.from('homework-submissions').remove([oldPath]).catch(() => {});
+    }
+
+    const { data: urlData } = supabase.storage
+      .from('homework-submissions')
+      .getPublicUrl(filePath);
+
+    return {
+      publicUrl: urlData?.publicUrl || '',
+      fileName: file.name,
+      byteSize: file.size
+    };
+  },
+
   // ==================== ENTREGAS DE TAREAS (PDF Y GOOGLE DRIVE) ====================
-  async uploadHomeworkPdf(file, userId, courseId, lessonId) {
+  async uploadHomeworkPdf(file, userId, courseId, lessonId, oldPdfUrl = '') {
     if (!file) throw new Error('No se seleccionó ningún archivo PDF.');
     const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
     if (!isPdf) throw new Error('El archivo debe ser formato PDF (.pdf).');
-    if (file.size > 10 * 1024 * 1024) throw new Error('El archivo PDF no debe superar los 10 MB.');
+
+    const quotas = await this.getStorageQuotaSettings();
+    const maxFileBytes = quotas.maxPdfFileMB * 1024 * 1024;
+    if (file.size > maxFileBytes) {
+      throw new Error(`El archivo PDF no debe superar los ${quotas.maxPdfFileMB} MB. Si pesa más, súbelo a Google Drive y pega el enlace.`);
+    }
+
+    const [studentUsage, schoolSummary] = await Promise.all([
+      this.getStudentStorageUsage(userId),
+      this.getSchoolAndServerStorageSummary()
+    ]);
+
+    const oldBytes = this._extractByteSizeFromUrl(oldPdfUrl);
+    if ((studentUsage.usedBytes - oldBytes + file.size) > studentUsage.limitBytes) {
+      throw new Error(`Has alcanzado tu cuota individual de ${quotas.studentQuotaMB} MB en archivos PDF (llevas ${studentUsage.usedMB} MB usados). Puedes entregar tu tarea pegando un enlace de Google Drive sin límite.`);
+    }
+
+    const schoolLimitBytes = quotas.schoolQuotaMB * 1024 * 1024;
+    if ((schoolSummary.totalUsedBytes - oldBytes + file.size) > schoolLimitBytes) {
+      throw new Error('La institución ha alcanzado su límite de almacenamiento directo. Por favor entrega tu tarea mediante enlace de Google Drive.');
+    }
 
     const safeUser = String(userId || 'anon').replace(/[^a-zA-Z0-9_-]/g, '_');
     const safeCourse = String(courseId || 'course').replace(/[^a-zA-Z0-9_-]/g, '_');
     const safeLesson = String(lessonId || 'lesson').replace(/[^a-zA-Z0-9_-]/g, '_');
-    const filePath = `${safeUser}/${safeCourse}/${safeLesson}-${Date.now()}.pdf`;
+    const filePath = `${safeUser}/${safeCourse}/${safeLesson}-${Date.now()}__sz${file.size}.pdf`;
 
     const { error: uploadError } = await supabase.storage
       .from('homework-submissions')
@@ -1571,13 +1912,19 @@ export const db = {
       throw new Error('No se pudo subir el PDF a Supabase Storage: ' + uploadError.message);
     }
 
+    const oldPath = this._extractStoragePathFromPublicUrl(oldPdfUrl);
+    if (oldPath && !oldPath.startsWith('_system/')) {
+      supabase.storage.from('homework-submissions').remove([oldPath]).catch(() => {});
+    }
+
     const { data: urlData } = supabase.storage
       .from('homework-submissions')
       .getPublicUrl(filePath);
 
     return {
       publicUrl: urlData?.publicUrl || '',
-      fileName: file.name
+      fileName: file.name,
+      byteSize: file.size
     };
   },
 
