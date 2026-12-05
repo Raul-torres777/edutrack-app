@@ -146,8 +146,16 @@ if (!db.deleteLiveSession) {
 
 // === REGISTRO DE PWA SERVICE WORKER ===
 if ('serviceWorker' in navigator) {
+  let swRefreshing = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!swRefreshing) {
+      swRefreshing = true;
+      window.location.reload();
+    }
+  });
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').then(reg => {
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(reg => {
+      reg.update().catch(() => {});
       console.log('✅ EduTrack PWA Service Worker activo con scope:', reg.scope);
     }).catch(err => {
       console.warn('⚠️ EduTrack PWA Service Worker aviso:', err);
@@ -10952,7 +10960,7 @@ async function renderAdminStorageControlPanel(isCoordinator = false) {
         <div class="admin-quota-bars-grid">
           <div class="quota-meter-box">
             <div class="quota-meter-header">
-              <span style="font-weight:700;color:var(--text-primary);"><i class="fas fa-cloud" style="color:#6366f1;"></i> Capacidad Global en la Nube</span>
+              <span style="font-weight:700;color:var(--text-primary);"><i class="fas fa-cloud" style="color:#6366f1;"></i> Tu Servidor Global</span>
               <span><strong>${formatStorageAmount(s.totalUsedMB)}</strong> / ${formatStorageAmount(s.serverLimitMB)} (${s.serverPercent}%)</span>
             </div>
             <div class="quota-meter-track">

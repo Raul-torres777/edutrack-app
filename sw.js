@@ -1,4 +1,4 @@
-const CACHE_NAME = 'edutrack-pwa-v96';
+const CACHE_NAME = 'edutrack-pwa-v97';
 const NETWORK_TIMEOUT_MS = 4000;
 const ASSETS = [
   './',
@@ -50,8 +50,13 @@ self.addEventListener('fetch', event => {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), NETWORK_TIMEOUT_MS);
 
+  const isSameOrigin = event.request.url.startsWith(self.location.origin);
+  const fetchOptions = isSameOrigin
+    ? { signal: controller.signal, cache: 'no-cache' }
+    : { signal: controller.signal };
+
   event.respondWith(
-    fetch(event.request, { signal: controller.signal })
+    fetch(event.request, fetchOptions)
       .then(networkResponse => {
         clearTimeout(timeoutId);
         if (networkResponse && networkResponse.status === 200 && networkResponse.type === 'basic') {
