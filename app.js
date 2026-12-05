@@ -3713,13 +3713,14 @@ function getStudentCourseProgressItems(student, coursesList, progressList) {
   const courseIds = Array.from(new Set([...assigned, ...progRows.map(p => p.course_id)])).filter(Boolean);
   return courseIds.map(cid => {
     const course = (coursesList || []).find(c => c.id === cid);
-    const title = course ? course.title : cid;
+    if (!course) return null;
+    const title = course.title;
     const total = getCourseLessonCount(course);
     const row = progRows.find(p => p.course_id === cid);
     const done = row && Array.isArray(row.completed_lessons) ? row.completed_lessons.length : 0;
     const pct = total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0;
     return { cid, title, pct };
-  });
+  }).filter(Boolean);
 }
 
 function renderAdminCertificatesTable(certs) {
@@ -3817,8 +3818,8 @@ async function loadAdminPanel() {
     renderAdminList(allAdminUsers.filter(u => u.role === 'admin'));
   }
 
-  // --- Tabla de usuarios ---
-  renderAdminUsersTable(visibleUsers);
+  // --- Tabla de usuarios con pestañas por rol ---
+  refreshAdminUsersView();
 
   // --- Tabla de certificados emitidos ---
   renderAdminCertificatesTable(allAdminCertsCache);
@@ -3827,18 +3828,83 @@ async function loadAdminPanel() {
   const searchInput = document.getElementById('admin-user-search');
   if (searchInput) {
     searchInput.oninput = function() {
-      const q = this.value.toLowerCase().trim();
-      const filtered = q
-        ? visibleUsers.filter(u =>
-            (u.fullName || u.username || '').toLowerCase().includes(q) ||
-            (u.email || '').toLowerCase().includes(q) ||
-            (u.phone || '').includes(q) ||
-            (u.matricula || '').toLowerCase().includes(q)
-          )
-        : visibleUsers;
-      renderAdminUsersTable(filtered);
+      refreshAdminUsersView();
     };
   }
+}
+
+let activeAdminRoleFilter = 'student';
+
+window.setAdminRoleFilter = function(roleKey) {
+  activeAdminRoleFilter = roleKey || 'student';
+  refreshAdminUsersView();
+};
+
+function refreshAdminUsersView() {
+  const isCoordinator = currentUser && currentUser.role === 'coordinator';
+  const baseUsers = isCoordinator
+    ? (allAdminUsers || []).filter(u => u.role === 'student' || u.role === 'instructor')
+    : (allAdminUsers || []);
+
+  if (isCoordinator && activeAdminRoleFilter === 'staff') {
+    activeAdminRoleFilter = 'student';
+  }
+
+  const searchInput = document.getElementById('admin-user-search');
+  const q = searchInput ? searchInput.value.toLowerCase().trim() : '';
+  const searchMatched = q
+    ? baseUsers.filter(u =>
+        (u.fullName || u.username || '').toLowerCase().includes(q) ||
+        (u.email || '').toLowerCase().includes(q) ||
+        (u.phone || '').includes(q) ||
+        (u.matricula || '').toLowerCase().includes(q)
+      )
+    : baseUsers;
+
+  const studentCount = searchMatched.filter(u => u.role === 'student').length;
+  const instructorCount = searchMatched.filter(u => u.role === 'instructor').length;
+  const staffCount = searchMatched.filter(u => u.role === 'coordinator' || u.role === 'admin').length;
+
+  const tabsEl = document.getElementById('admin-role-tabs');
+  if (tabsEl) {
+    const tabs = [
+      { key: 'student', icon: 'fas fa-user-graduate', label: 'Estudiantes', count: studentCount },
+      { key: 'instructor', icon: 'fas fa-chalkboard-teacher', label: 'Instructores', count: instructorCount }
+    ];
+    if (!isCoordinator) {
+      tabs.push({ key: 'staff', icon: 'fas fa-user-shield', label: 'Coordinadores y Admins', count: staffCount });
+    }
+    tabs.push({ key: 'all', icon: 'fas fa-layer-group', label: 'Todos', count: searchMatched.length });
+
+    tabsEl.innerHTML = tabs.map(t => `
+      <button type="button" class="admin-role-tab-btn ${activeAdminRoleFilter === t.key ? 'active' : ''}" onclick="setAdminRoleFilter('${t.key}')">
+        <i class="${t.icon}"></i>
+        <span>${t.label}</span>
+        <span class="admin-role-tab-count">${t.count}</span>
+      </button>
+    `).join('');
+  }
+
+  const selectAllCb = document.getElementById('select-all-students-cb');
+  if (selectAllCb) {
+    selectAllCb.checked = false;
+    selectAllCb.style.visibility = (activeAdminRoleFilter === 'student' || activeAdminRoleFilter === 'all') ? 'visible' : 'hidden';
+  }
+
+  const roleFiltered = searchMatched.filter(u => {
+    if (activeAdminRoleFilter === 'student') return u.role === 'student';
+    if (activeAdminRoleFilter === 'instructor') return u.role === 'instructor';
+    if (activeAdminRoleFilter === 'staff') return u.role === 'coordinator' || u.role === 'admin';
+    return true;
+  }).sort((a, b) => {
+    if (a.id === 'admin') return -1;
+    if (b.id === 'admin') return 1;
+    const nameA = (a.fullName || a.username || '').trim();
+    const nameB = (b.fullName || b.username || '').trim();
+    return nameA.localeCompare(nameB, 'es');
+  });
+
+  renderAdminUsersTable(roleFiltered);
 }
 
 function renderAdminList(admins) {
@@ -3883,8 +3949,8 @@ function renderAdminUsersTable(users) {
   };
 
   if (!users || users.length === 0) {
-    if (tbody) tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;padding:20px;color:var(--text-secondary);">No se encontraron usuarios.</td></tr>';
-    if (cardsList) cardsList.innerHTML = '<p style="color:var(--text-secondary);text-align:center;padding:20px;">No se encontraron usuarios.</p>';
+    if (tbody) tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:28px;color:var(--text-secondary);">No hay usuarios registrados en esta pestaña.</td></tr>';
+    if (cardsList) cardsList.innerHTML = '<p style="color:var(--text-secondary);text-align:center;padding:20px;">No hay usuarios registrados en esta pestaña.</p>';
     return;
   }
 
@@ -3983,21 +4049,22 @@ function renderAdminUsersTable(users) {
             <i class="fas ${isBlocked ? 'fa-unlock' : 'fa-ban'}"></i>
           </button>`
         : '';
-      actions = `
-        <div style="display:flex;align-items:center;justify-content:flex-end;gap:5px;">
-          ${courseActionBtn}
-          ${roleSelect}
-          <button type="button" class="btn btn-warning btn-sm" onclick="event.stopPropagation(); adminResetStudentProgress('${user.id}', '${safeName}')" style="padding:4px 8px;font-size:0.74rem;white-space:nowrap;" title="Reiniciar Avance">
+      const resetBtn = user.role === 'student'
+        ? `<button type="button" class="btn btn-warning btn-sm" onclick="event.stopPropagation(); adminResetStudentProgress('${user.id}', '${safeName}')" style="padding:5px 9px;font-size:0.75rem;white-space:nowrap;" title="Reiniciar Avance del alumno">
             <i class="fas fa-undo"></i> Avance
-          </button>
+          </button>`
+        : '';
+      actions = `
+        <div class="admin-actions-bar">
+          ${courseActionBtn}
+          ${resetBtn}
+          ${roleSelect}
           ${blockBtn}
         </div>`;
       cardActions = `
         ${roleSelect}
         ${courseActionBtn}
-        <button type="button" class="btn btn-warning btn-sm" onclick="event.stopPropagation(); adminResetStudentProgress('${user.id}', '${safeName}')">
-          <i class="fas fa-undo"></i> Avance
-        </button>
+        ${resetBtn}
         ${blockBtn}`;
     }
 
@@ -4008,27 +4075,52 @@ function renderAdminUsersTable(users) {
     const bulkCheckboxHtml = user.role === 'student'
       ? `<input type="checkbox" class="student-bulk-cb" data-student-id="${user.id}" ${isBulkChecked} onchange="toggleBulkStudentSelection('${user.id}', this.checked)" style="width:15px;height:15px;cursor:pointer;">`
       : '';
-    const matChipHtml = user.matricula
-      ? `<span class="matricula-chip">${escapeChatHtml(user.matricula)}</span>`
-      : '<span style="color:var(--text-secondary);">—</span>';
+    const matSubHtml = (user.role === 'student' && user.matricula)
+      ? `<div style="margin-top:3px;"><span class="matricula-chip">${escapeChatHtml(user.matricula)}</span></div>`
+      : '';
 
-    // ── Fila de tabla (desktop) ──
+    const avatarGradient = user.role === 'instructor'
+      ? 'linear-gradient(135deg, #10b981, #059669)'
+      : (user.role === 'coordinator'
+          ? 'linear-gradient(135deg, #06b6d4, #0284c7)'
+          : (user.role === 'admin'
+              ? 'linear-gradient(135deg, #6366f1, #8b5cf6)'
+              : 'linear-gradient(135deg, #3b82f6, #6366f1)'));
+
+    const coursesCellDisplay = user.role === 'coordinator'
+      ? `<span style="font-size:0.78rem;color:var(--text-secondary);"><i class="fas fa-clipboard-list" style="margin-right:4px;"></i>Control escolar</span>`
+      : (user.role === 'admin'
+          ? `<span style="font-size:0.78rem;color:var(--text-secondary);"><i class="fas fa-crown" style="margin-right:4px;color:#f59e0b;"></i>Acceso total</span>`
+          : taughtCoursesCellHtml);
+
+    // ── Fila de tabla ordenada (6 columnas limpias) ──
     rows += `
       <tr>
         <td style="text-align:center;">${bulkCheckboxHtml}</td>
         <td>
-          <div style="display:flex;align-items:center;gap:6px;">
-            <strong style="color:var(--text-primary); font-size:0.88rem;">${name}</strong>
-            ${editNameBtnHtml}
+          <div class="admin-user-identity">
+            <span class="admin-user-mini-avatar" style="background:${avatarGradient};">${escapeChatHtml(initial)}</span>
+            <div style="min-width:0;">
+              <div style="display:flex;align-items:center;gap:6px;">
+                <strong style="color:var(--text-primary); font-size:0.9rem;">${escapeChatHtml(name)}</strong>
+                ${editNameBtnHtml}
+              </div>
+              ${matSubHtml}
+            </div>
           </div>
         </td>
-        <td style="white-space:nowrap;">${matChipHtml}</td>
-        <td style="color:var(--text-secondary); font-size:0.82rem; white-space:nowrap;">${user.email || '—'}</td>
-        <td style="color:var(--text-secondary); font-size:0.82rem; white-space:nowrap;">${user.phone || '—'}</td>
-        <td style="white-space:nowrap;">${roleLabel}${blockedBadge}</td>
-        <td>${taughtCoursesCellHtml}</td>
-        <td style="color:var(--text-secondary); font-size:0.8rem; white-space:nowrap;">${regDate}</td>
-        <td style="text-align:right; white-space:nowrap;">${actions}</td>
+        <td>
+          <div class="admin-contact-stack">
+            <span style="color:var(--text-primary);white-space:nowrap;"><i class="far fa-envelope" style="color:var(--text-secondary);width:14px;margin-right:4px;"></i>${escapeChatHtml(user.email || '—')}</span>
+            <span style="color:var(--text-secondary);font-size:0.76rem;white-space:nowrap;"><i class="fas fa-phone-alt" style="width:14px;margin-right:4px;font-size:0.7rem;"></i>${escapeChatHtml(user.phone || '—')}</span>
+          </div>
+        </td>
+        <td style="max-width:250px;">${coursesCellDisplay}</td>
+        <td style="white-space:nowrap;">
+          <div>${roleLabel}${blockedBadge}</div>
+          <div style="font-size:0.74rem;color:var(--text-secondary);margin-top:4px;">Alta: ${regDate}</div>
+        </td>
+        <td style="text-align:right;">${actions}</td>
       </tr>`;
 
     // ── Card (móvil) ──

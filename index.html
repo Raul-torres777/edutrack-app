@@ -19,7 +19,7 @@
   <link rel="apple-touch-icon" href="icon-192.png?v=2">
 
   <!-- Custom Styling -->
-  <link rel="stylesheet" href="style.css?v=35">
+  <link rel="stylesheet" href="style.css?v=36">
 </head>
 <body>
   <!-- Splash Screen de Inicio -->
@@ -599,26 +599,26 @@
           </div>
         </div>
 
+        <!-- Pestañas separadoras por Rol -->
+        <div class="admin-role-tabs" id="admin-role-tabs"></div>
+
         <div class="admin-table-desktop">
           <div class="table-container">
-            <table class="custom-table">
+            <table class="custom-table admin-clean-users-table">
               <thead>
                 <tr>
-                  <th style="width: 34px; text-align: center;">
-                    <input type="checkbox" id="select-all-students-cb" onchange="toggleSelectAllStudents(this.checked)" title="Seleccionar todos los alumnos" style="width: 15px; height: 15px; cursor: pointer;">
+                  <th style="width: 36px; text-align: center;">
+                    <input type="checkbox" id="select-all-students-cb" onchange="toggleSelectAllStudents(this.checked)" title="Seleccionar alumnos visibles" style="width: 15px; height: 15px; cursor: pointer;">
                   </th>
-                  <th>Nombre</th>
-                  <th>Matrícula</th>
-                  <th>Correo</th>
-                  <th>Teléfono</th>
-                  <th>Rol</th>
+                  <th>Usuario / Matrícula</th>
+                  <th>Contacto</th>
                   <th>Cursos / Avance</th>
-                  <th>Registro</th>
+                  <th>Rol y Alta</th>
                   <th style="text-align: right;">Acciones</th>
                 </tr>
               </thead>
               <tbody id="admin-users-table-body">
-                <tr><td colspan="9" style="text-align: center; padding: 30px; color: var(--text-secondary);">Cargando usuarios...</td></tr>
+                <tr><td colspan="6" style="text-align: center; padding: 30px; color: var(--text-secondary);">Cargando usuarios...</td></tr>
               </tbody>
             </table>
           </div>
@@ -1909,6 +1909,6 @@
   <canvas id="cert-canvas" style="display: none;" width="2000" height="1414"></canvas>
 
   <!-- Custom App Logic -->
-  <script type="module" src="app.js?v=2079"></script>
+  <script type="module" src="app.js?v=2080"></script>
 </body>
 </html>
