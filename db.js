@@ -1853,7 +1853,7 @@ export const db = {
       .upload(filePath, file, { upsert: true, contentType: file.type || 'application/octet-stream' });
 
     if (uploadError) {
-      throw new Error('No se pudo subir el recurso a Supabase Storage: ' + uploadError.message);
+      throw new Error('No se pudo subir el recurso al almacenamiento en la nube: ' + uploadError.message);
     }
 
     const oldPath = this._extractStoragePathFromPublicUrl(oldUrl);
@@ -1909,7 +1909,7 @@ export const db = {
       .upload(filePath, file, { upsert: true, contentType: 'application/pdf' });
 
     if (uploadError) {
-      throw new Error('No se pudo subir el PDF a Supabase Storage: ' + uploadError.message);
+      throw new Error('No se pudo subir el PDF al almacenamiento en la nube: ' + uploadError.message);
     }
 
     const oldPath = this._extractStoragePathFromPublicUrl(oldPdfUrl);
@@ -1995,7 +1995,7 @@ export const db = {
 
     const { error } = await supabase.from('homework_submissions').upsert(record);
     if (error) {
-      throw new Error('Error al guardar entrega en Supabase: ' + error.message);
+      throw new Error('Error al guardar la entrega en el servidor: ' + error.message);
     }
     return record;
   },
@@ -2105,7 +2105,7 @@ export const db = {
     } catch (e) {}
 
     const { error } = await supabase.from('chat_messages').insert([record]);
-    if (error) throw new Error('Error al enviar mensaje en Supabase: ' + error.message);
+    if (error) throw new Error('Error al enviar el mensaje: ' + error.message);
     return record;
   },
 

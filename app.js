@@ -1,4 +1,4 @@
-import { db } from './db.js?v=2069';
+import { db } from './db.js?v=2070';
 
 // Sistema de notificaciones Toast integrado (reemplaza alert() nativo del navegador)
 function showToast(message, type = null) {
@@ -5124,7 +5124,7 @@ window.toggleStudentBlock = function(userId, studentName, currentlyBlocked) {
         if (typeof loadAdminPanel === 'function') await loadAdminPanel();
       } catch (err) {
         console.error('Error al cambiar estado de bloqueo:', err);
-        alert('No se pudo actualizar el estado del alumno (verifica que la columna is_blocked exista en Supabase): ' + (err.message || err));
+        alert('No se pudo actualizar el estado del alumno en la base de datos: ' + (err.message || err));
       }
     }
   });
@@ -7524,7 +7524,7 @@ async function enablePushNotifications(btn) {
 
     if (error) {
       console.warn('Error guardando suscripción push:', error.message);
-      alert('Permiso activado, pero falta crear la tabla push_subscriptions en Supabase.');
+      alert('Permiso activado, pero aún falta configurar las suscripciones de notificaciones en el servidor.');
       return;
     }
 
@@ -8972,7 +8972,7 @@ window.replyLessonFeedbackHandler = async function(feedbackId, studentName, curr
     alert('¡Respuesta enviada y alumno notificado!');
     await loadInstructorFeedbacks();
   } catch (err) {
-    alert('Error al guardar respuesta (verifica la columna instructor_reply en Supabase): ' + (err.message || err));
+    alert('Error al guardar la respuesta en el servidor: ' + (err.message || err));
   }
 };
 
@@ -10942,7 +10942,7 @@ async function renderAdminStorageControlPanel(isCoordinator = false) {
             <h3 style="margin:0 0 3px 0;font-size:1.08rem;display:flex;align-items:center;gap:8px;">
               <i class="fas fa-server" style="color:var(--primary-color);"></i> Control de Almacenamiento y Topes por Escuela / Alumno
             </h3>
-            <small style="color:var(--text-secondary);font-size:0.8rem;">Monitorea el espacio real en Supabase Storage y ajusta las cuotas incluidas en tu plan.</small>
+            <small style="color:var(--text-secondary);font-size:0.8rem;">Monitorea el espacio real en la nube y ajusta las cuotas incluidas en el plan institucional.</small>
           </div>
           <button type="button" class="btn btn-secondary btn-sm" onclick="renderAdminStorageControlPanel(false)" title="Actualizar medición">
             <i class="fas fa-sync-alt"></i> Actualizar
@@ -10952,7 +10952,7 @@ async function renderAdminStorageControlPanel(isCoordinator = false) {
         <div class="admin-quota-bars-grid">
           <div class="quota-meter-box">
             <div class="quota-meter-header">
-              <span style="font-weight:700;color:var(--text-primary);"><i class="fas fa-cloud" style="color:#6366f1;"></i> Tu Servidor Global (Supabase)</span>
+              <span style="font-weight:700;color:var(--text-primary);"><i class="fas fa-cloud" style="color:#6366f1;"></i> Capacidad Global en la Nube</span>
               <span><strong>${formatStorageAmount(s.totalUsedMB)}</strong> / ${formatStorageAmount(s.serverLimitMB)} (${s.serverPercent}%)</span>
             </div>
             <div class="quota-meter-track">
@@ -10991,11 +10991,11 @@ async function renderAdminStorageControlPanel(isCoordinator = false) {
             <input type="number" id="quota-input-school-gb" class="form-control" min="0.5" max="500" step="0.5" value="${schoolGBVal}" style="padding:7px 10px;font-size:0.85rem;">
           </div>
           <div>
-            <label style="font-size:0.76rem;font-weight:700;color:var(--text-secondary);display:block;margin-bottom:4px;">Tu Plan Supabase</label>
+            <label style="font-size:0.76rem;font-weight:700;color:var(--text-secondary);display:block;margin-bottom:4px;">Capacidad del Servidor</label>
             <select id="quota-input-server-plan" class="form-control" style="padding:7px 10px;font-size:0.85rem;">
-              <option value="1024" ${s.quotas.serverPlanMB <= 1024 ? 'selected' : ''}>1 GB (Plan Gratis)</option>
-              <option value="102400" ${s.quotas.serverPlanMB === 102400 ? 'selected' : ''}>100 GB (Plan Pro)</option>
-              <option value="256000" ${s.quotas.serverPlanMB >= 256000 ? 'selected' : ''}>250 GB (Plan Escala)</option>
+              <option value="1024" ${s.quotas.serverPlanMB <= 1024 ? 'selected' : ''}>1 GB (Plan Inicial)</option>
+              <option value="102400" ${s.quotas.serverPlanMB === 102400 ? 'selected' : ''}>100 GB (Plan Profesional)</option>
+              <option value="256000" ${s.quotas.serverPlanMB >= 256000 ? 'selected' : ''}>250 GB (Plan Empresarial)</option>
             </select>
           </div>
           <div style="grid-column: 1 / -1; display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-top:4px;">
