@@ -1647,6 +1647,8 @@ window.openAssignInstructorCoursesModal = async function(instructorId, evt) {
   isInstructorTeachAssignMode = true;
   isBulkAssignMode = false;
   currentSelectedStudentId = null;
+  const modalH3 = DOM.modalAssignCourses.querySelector('.modal-header h3');
+  if (modalH3) modalH3.textContent = 'Asignar Cursos para Impartir (Maestro)';
 
   DOM.assignCoursesList.innerHTML = '<div style="padding: 20px; color: var(--text-secondary); text-align: center;"><i class="fas fa-circle-notch fa-spin"></i> Cargando catálogo...</div>';
   DOM.modalAssignCourses.classList.add('active');
@@ -1701,6 +1703,8 @@ async function openAssignCoursesModal(studentId, evt) {
   currentSelectedInstructorObj = null;
   currentSelectedStudentId = studentId;
   if (!DOM.modalAssignCourses) return;
+  const modalH3 = DOM.modalAssignCourses.querySelector('.modal-header h3');
+  if (modalH3) modalH3.textContent = 'Asignar Cursos para Cursar (Alumno)';
 
   DOM.assignCoursesList.innerHTML = '<div style="padding: 20px; color: var(--text-secondary); text-align: center;"><i class="fas fa-circle-notch fa-spin"></i> Cargando catálogo...</div>';
   DOM.modalAssignCourses.classList.add('active');
@@ -3973,24 +3977,30 @@ function renderAdminUsersTable(users) {
     const taughtCourses = user.role === 'instructor'
       ? (allAdminCoursesCache || []).filter(c => matchesInstructorName(c.instructor, user))
       : [];
-    const studentProgItems = user.role === 'student'
+    const studentProgItems = !isProtected
       ? getStudentCourseProgressItems(user, allAdminCoursesCache, allAdminProgressCache)
       : [];
 
+    const studentEnrolledPillsHtml = studentProgItems.length > 0
+      ? `<div style="display:flex;flex-wrap:wrap;gap:4px;">${studentProgItems.map(item => {
+          const isZero = item.pct === 0;
+          const bg = isZero ? 'rgba(245,158,11,0.12)' : 'rgba(16,185,129,0.12)';
+          const col = isZero ? '#d97706' : '#059669';
+          const brd = isZero ? 'rgba(245,158,11,0.3)' : 'rgba(16,185,129,0.3)';
+          const prefix = user.role !== 'student' ? '<i class="fas fa-user-graduate" style="margin-right:3px;"></i>' : '';
+          return `<span class="badge" style="font-size:0.72rem;background:${bg};color:${col};border:1px solid ${brd};padding:2px 7px;" title="Curso inscrito como alumno">${prefix}${escapeChatHtml(item.title)}: <strong>${item.pct}%</strong></span>`;
+        }).join('')}</div>`
+      : '';
+
     const taughtCoursesCellHtml = user.role === 'instructor'
-      ? (taughtCourses.length > 0
-          ? `<div style="display:flex;flex-wrap:wrap;gap:4px;">${taughtCourses.map(c => `<span class="badge" style="font-size:0.72rem;background:rgba(59,130,246,0.12);color:var(--primary-color);border:1px solid rgba(59,130,246,0.25);padding:2px 7px;"><i class="fas fa-book" style="margin-right:3px;"></i>${escapeChatHtml(c.title)}</span>`).join('')}</div>`
-          : `<span style="font-size:0.76rem;color:var(--text-secondary);font-style:italic;">Sin cursos asignados</span>`)
+      ? [
+          taughtCourses.length > 0
+            ? `<div style="display:flex;flex-wrap:wrap;gap:4px;">${taughtCourses.map(c => `<span class="badge" style="font-size:0.72rem;background:rgba(59,130,246,0.12);color:var(--primary-color);border:1px solid rgba(59,130,246,0.25);padding:2px 7px;" title="Curso que imparte como maestro"><i class="fas fa-chalkboard-teacher" style="margin-right:3px;"></i>${escapeChatHtml(c.title)}</span>`).join('')}</div>`
+            : (studentProgItems.length === 0 ? `<span style="font-size:0.76rem;color:var(--text-secondary);font-style:italic;">Sin cursos asignados</span>` : ''),
+          studentEnrolledPillsHtml
+        ].filter(Boolean).join('<div style="height:4px;"></div>')
       : (user.role === 'student'
-          ? (studentProgItems.length > 0
-              ? `<div style="display:flex;flex-wrap:wrap;gap:4px;">${studentProgItems.map(item => {
-                  const isZero = item.pct === 0;
-                  const bg = isZero ? 'rgba(245,158,11,0.12)' : 'rgba(16,185,129,0.12)';
-                  const col = isZero ? '#d97706' : '#059669';
-                  const brd = isZero ? 'rgba(245,158,11,0.3)' : 'rgba(16,185,129,0.3)';
-                  return `<span class="badge" style="font-size:0.72rem;background:${bg};color:${col};border:1px solid ${brd};padding:2px 7px;">${escapeChatHtml(item.title)}: <strong>${item.pct}%</strong></span>`;
-                }).join('')}</div>`
-              : `<span style="font-size:0.76rem;color:var(--text-secondary);font-style:italic;">Sin cursos</span>`)
+          ? (studentEnrolledPillsHtml || `<span style="font-size:0.76rem;color:var(--text-secondary);font-style:italic;">Sin cursos</span>`)
           : `<span style="color:var(--text-secondary);font-size:0.82rem;">—</span>`);
 
     let actions = '';
@@ -4000,11 +4010,18 @@ function renderAdminUsersTable(users) {
 
     if (viewerIsCoordinator) {
       if (user.role === 'instructor') {
+        const insResetBtn = studentProgItems.length > 0
+          ? `<button type="button" class="btn btn-warning btn-sm" onclick="event.stopPropagation(); adminResetStudentProgress('${user.id}', '${safeName}')" style="padding:5px 9px;font-size:0.75rem;" title="Reiniciar avance como alumno"><i class="fas fa-undo"></i> Avance</button>`
+          : '';
         actions = `
-          <div style="display:flex;align-items:center;justify-content:flex-end;gap:6px;">
-            <button type="button" class="btn btn-primary btn-sm" onclick="event.stopPropagation(); openAssignInstructorCoursesModal('${user.id}', event)" style="padding:5px 10px;font-size:0.78rem;" title="Asignar cursos que imparte">
-              <i class="fas fa-chalkboard"></i> Cursos a Impartir
+          <div class="admin-actions-bar">
+            <button type="button" class="btn btn-primary btn-sm" onclick="event.stopPropagation(); openAssignInstructorCoursesModal('${user.id}', event)" style="padding:5px 9px;font-size:0.75rem;" title="Asignar cursos que imparte como maestro">
+              <i class="fas fa-chalkboard-teacher"></i> Impartir
             </button>
+            <button type="button" class="btn btn-success btn-sm" onclick="event.stopPropagation(); openAssignCoursesModal('${user.id}', event)" style="padding:5px 9px;font-size:0.75rem;" title="Asignar cursos para tomar como alumno">
+              <i class="fas fa-user-graduate"></i> Cursar
+            </button>
+            ${insResetBtn}
           </div>`;
         cardActions = actions;
       } else {
@@ -4013,7 +4030,7 @@ function renderAdminUsersTable(users) {
             <i class="fas ${isBlocked ? 'fa-unlock' : 'fa-ban'}"></i> ${isBlocked ? 'Reactivar' : 'Bloquear'}
           </button>`;
         actions = `
-          <div style="display:flex;align-items:center;justify-content:flex-end;gap:6px;">
+          <div class="admin-actions-bar">
             <button type="button" class="btn btn-success btn-sm" onclick="event.stopPropagation(); openAssignCoursesModal('${user.id}', event)" style="padding:5px 10px;font-size:0.78rem;" title="Asignar cursos al alumno">
               <i class="fas fa-book-reader"></i> Cursos
             </button>
@@ -4036,21 +4053,26 @@ function renderAdminUsersTable(users) {
           <option value="admin" ${user.role === 'admin' ? 'selected' : ''}>Administrador</option>
         </select>`;
       const courseActionBtn = user.role === 'instructor'
-        ? `<button type="button" class="btn btn-primary btn-sm" onclick="event.stopPropagation(); openAssignInstructorCoursesModal('${user.id}', event)" style="padding:4px 8px;font-size:0.74rem;white-space:nowrap;" title="Asignar cursos que imparte">
-            <i class="fas fa-chalkboard"></i> Cursos
+        ? `<button type="button" class="btn btn-primary btn-sm" onclick="event.stopPropagation(); openAssignInstructorCoursesModal('${user.id}', event)" style="padding:5px 9px;font-size:0.74rem;white-space:nowrap;" title="Asignar cursos que imparte como maestro">
+            <i class="fas fa-chalkboard-teacher"></i> Impartir
+          </button>
+          <button type="button" class="btn btn-success btn-sm" onclick="event.stopPropagation(); openAssignCoursesModal('${user.id}', event)" style="padding:5px 9px;font-size:0.74rem;white-space:nowrap;" title="Inscribir a cursos para tomar como alumno">
+            <i class="fas fa-user-graduate"></i> Cursar
           </button>`
         : (user.role === 'student'
-          ? `<button type="button" class="btn btn-success btn-sm" onclick="event.stopPropagation(); openAssignCoursesModal('${user.id}', event)" style="padding:4px 8px;font-size:0.74rem;white-space:nowrap;" title="Asignar cursos al alumno">
+          ? `<button type="button" class="btn btn-success btn-sm" onclick="event.stopPropagation(); openAssignCoursesModal('${user.id}', event)" style="padding:5px 9px;font-size:0.74rem;white-space:nowrap;" title="Asignar cursos al alumno">
               <i class="fas fa-book-reader"></i> Cursos
             </button>`
-          : '');
+          : `<button type="button" class="btn btn-success btn-sm" onclick="event.stopPropagation(); openAssignCoursesModal('${user.id}', event)" style="padding:5px 9px;font-size:0.74rem;white-space:nowrap;" title="Inscribir a cursos para tomar como alumno">
+              <i class="fas fa-user-graduate"></i> Cursar
+            </button>`);
       const blockBtn = user.role !== 'admin'
         ? `<button type="button" class="btn ${isBlocked ? 'btn-secondary' : 'btn-danger btn-block-clean'} btn-sm" onclick="event.stopPropagation(); toggleStudentBlock('${user.id}', '${safeName}', ${isBlocked})" style="padding:4px 8px;font-size:0.74rem;${isBlocked ? 'color:#10b981;border-color:rgba(16,185,129,0.4);' : ''}" title="${isBlocked ? 'Reactivar acceso' : 'Bloquear acceso'}">
             <i class="fas ${isBlocked ? 'fa-unlock' : 'fa-ban'}"></i>
           </button>`
         : '';
-      const resetBtn = user.role === 'student'
-        ? `<button type="button" class="btn btn-warning btn-sm" onclick="event.stopPropagation(); adminResetStudentProgress('${user.id}', '${safeName}')" style="padding:5px 9px;font-size:0.75rem;white-space:nowrap;" title="Reiniciar Avance del alumno">
+      const resetBtn = (user.role === 'student' || studentProgItems.length > 0)
+        ? `<button type="button" class="btn btn-warning btn-sm" onclick="event.stopPropagation(); adminResetStudentProgress('${user.id}', '${safeName}')" style="padding:5px 9px;font-size:0.74rem;white-space:nowrap;" title="Reiniciar Avance como alumno">
             <i class="fas fa-undo"></i> Avance
           </button>`
         : '';
@@ -4088,9 +4110,15 @@ function renderAdminUsersTable(users) {
               : 'linear-gradient(135deg, #3b82f6, #6366f1)'));
 
     const coursesCellDisplay = user.role === 'coordinator'
-      ? `<span style="font-size:0.78rem;color:var(--text-secondary);"><i class="fas fa-clipboard-list" style="margin-right:4px;"></i>Control escolar</span>`
+      ? [
+          `<span style="font-size:0.78rem;color:var(--text-secondary);"><i class="fas fa-clipboard-list" style="margin-right:4px;"></i>Control escolar</span>`,
+          studentEnrolledPillsHtml
+        ].filter(Boolean).join('<div style="height:4px;"></div>')
       : (user.role === 'admin'
-          ? `<span style="font-size:0.78rem;color:var(--text-secondary);"><i class="fas fa-crown" style="margin-right:4px;color:#f59e0b;"></i>Acceso total</span>`
+          ? [
+              `<span style="font-size:0.78rem;color:var(--text-secondary);"><i class="fas fa-crown" style="margin-right:4px;color:#f59e0b;"></i>Acceso total</span>`,
+              studentEnrolledPillsHtml
+            ].filter(Boolean).join('<div style="height:4px;"></div>')
           : taughtCoursesCellHtml);
 
     // ── Fila de tabla ordenada (6 columnas limpias) ──
