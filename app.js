@@ -1,4 +1,10 @@
-import { db } from './db.js?v=2071';
+import { db } from './db.js?v=2072';
+
+const PRIMARY_SUPER_ADMIN_EMAIL = 'raul20centavos@gmail.com';
+function isSuperAdminUser(user) {
+  if (!user) return false;
+  return user.id === 'admin' || (user.email || '').trim().toLowerCase() === PRIMARY_SUPER_ADMIN_EMAIL;
+}
 
 // Sistema de notificaciones Toast integrado (reemplaza alert() nativo del navegador)
 function showToast(message, type = null) {
@@ -1056,110 +1062,101 @@ function showView(viewId) {
 }
 window.showView = showView;
 
-// === COMPROBAR SESIÓN DE USUARIO ===
+// === COMPROBAR SESIÓN DE USUARIO (VERIFICACIÓN ESTRICTA POR JWT DEL SERVIDOR) ===
 async function checkUserSession() {
-  // Si estamos en medio de un redireccionamiento de recuperación de contraseña de Supabase,
-  // evitamos cargar la interfaz normal y esperamos al listener de auth
   if (window.location.hash.includes('type=recovery') || window.location.hash.includes('access_token')) {
     console.log('Esperando redirección de recuperación de contraseña...');
     showView('view-auth');
     return;
   }
 
-  const sessionData = localStorage.getItem('edutrack_current_user');
-  
-  if (sessionData) {
-    const cachedUser = JSON.parse(sessionData);
-    
-    if (cachedUser.role === 'instructor') {
-      currentUser = cachedUser;
-      setupAuthenticatedUI();
-      switchRole('instructor');
-    } else {
-      // Recargar estudiante desde Supabase Auth y sincronizar perfil
+  try {
+    const { data: { session }, error } = await db.supabase.auth.getSession();
+    if (!error && session && session.user) {
+      let authProfile = null;
       try {
-        const { data: { session }, error } = await db.supabase.auth.getSession();
-        if (session && session.user) {
-          const users = await db.getUsers();
-          const student = users.find(u => u.id === session.user.id);
-          if (student && (student.isBlocked || student.is_blocked)) {
-            await db.supabase.auth.signOut().catch(() => {});
-            currentUser = null;
-            localStorage.removeItem('edutrack_current_user');
-            setupLoggedOutUI();
-            showView('view-auth');
-            alert('Tu acceso ha sido suspendido temporalmente. Comunícate con administración para reactivarlo.');
-            return;
-          }
-          if (student) {
-            currentUser = student;
-            localStorage.setItem('edutrack_current_user', JSON.stringify(student));
-          } else {
-            currentUser = cachedUser;
-          }
-        } else {
-          // Mantener al estudiante logueado con cachedUser si existe
-          if (cachedUser) {
-            currentUser = cachedUser;
-          } else {
-            currentUser = null;
-            localStorage.removeItem('edutrack_current_user');
-            setupLoggedOutUI();
-            showView('view-auth');
-            return;
-          }
+        const { data: byId } = await db.supabase
+          .from('users')
+          .select('*')
+          .eq('id', session.user.id)
+          .maybeSingle();
+        if (byId) {
+          authProfile = {
+            id: byId.id,
+            username: byId.username,
+            fullName: byId.username,
+            email: byId.email,
+            phone: byId.phone || '',
+            role: byId.role || 'student',
+            matricula: byId.matricula || '',
+            birthDate: byId.birth_date || '',
+            assignedCourses: Array.isArray(byId.assigned_courses) ? byId.assigned_courses : [],
+            isBlocked: Boolean(byId.is_blocked),
+            is_blocked: Boolean(byId.is_blocked)
+          };
         }
-      } catch (err) {
-        console.error('Error al sincronizar sesión del estudiante:', err);
-        currentUser = cachedUser;
+      } catch (profileErr) {
+        console.warn('Error obteniendo perfil autoritativo:', profileErr);
       }
+
+      if (!authProfile) {
+        const users = await db.getUsers().catch(() => []);
+        authProfile = (users || []).find(
+          u => u.id === session.user.id ||
+               (session.user.email && (u.email || '').toLowerCase() === session.user.email.toLowerCase())
+        ) || null;
+      }
+
+      if (authProfile && (authProfile.isBlocked || authProfile.is_blocked)) {
+        await db.supabase.auth.signOut().catch(() => {});
+        currentUser = null;
+        localStorage.removeItem('edutrack_current_user');
+        setupLoggedOutUI();
+        showView('view-auth');
+        alert('Tu acceso ha sido suspendido temporalmente. Comunícate con administración para reactivarlo.');
+        return;
+      }
+
+      if (!authProfile) {
+        const emailLower = (session.user.email || '').toLowerCase();
+        const isPrimaryAdmin = emailLower === PRIMARY_SUPER_ADMIN_EMAIL;
+        authProfile = {
+          id: session.user.id,
+          username: isPrimaryAdmin ? 'Administrador' : (session.user.user_metadata?.full_name || emailLower.split('@')[0] || 'Usuario'),
+          fullName: isPrimaryAdmin ? 'Administrador' : (session.user.user_metadata?.full_name || emailLower.split('@')[0] || 'Usuario'),
+          email: emailLower,
+          phone: session.user.user_metadata?.phone || '',
+          role: isPrimaryAdmin ? 'admin' : 'student',
+          assignedCourses: []
+        };
+      }
+
+      currentUser = authProfile;
+      localStorage.setItem('edutrack_current_user', JSON.stringify(authProfile));
       setupAuthenticatedUI();
-      switchRole('student');
 
-      // Auto-restaurar curso activo tras refrescar
-      const storedActiveCourse = localStorage.getItem(`edutrack_active_course_${currentUser.id}`);
-      if (storedActiveCourse) {
-        startCourse(storedActiveCourse);
-      }
-    }
-  } else {
-    // Si no hay sesión local, verificar si hay una sesión activa de Supabase Auth
-    try {
-      const { data: { session }, error } = await db.supabase.auth.getSession();
-      if (session && session.user) {
-        const users = await db.getUsers();
-        const student = users.find(u => u.id === session.user.id);
-        if (student && (student.isBlocked || student.is_blocked)) {
-          await db.supabase.auth.signOut().catch(() => {});
-          currentUser = null;
-          localStorage.removeItem('edutrack_current_user');
-          setupLoggedOutUI();
-          showView('view-auth');
-          alert('Tu acceso ha sido suspendido temporalmente. Comunícate con administración para reactivarlo.');
-          return;
-        }
-        if (student) {
-          currentUser = student;
-          localStorage.setItem('edutrack_current_user', JSON.stringify(student));
-          setupAuthenticatedUI();
-          switchRole('student');
-          
-          // Auto-restaurar curso activo tras refrescar
-          const storedActiveCourse = localStorage.getItem(`edutrack_active_course_${currentUser.id}`);
-          if (storedActiveCourse) {
-            startCourse(storedActiveCourse);
-          }
-          return;
+      if (authProfile.role === 'admin' || authProfile.role === 'coordinator') {
+        switchRole('admin');
+      } else if (authProfile.role === 'instructor') {
+        switchRole('instructor');
+      } else {
+        switchRole('student');
+        const storedActiveCourse = localStorage.getItem(`edutrack_active_course_${currentUser.id}`);
+        if (storedActiveCourse) {
+          startCourse(storedActiveCourse);
         }
       }
-    } catch (err) {
-      console.error('Error al comprobar sesión automática en Supabase:', err);
+      return;
     }
-
-    currentUser = null;
-    setupLoggedOutUI();
-    showView('view-auth');
+  } catch (err) {
+    console.error('Error al verificar sesión JWT en el servidor:', err);
   }
+
+  // Sin sesión JWT válida -> limpiar cualquier caché manipulada en localStorage y pedir login real
+  currentUser = null;
+  localStorage.removeItem('edutrack_current_user');
+  setupLoggedOutUI();
+  showView('view-auth');
 }
 
 function setupAuthenticatedUI() {
@@ -2108,8 +2105,8 @@ async function loadStudentDashboard() {
             ${coverProps.hasCoverImage ? '' : `<h3>${course.title}</h3>`}
           </div>
           <div class="course-card-body">
-            ${coverProps.hasCoverImage ? `<h3 class="course-card-body-title">${course.title}</h3>` : ''}
-            <p>${course.description}</p>
+            ${coverProps.hasCoverImage ? `<h3 class="course-card-body-title">${escapeChatHtml(course.title)}</h3>` : ''}
+            <p>${escapeChatHtml(course.description || '')}</p>
             
             <div class="course-meta">
               <span><i class="fas fa-user"></i> ${course.instructor}</span>
@@ -3755,7 +3752,7 @@ async function loadAdminPanel() {
   }
   const btnResetAll = document.getElementById('btn-admin-reset-all-progress');
   if (btnResetAll) {
-    btnResetAll.style.display = (currentUser && currentUser.id === 'admin') ? 'inline-flex' : 'none';
+    btnResetAll.style.display = isSuperAdminUser(currentUser) ? 'inline-flex' : 'none';
   }
   try {
     const [usersRes, coursesRes, progressRes, certsRes] = await Promise.all([
@@ -3901,8 +3898,8 @@ function refreshAdminUsersView() {
     if (activeAdminRoleFilter === 'staff') return u.role === 'coordinator' || u.role === 'admin';
     return true;
   }).sort((a, b) => {
-    if (a.id === 'admin') return -1;
-    if (b.id === 'admin') return 1;
+    if (isSuperAdminUser(a)) return -1;
+    if (isSuperAdminUser(b)) return 1;
     const nameA = (a.fullName || a.username || '').trim();
     const nameB = (b.fullName || b.username || '').trim();
     return nameA.localeCompare(nameB, 'es');
@@ -3966,7 +3963,7 @@ function renderAdminUsersTable(users) {
     const initial = name.charAt(0).toUpperCase();
     const roleLabel = ROLE_LABELS[user.role] || user.role;
     const regDate = user.registeredAt ? new Date(user.registeredAt).toLocaleDateString('es-MX') : 'N/A';
-    const isProtected = user.id === 'admin';
+    const isProtected = isSuperAdminUser(user);
     const safeName = name.replace(/'/g, "\\'");
 
     const isBlocked = Boolean(user.isBlocked || user.is_blocked);
@@ -4543,7 +4540,7 @@ window.confirmAdminResetProgress = async function() {
 };
 
 window.adminResetAllStudentsProgress = function() {
-  if (!currentUser || currentUser.id !== 'admin') {
+  if (!isSuperAdminUser(currentUser)) {
     alert('Acceso restringido: Únicamente el Super Administrador principal puede reiniciar el avance global.');
     return;
   }
@@ -4563,7 +4560,7 @@ window.validateResetAllInput = function() {
 };
 
 window.confirmAdminResetAllProgress = async function() {
-  if (!currentUser || currentUser.id !== 'admin') {
+  if (!isSuperAdminUser(currentUser)) {
     alert('Acceso restringido: Únicamente el Super Administrador principal puede ejecutar esta acción.');
     return;
   }
@@ -4684,8 +4681,8 @@ async function loadInstructorDashboard() {
               ${coverProps.hasCoverImage ? '' : `<h3>${course.title}</h3>`}
             </div>
             <div class="course-card-body">
-              ${coverProps.hasCoverImage ? `<h3 class="course-card-body-title">${course.title}</h3>` : ''}
-              <p>${course.description}</p>
+              ${coverProps.hasCoverImage ? `<h3 class="course-card-body-title">${escapeChatHtml(course.title)}</h3>` : ''}
+              <p>${escapeChatHtml(course.description || '')}</p>
               <div class="course-meta">
                 <span style="color:${diffInfo.color}; font-weight:600;"><i class="${diffInfo.icon}"></i> ${diffInfo.name} ${diffInfo.isBeginner ? '(Libre)' : '(Asignado)'}</span>
                 <span><i class="fas fa-list"></i> ${course.modules.length} Módulos</span>

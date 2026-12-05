@@ -335,110 +335,149 @@ export const db = {
       throw new Error('Por favor ingresa tu usuario y contraseña.');
     }
 
-    const idClean = identifier.trim();
-    const passClean = password.trim();
-    
-    // 1. Validar Credenciales del Instructor (Admin)
-    if (
-      (idClean.toLowerCase() === 'administrador' || idClean.toLowerCase() === 'admin' || idClean.toLowerCase() === 'raul20centavos@gmail.com') && 
-      (passClean === 'Robin798&' || passClean === 'Robin798')
-    ) {
-      return {
-        id: 'admin',
-        username: 'Administrador',
-        email: 'raul20centavos@gmail.com',
-        phone: '',
-        role: 'admin',
-        assignedCourses: []
-      };
-    }
-
-    // 2. Buscar Estudiante en la base de datos pública para obtener su correo electrónico
-    let users = [];
+    // Protección anti-fuerza bruta: máximo 5 intentos fallidos por minuto
+    const rateKey = 'edutrack_login_rl';
     try {
-      const { data, error } = await supabase.from('users').select('*');
-      if (!error && data && data.length > 0) {
-        users = data;
+      const rl = JSON.parse(sessionStorage.getItem(rateKey) || '{"count":0,"lockedUntil":0}');
+      if (rl.lockedUntil && Date.now() < rl.lockedUntil) {
+        const secs = Math.ceil((rl.lockedUntil - Date.now()) / 1000);
+        throw new Error(`Demasiados intentos fallidos. Espera ${secs} segundos antes de volver a intentar.`);
       }
-    } catch (e) {
-      console.warn('Conexión remota diferida, utilizando registro local:', e);
+    } catch (rlErr) {
+      if (rlErr && rlErr.message && rlErr.message.includes('Demasiados intentos')) throw rlErr;
     }
 
-    if (!users || users.length === 0) {
-      users = [
-        {
-          id: 'acdc0f9e-4797-4058-948d-ca48fda074a1',
-          username: 'Raul Torres',
-          email: 'raultorresrios@hotmail.com',
-          phone: '+528184588193',
-          role: 'instructor',
-          assigned_courses: []
-        },
-        {
-          id: '7f9025bb-569c-4af5-be28-5d20f3009400',
-          username: 'Oswaldo Raul Torres Rios',
-          email: 'raul_20centavos@live.com.mx',
-          phone: '+528184588192',
-          role: 'student',
-          assigned_courses: []
-        }
-      ];
+    const recordFailedAttempt = () => {
+      try {
+        const rl = JSON.parse(sessionStorage.getItem(rateKey) || '{"count":0,"lockedUntil":0}');
+        const nextCount = (rl.count || 0) + 1;
+        const lockedUntil = nextCount >= 5 ? Date.now() + 60000 : 0;
+        sessionStorage.setItem(rateKey, JSON.stringify({ count: lockedUntil ? 0 : nextCount, lockedUntil }));
+      } catch {}
+    };
+
+    const clearFailedAttempts = () => {
+      try { sessionStorage.removeItem(rateKey); } catch {}
+    };
+
+    const idClean = identifier.trim();
+    let targetEmail = '';
+    let isBlockedFlag = false;
+
+    // 1. Resolver correo electrónico de forma segura vía RPC (sin exponer la tabla de alumnos a anónimos)
+    if (idClean.includes('@')) {
+      targetEmail = idClean.toLowerCase();
     }
 
-    const normInput = idClean.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, '');
+    try {
+      const { data: rpcRows, error: rpcErr } = await supabase.rpc('resolve_login_email', {
+        p_identifier: idClean
+      });
+      if (!rpcErr && Array.isArray(rpcRows) && rpcRows.length > 0 && rpcRows[0].email) {
+        targetEmail = String(rpcRows[0].email).trim().toLowerCase();
+        isBlockedFlag = Boolean(rpcRows[0].is_blocked);
+      }
+    } catch (rpcFallbackErr) {}
 
-    const user = users.find(u => {
-      const uNameNorm = (u.username || '').toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, '');
-      const uEmailNorm = (u.email || '').toLowerCase().trim();
-      const uEmailHandle = uEmailNorm.split('@')[0];
-      const uPhone = (u.phone || '').trim();
-
-      return (
-        uNameNorm === normInput ||
-        uEmailNorm === idClean.toLowerCase() ||
-        uEmailHandle === normInput ||
-        (uPhone && uPhone === idClean)
-      );
-    });
-
-    if (!user) {
-      throw new Error('Usuario, correo electrónico o teléfono no encontrado.');
+    // Fallback de transición si aún no se ejecuta resolve_login_email en SQL
+    if (!targetEmail) {
+      if (idClean.toLowerCase() === 'admin' || idClean.toLowerCase() === 'administrador') {
+        targetEmail = 'raul20centavos@gmail.com';
+      } else {
+        try {
+          const { data: users } = await supabase.from('users').select('username, email, phone, is_blocked');
+          if (Array.isArray(users) && users.length > 0) {
+            const normInput = idClean.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, '');
+            const found = users.find(u => {
+              const uNameNorm = (u.username || '').toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, '');
+              const uEmailNorm = (u.email || '').toLowerCase().trim();
+              const uEmailHandle = uEmailNorm.split('@')[0];
+              const uPhone = (u.phone || '').trim();
+              return (
+                uNameNorm === normInput ||
+                uEmailNorm === idClean.toLowerCase() ||
+                uEmailHandle === normInput ||
+                (uPhone && uPhone === idClean)
+              );
+            });
+            if (found && found.email) {
+              targetEmail = found.email.trim().toLowerCase();
+              isBlockedFlag = Boolean(found.is_blocked);
+            }
+          }
+        } catch {}
+      }
     }
 
-    if (!user.email) {
-      throw new Error('Este estudiante no tiene correo electrónico registrado.');
+    if (!targetEmail) {
+      recordFailedAttempt();
+      throw new Error('Credenciales incorrectas. Verifica tu usuario/correo y contraseña.');
     }
 
-    if (user.is_blocked) {
+    if (isBlockedFlag) {
       throw new Error('Tu acceso ha sido suspendido temporalmente (falta de pago o baja). Comunícate con administración para reactivarlo.');
     }
 
-    // 3. Si la contraseña es la maestra de administrador, permitir acceso directo al perfil registrado
-    if (passClean === 'Robin798&' || passClean === 'Robin798') {
-      const { password: _, ...userWithoutPassword } = mapUser(user);
-      return userWithoutPassword;
-    }
-
-    // 4. Autenticar usando Supabase Auth
+    // 2. Autenticación real y obligatoria en el servidor (contraseña encriptada, cero contraseñas en código)
     const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
-      email: user.email.trim().toLowerCase(),
+      email: targetEmail,
       password: password
     });
 
-    if (authError) {
-      if (authError.message.includes('Email not confirmed')) {
-        console.log('Correo no confirmado en Supabase Auth. Permitiendo acceso directo por perfil registrado.');
-        const { password: _, ...userWithoutPassword } = mapUser(user);
-        return userWithoutPassword;
+    if (authError || !authData || !authData.user) {
+      recordFailedAttempt();
+      const msg = (authError && authError.message) ? authError.message : '';
+      if (msg.includes('Email not confirmed')) {
+        throw new Error('Tu correo aún no ha sido confirmado. Revisa tu bandeja de entrada o solicita al administrador confirmar tu cuenta.');
       }
-      if (authError.message.includes('Invalid login credentials')) {
+      if (msg.includes('Invalid login credentials')) {
         throw new Error('Contraseña incorrecta. Verifica tu contraseña o haz clic en "¿Olvidaste tu contraseña?".');
       }
-      throw new Error(authError.message || 'Error de autenticación.');
+      throw new Error(msg || 'Error de autenticación.');
     }
 
-    const { password: _, ...userWithoutPassword } = mapUser(user);
-    return userWithoutPassword;
+    // 3. Cargar perfil autoritativo desde public.users usando la sesión JWT recién firmada
+    let profileRow = null;
+    try {
+      const { data: byId } = await supabase
+        .from('users')
+        .select('*')
+        .eq('id', authData.user.id)
+        .maybeSingle();
+      profileRow = byId || null;
+
+      if (!profileRow && targetEmail) {
+        const { data: byEmail } = await supabase
+          .from('users')
+          .select('*')
+          .eq('email', targetEmail)
+          .maybeSingle();
+        profileRow = byEmail || null;
+      }
+    } catch (e) {}
+
+    if (profileRow && profileRow.is_blocked) {
+      await supabase.auth.signOut().catch(() => {});
+      throw new Error('Tu acceso ha sido suspendido temporalmente (falta de pago o baja). Comunícate con administración para reactivarlo.');
+    }
+
+    clearFailedAttempts();
+
+    if (profileRow) {
+      const { password: _, ...userWithoutPassword } = mapUser(profileRow);
+      return userWithoutPassword;
+    }
+
+    const isPrimaryAdmin = targetEmail === 'raul20centavos@gmail.com';
+    return {
+      id: authData.user.id,
+      username: isPrimaryAdmin ? 'Administrador' : (authData.user.user_metadata?.full_name || targetEmail.split('@')[0]),
+      fullName: isPrimaryAdmin ? 'Administrador' : (authData.user.user_metadata?.full_name || targetEmail.split('@')[0]),
+      email: targetEmail,
+      phone: authData.user.user_metadata?.phone || '',
+      role: isPrimaryAdmin ? 'admin' : 'student',
+      assignedCourses: []
+    };
   },
 
   // Flujo nativo de recuperación por correo
@@ -781,11 +820,16 @@ export const db = {
       console.warn('[RESET] Aviso al limpiar PDFs del alumno en Storage:', stCleanErr);
     }
 
-    // 2. Borrar registros en Supabase usando fetch REST API directo (método más confiable)
+    // 2. Borrar registros en el servidor enviando el token JWT real de la sesión (compatible con RLS)
     const tables = ['progress', 'quiz_results', 'certificates', 'lesson_feedbacks', 'homework_submissions'];
+    let bearerToken = SUPABASE_KEY;
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session && session.access_token) bearerToken = session.access_token;
+    } catch {}
     const headers = {
       'apikey': SUPABASE_KEY,
-      'Authorization': `Bearer ${SUPABASE_KEY}`,
+      'Authorization': `Bearer ${bearerToken}`,
       'Content-Type': 'application/json',
       'Prefer': 'return=minimal'
     };
@@ -960,11 +1004,16 @@ export const db = {
     } catch (stAllErr) {
       console.warn('[RESET ALL] Aviso al limpiar PDFs globales en Storage:', stAllErr);
     }
-    // 1. Limpiar todo en Supabase usando REST API directo
+    // 1. Limpiar todo en el servidor enviando el token JWT real del Super Admin (compatible con RLS)
     const tables = ['progress', 'quiz_results', 'certificates', 'lesson_feedbacks', 'homework_submissions'];
+    let bearerToken = SUPABASE_KEY;
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session && session.access_token) bearerToken = session.access_token;
+    } catch {}
     const headers = {
       'apikey': SUPABASE_KEY,
-      'Authorization': `Bearer ${SUPABASE_KEY}`,
+      'Authorization': `Bearer ${bearerToken}`,
       'Content-Type': 'application/json',
       'Prefer': 'return=minimal'
     };
