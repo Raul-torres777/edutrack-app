@@ -1571,7 +1571,8 @@ export const db = {
       maxPdfFileMB: 10,
       schoolQuotaMB: 10240,
       serverPlanMB: 1024,
-      allowLocalVideoUpload: false
+      allowLocalVideoUpload: false,
+      googleDriveBridgeUrl: ''
     };
   },
 
@@ -1633,6 +1634,7 @@ export const db = {
       schoolQuotaMB: Math.max(100, Number(settings.schoolQuotaMB) || defaults.schoolQuotaMB),
       serverPlanMB: Math.max(256, Number(settings.serverPlanMB) || defaults.serverPlanMB),
       allowLocalVideoUpload: Boolean(settings.allowLocalVideoUpload),
+      googleDriveBridgeUrl: String(settings.googleDriveBridgeUrl !== undefined ? settings.googleDriveBridgeUrl : ((this._cachedQuotaSettings && this._cachedQuotaSettings.googleDriveBridgeUrl) || '')).trim(),
       updatedAt: new Date().toISOString()
     };
 
@@ -1869,6 +1871,119 @@ export const db = {
       publicUrl: urlData?.publicUrl || '',
       fileName: file.name,
       byteSize: file.size
+    };
+  },
+
+  async uploadClassFileToGoogleDrive(file, { courseName = 'Curso', lessonTitle = '', onProgress = null } = {}) {
+    if (!file) throw new Error('Selecciona primero un video o documento PDF.');
+    const quotas = await this.getStorageQuotaSettings();
+    const bridgeUrl = (quotas.googleDriveBridgeUrl || '').trim();
+    if (!bridgeUrl) {
+      throw new Error('Aún no se ha conectado el Puente de Google Drive Escolar. Configúralo en Panel Admin -> Control de Almacenamiento.');
+    }
+
+    const ext = (file.name.split('.').pop() || 'mp4').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const mimeType = file.type || (ext === 'pdf' ? 'application/pdf' : 'video/mp4');
+    const baseLabel = (lessonTitle || file.name.replace(/\.[^.]+$/, '') || 'Clase')
+      .replace(/[\\/:*?"<>|]+/g, ' ')
+      .trim()
+      .slice(0, 70);
+    const uniqueFileName = `${baseLabel} (${Date.now().toString().slice(-5)}).${ext}`;
+    const origin = (typeof window !== 'undefined' && window.location) ? window.location.origin : '';
+
+    // 1. Iniciar sesión Resumable Upload en Google Drive vía Apps Script
+    const initRes = await fetch(bridgeUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        token: 'centraledu-drive-2026',
+        action: 'initUpload',
+        courseName: courseName || 'General',
+        fileName: uniqueFileName,
+        mimeType,
+        origin
+      })
+    });
+
+    let initData = null;
+    try {
+      initData = await initRes.json();
+    } catch {
+      throw new Error('La URL del Puente de Google Drive no devolvió una respuesta válida. Verifica que termine en /exec y tenga acceso para "Cualquier persona".');
+    }
+
+    if (!initData || !initData.ok || !initData.uploadUrl) {
+      throw new Error((initData && initData.error) || 'No se pudo iniciar la subida en Google Drive.');
+    }
+
+    // 2. Subir el archivo completo directo a los servidores de Google con progreso en vivo
+    let uploadedBytes = 0;
+    const uploadResult = await new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('PUT', initData.uploadUrl, true);
+      xhr.setRequestHeader('Content-Type', mimeType);
+
+      xhr.upload.onprogress = (evt) => {
+        if (evt.lengthComputable) {
+          uploadedBytes = evt.loaded;
+          const pct = Math.min(100, Math.round((evt.loaded / evt.total) * 100));
+          if (typeof onProgress === 'function') {
+            onProgress({ loaded: evt.loaded, total: evt.total, percent: pct });
+          }
+        }
+      };
+
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) {
+          try {
+            const parsed = JSON.parse(xhr.responseText || '{}');
+            resolve({ fileId: parsed.id || '' });
+          } catch {
+            resolve({ fileId: '' });
+          }
+        } else {
+          reject(new Error(`Error de Google Drive al recibir el archivo (código ${xhr.status}).`));
+        }
+      };
+
+      xhr.onerror = () => {
+        // Si el navegador envió casi el 100% pero bloqueó la lectura CORS final del PUT, intentamos finalizar por nombre en la carpeta
+        if (file.size > 0 && uploadedBytes >= file.size * 0.98) {
+          resolve({ fileId: '' });
+        } else {
+          reject(new Error('Se interrumpió la conexión durante la subida a Google Drive. Verifica tu internet e intenta de nuevo.'));
+        }
+      };
+
+      xhr.send(file);
+    });
+
+    if (typeof onProgress === 'function') {
+      onProgress({ loaded: file.size, total: file.size, percent: 100, finalizing: true });
+    }
+
+    // 3. Activar permiso automático de lectura para alumnos y obtener el enlace limpio
+    const finalRes = await fetch(bridgeUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        token: 'centraledu-drive-2026',
+        action: 'finalizeUpload',
+        fileId: uploadResult.fileId || '',
+        folderId: initData.folderId || '',
+        fileName: initData.fileName || uniqueFileName
+      })
+    });
+
+    const finalData = await finalRes.json();
+    if (!finalData || !finalData.ok || !finalData.viewUrl) {
+      throw new Error((finalData && finalData.error) || 'El archivo subió pero no se pudo activar su enlace compartido.');
+    }
+
+    return {
+      fileId: finalData.fileId,
+      viewUrl: finalData.viewUrl,
+      previewUrl: finalData.previewUrl
     };
   },
 

@@ -1161,13 +1161,36 @@
         <div class="form-group">
           <label>Origen del Archivo</label>
           <select class="form-control" id="new-lesson-source-type">
-            <option value="url">Enlace Web Externo (YouTube Oculto / Drive / Vimeo — 0 MB)</option>
-            <option value="file">Subir Documento PDF Local (usa almacenamiento escolar)</option>
+            <option value="gdrive">☁️ Subir Video o PDF directo a Google Drive Escolar (0 MB · Sin comerciales)</option>
+            <option value="url">🔗 Pegar Enlace Web Existente (Google Drive / YouTube / Vimeo)</option>
+            <option value="file">📄 Subir Documento PDF al Servidor Interno (usa bolsa escolar)</option>
           </select>
         </div>
 
+        <!-- Grupo Subida Directa a Google Drive Escolar -->
+        <div class="form-group" id="group-lesson-gdrive">
+          <div id="lesson-gdrive-status-banner" style="margin-bottom: 8px; font-size: 0.79rem;"></div>
+          <div class="file-upload-wrapper">
+            <input type="file" class="file-upload-input" id="new-lesson-gdrive-input" accept="video/*,application/pdf,.pdf,.mp4,.mov,.webm,.m4v" onchange="handleLessonGdriveFileSelect(event)">
+            <div class="file-upload-btn" style="border-color: rgba(16, 185, 129, 0.45); background: rgba(16, 185, 129, 0.04);">
+              <i class="fab fa-google-drive" style="color: #10b981;"></i>
+              <span id="gdrive-upload-status">Selecciona el Video (.MP4) o PDF de la clase para subirlo directo a Drive</span>
+              <span class="filename-preview" id="gdrive-filename-preview" style="display: none;">clase.mp4</span>
+            </div>
+          </div>
+          <div id="gdrive-upload-progress-box" style="display: none; margin-top: 10px;" class="quota-meter-box">
+            <div class="quota-meter-header" style="margin-bottom: 5px; font-size: 0.8rem;">
+              <strong id="gdrive-upload-progress-label" style="color: var(--text-primary);"><i class="fas fa-circle-notch fa-spin" style="color:#10b981;"></i> Subiendo a Google Drive...</strong>
+              <span id="gdrive-upload-progress-pct" style="font-weight: 800; color: #10b981;">0%</span>
+            </div>
+            <div class="quota-meter-track">
+              <div class="quota-meter-fill ok" id="gdrive-upload-progress-fill" style="width: 0%;"></div>
+            </div>
+          </div>
+        </div>
+
         <!-- Grupo Entrada URL -->
-        <div class="form-group" id="group-lesson-url">
+        <div class="form-group" id="group-lesson-url" style="display: none;">
           <label for="new-lesson-url">URL del Recurso (YouTube, Google Drive, Vimeo o enlace directo)</label>
           <input type="url" class="form-control" id="new-lesson-url" placeholder="https://youtu.be/... o https://drive.google.com/...">
         </div>
@@ -1909,6 +1932,6 @@
   <canvas id="cert-canvas" style="display: none;" width="2000" height="1414"></canvas>
 
   <!-- Custom App Logic -->
-  <script type="module" src="app.js?v=2081"></script>
+  <script type="module" src="app.js?v=2082"></script>
 </body>
 </html>

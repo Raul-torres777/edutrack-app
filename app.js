@@ -1,4 +1,4 @@
-import { db } from './db.js?v=2070';
+import { db } from './db.js?v=2071';
 
 // Sistema de notificaciones Toast integrado (reemplaza alert() nativo del navegador)
 function showToast(message, type = null) {
@@ -5796,9 +5796,16 @@ window.openAddLessonModal = function(moduleIndex) {
   DOM.newLessonTitle.value = '';
   DOM.newLessonType.value = 'video';
   DOM.newLessonDuration.value = '10:00';
-  DOM.newLessonSourceType.value = 'url';
+  DOM.newLessonSourceType.value = 'gdrive';
   DOM.newLessonUrl.value = '';
   DOM.newLessonFileInput.value = '';
+  const gdInput = document.getElementById('new-lesson-gdrive-input');
+  if (gdInput) gdInput.value = '';
+  const gdPreview = document.getElementById('gdrive-filename-preview');
+  if (gdPreview) gdPreview.style.display = 'none';
+  const gdProgBox = document.getElementById('gdrive-upload-progress-box');
+  if (gdProgBox) gdProgBox.style.display = 'none';
+  selectedGdriveFile = null;
   DOM.newLessonNotes.value = '';
   if (DOM.newLessonMaterialUrl) DOM.newLessonMaterialUrl.value = '';
   const hwChk = document.getElementById('new-lesson-requires-homework');
@@ -5841,6 +5848,13 @@ window.openEditLessonModal = function(moduleIndex, lessonIndex) {
   DOM.fileUploadStatus.textContent = 'Selecciona un archivo si deseas cambiar el archivo actual';
   DOM.filenamePreview.style.display = 'none';
   selectedLocalFile = null;
+  const gdInput = document.getElementById('new-lesson-gdrive-input');
+  if (gdInput) gdInput.value = '';
+  const gdPreview = document.getElementById('gdrive-filename-preview');
+  if (gdPreview) gdPreview.style.display = 'none';
+  const gdProgBox = document.getElementById('gdrive-upload-progress-box');
+  if (gdProgBox) gdProgBox.style.display = 'none';
+  selectedGdriveFile = null;
   
   // Set titles for edit mode
   DOM.modalAddLesson.querySelector('.modal-header h3').textContent = 'Editar Clase';
@@ -5850,17 +5864,76 @@ window.openEditLessonModal = function(moduleIndex, lessonIndex) {
   DOM.modalAddLesson.classList.add('active');
 };
 
+let selectedGdriveFile = null;
+
 function toggleLessonSourceFields() {
   const type = DOM.newLessonSourceType.value;
+  const gdriveGroup = document.getElementById('group-lesson-gdrive');
+  const fileGroup = document.getElementById('group-lesson-file');
+  const urlGroup = document.getElementById('group-lesson-url');
+
+  if (gdriveGroup) gdriveGroup.style.display = type === 'gdrive' ? 'block' : 'none';
+  if (fileGroup) fileGroup.style.display = type === 'file' ? 'block' : 'none';
+  if (urlGroup) urlGroup.style.display = type === 'url' ? 'block' : 'none';
+
   if (type === 'file') {
-    document.getElementById('group-lesson-file').style.display = 'block';
-    document.getElementById('group-lesson-url').style.display = 'none';
     renderLessonModalQuotaMeter();
-  } else {
-    document.getElementById('group-lesson-file').style.display = 'none';
-    document.getElementById('group-lesson-url').style.display = 'block';
+  } else if (type === 'gdrive') {
+    renderLessonGdriveConnectionBanner();
   }
 }
+
+async function renderLessonGdriveConnectionBanner() {
+  const banner = document.getElementById('lesson-gdrive-status-banner');
+  if (!banner) return;
+  try {
+    const quotas = await db.getStorageQuotaSettings();
+    const connected = Boolean((quotas.googleDriveBridgeUrl || '').trim());
+    if (connected) {
+      banner.innerHTML = `<span style="color:#10b981;font-weight:600;"><i class="fas fa-check-circle"></i> Conectado al Google Drive Escolar (se creará carpeta de la materia y permisos automáticos, 0 comerciales).</span>`;
+    } else {
+      banner.innerHTML = `<span style="color:#d97706;font-weight:600;"><i class="fas fa-exclamation-circle"></i> Falta pegar la URL del Puente de Google Drive en <strong>Admin → Control de Almacenamiento</strong>.</span>`;
+    }
+  } catch {
+    banner.innerHTML = '';
+  }
+}
+
+window.handleLessonGdriveFileSelect = function(e) {
+  const file = e && e.target && e.target.files ? e.target.files[0] : null;
+  const preview = document.getElementById('gdrive-filename-preview');
+  const statusEl = document.getElementById('gdrive-upload-status');
+  if (!file) return;
+
+  selectedGdriveFile = file;
+  const sizeMB = (file.size / (1024 * 1024)).toFixed(2);
+  if (statusEl) statusEl.textContent = 'Listo para subir directo a Google Drive Escolar:';
+  if (preview) {
+    preview.textContent = `${file.name} (${sizeMB} MB)`;
+    preview.style.display = 'block';
+  }
+
+  if (file.type.startsWith('video/') || /\.(mp4|mov|webm|m4v)$/i.test(file.name)) {
+    DOM.newLessonType.value = 'video';
+    // Intentar leer la duración exacta del video seleccionado automáticamente
+    try {
+      const tempVid = document.createElement('video');
+      tempVid.preload = 'metadata';
+      tempVid.onloadedmetadata = () => {
+        window.URL.revokeObjectURL(tempVid.src);
+        if (tempVid.duration && isFinite(tempVid.duration)) {
+          const mins = Math.floor(tempVid.duration / 60);
+          const secs = Math.round(tempVid.duration % 60);
+          DOM.newLessonDuration.value = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+        }
+      };
+      tempVid.src = URL.createObjectURL(file);
+    } catch {}
+  } else if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
+    DOM.newLessonType.value = 'document';
+    DOM.newLessonDuration.value = '15 min';
+  }
+};
 
 async function handleLessonFileSelect(e) {
   const file = e.target.files[0];
@@ -5913,6 +5986,66 @@ async function submitAddLesson() {
     if (!targetUrl) {
       alert('Ingresa la URL del video o documento.');
       return;
+    }
+  } else if (sourceType === 'gdrive') {
+    if (editingLessonIndex !== null && !selectedGdriveFile) {
+      const existingLesson = editingCourse.modules[activeEditingModuleIndex].lessons[editingLessonIndex];
+      targetUrl = existingLesson.url;
+    } else {
+      if (!selectedGdriveFile) {
+        alert('Selecciona el video (.MP4) o PDF que deseas subir a Google Drive.');
+        return;
+      }
+      const progBox = document.getElementById('gdrive-upload-progress-box');
+      const progLabel = document.getElementById('gdrive-upload-progress-label');
+      const progPct = document.getElementById('gdrive-upload-progress-pct');
+      const progFill = document.getElementById('gdrive-upload-progress-fill');
+
+      try {
+        if (submitBtn) {
+          submitBtn.disabled = true;
+          submitBtn.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i> Subiendo a Drive...';
+        }
+        if (progBox) progBox.style.display = 'block';
+        if (progFill) progFill.style.width = '2%';
+        if (progPct) progPct.textContent = '0%';
+        if (progLabel) progLabel.innerHTML = '<i class="fas fa-circle-notch fa-spin" style="color:#10b981;"></i> Preparando carpeta en Google Drive...';
+
+        const courseTitleForDrive = (DOM.editCourseTitle && DOM.editCourseTitle.value.trim()) || (editingCourse && editingCourse.title) || 'Curso General';
+        const uploadedDrive = await db.uploadClassFileToGoogleDrive(selectedGdriveFile, {
+          courseName: courseTitleForDrive,
+          lessonTitle: title,
+          onProgress: ({ loaded, total, percent, finalizing }) => {
+            if (progFill) progFill.style.width = `${percent}%`;
+            if (progPct) progPct.textContent = `${percent}%`;
+            if (progLabel) {
+              if (finalizing) {
+                progLabel.innerHTML = '<i class="fas fa-unlock-alt" style="color:#10b981;"></i> Activando visualización sin comerciales...';
+              } else {
+                const lMB = (loaded / (1024 * 1024)).toFixed(1);
+                const tMB = (total / (1024 * 1024)).toFixed(1);
+                progLabel.innerHTML = `<i class="fas fa-cloud-upload-alt" style="color:#10b981;"></i> Subiendo a Google Drive (${lMB} MB / ${tMB} MB)...`;
+              }
+            }
+          }
+        });
+
+        targetUrl = uploadedDrive.viewUrl;
+        selectedGdriveFile = null;
+      } catch (gdErr) {
+        alert(gdErr.message || gdErr);
+        if (progBox) progBox.style.display = 'none';
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = editingLessonIndex !== null ? 'Guardar Cambios' : 'Agregar Clase';
+        }
+        return;
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = editingLessonIndex !== null ? 'Guardar Cambios' : 'Agregar Clase';
+        }
+      }
     }
   } else {
     // Si estamos editando y no seleccionamos un nuevo archivo local, mantenemos el URL existente
@@ -11126,6 +11259,15 @@ async function renderAdminStorageControlPanel(isCoordinator = false) {
               <option value="256000" ${s.quotas.serverPlanMB >= 256000 ? 'selected' : ''}>250 GB (Plan Empresarial)</option>
             </select>
           </div>
+          <div style="grid-column: 1 / -1; margin-top: 2px;">
+            <label style="font-size:0.76rem;font-weight:700;color:var(--text-secondary);display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;flex-wrap:wrap;">
+              <span><i class="fab fa-google-drive" style="color:#10b981;margin-right:5px;"></i>URL Puente Google Drive Escolar (Subida directa de clases sin gastar espacio)</span>
+              ${(s.quotas.googleDriveBridgeUrl || '').trim()
+                ? '<span style="color:#10b981;font-size:0.74rem;"><i class="fas fa-check-circle"></i> Puente Activo</span>'
+                : '<span style="color:#f59e0b;font-size:0.74rem;"><i class="fas fa-info-circle"></i> Pendiente de conectar</span>'}
+            </label>
+            <input type="url" id="quota-input-gdrive-url" class="form-control" placeholder="https://script.google.com/macros/s/.../exec" value="${escapeChatHtml(s.quotas.googleDriveBridgeUrl || '')}" style="padding:7px 10px;font-size:0.84rem;">
+          </div>
           <div style="grid-column: 1 / -1; display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-top:4px;">
             <label style="display:inline-flex;align-items:center;gap:8px;font-size:0.82rem;color:var(--text-primary);cursor:pointer;">
               <input type="checkbox" id="quota-input-allow-video" ${s.quotas.allowLocalVideoUpload ? 'checked' : ''} style="width:16px;height:16px;accent-color:var(--primary-color);">
@@ -11157,6 +11299,7 @@ window.saveAdminStorageQuotasHandler = async function(event) {
   const schoolGB = Number(document.getElementById('quota-input-school-gb')?.value) || 10;
   const serverPlanMB = Number(document.getElementById('quota-input-server-plan')?.value) || 1024;
   const allowVideo = Boolean(document.getElementById('quota-input-allow-video')?.checked);
+  const gdriveBridgeUrl = (document.getElementById('quota-input-gdrive-url')?.value || '').trim();
   const btn = document.getElementById('btn-save-admin-quotas');
 
   if (btn) btn.disabled = true;
@@ -11166,7 +11309,8 @@ window.saveAdminStorageQuotasHandler = async function(event) {
       maxPdfFileMB: maxPdfMB,
       schoolQuotaMB: Math.round(schoolGB * 1024),
       serverPlanMB,
-      allowLocalVideoUpload: allowVideo
+      allowLocalVideoUpload: allowVideo,
+      googleDriveBridgeUrl: gdriveBridgeUrl
     });
     alert('✅ Topes de almacenamiento actualizados y sincronizados.');
     await renderAdminStorageControlPanel(false);
