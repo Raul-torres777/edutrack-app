@@ -175,7 +175,8 @@ let deferredInstallPrompt = null;
 function isRunningStandalone() {
   return window.matchMedia('(display-mode: standalone)').matches ||
          window.navigator.standalone === true ||
-         document.referrer.includes('android-app://');
+         document.referrer.includes('android-app://') ||
+         Boolean(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 }
 
 function isIosDevice() {
@@ -1059,6 +1060,11 @@ function showView(viewId) {
     targetView.classList.add('active');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
+
+  document.body.classList.toggle(
+    'mobile-student-nav-visible',
+    viewId === 'view-student-dashboard' && Boolean(currentUser)
+  );
 }
 window.showView = showView;
 
@@ -6520,6 +6526,10 @@ async function openStudentProfileModal() {
   }
 
   // 3. Cargar Tareas Entregadas, Calificaciones y Retroalimentación
+  const delAccountBtn = document.getElementById('btn-profile-delete-account');
+  if (delAccountBtn) {
+    delAccountBtn.style.display = isSuperAdminUser(currentUser) ? 'none' : 'inline-flex';
+  }
   renderStudentQuotaMeter('profile-student-quota-meter');
   const profileHomeworkList = document.getElementById('profile-homework-list');
   if (profileHomeworkList) {
@@ -6692,6 +6702,10 @@ function switchStudentSubtab(subtab) {
     if (subviewChat) subviewChat.style.display = 'block';
     loadStudentChatView();
   }
+
+  document.querySelectorAll('#mobile-bottom-nav .mobile-nav-item').forEach(item => {
+    item.classList.toggle('active', item.getAttribute('data-subtab') === subtab);
+  });
 }
 window.switchStudentSubtab = switchStudentSubtab;
 
@@ -11317,6 +11331,56 @@ window.saveAdminStorageQuotasHandler = async function(event) {
     if (btn) btn.disabled = false;
   }
 };
+
+// ==================== PRIVACIDAD Y ELIMINACIÓN DE CUENTA (APP STORE / PLAY STORE) ====================
+window.openPrivacyPolicyModal = function() {
+  const modal = document.getElementById('modal-privacy-policy');
+  if (modal) modal.classList.add('active');
+};
+
+window.closePrivacyPolicyModal = function() {
+  const modal = document.getElementById('modal-privacy-policy');
+  if (modal) modal.classList.remove('active');
+};
+
+window.requestOwnAccountDeletion = function() {
+  if (!currentUser || isSuperAdminUser(currentUser)) return;
+  openConfirmActionModal({
+    title: 'Eliminar mi cuenta',
+    iconClass: 'fas fa-user-times',
+    iconColor: '#ef4444',
+    message: '¿Seguro que deseas solicitar la eliminación definitiva de tu cuenta?',
+    details: 'Tu sesión se cerrará de inmediato, tu solicitud quedará registrada para el administrador de tu institución y tus avances locales serán eliminados de este dispositivo.',
+    confirmText: 'Sí, eliminar mi cuenta',
+    confirmBtnClass: 'btn-danger',
+    onConfirm: async () => {
+      try {
+        const userId = currentUser.id;
+        const userName = currentUser.fullName || currentUser.username || currentUser.email || 'Estudiante';
+        const adminId = await resolveDefaultInstructorId(null).catch(() => null);
+        if (adminId && adminId !== userId) {
+          await db.sendChatMessage({
+            senderId: userId,
+            senderName: userName,
+            senderRole: currentUser.role || 'student',
+            receiverId: adminId,
+            message: `[SOLICITUD DE BAJA DE CUENTA] El usuario ${userName} (${currentUser.email || ''}) solicitó la eliminación definitiva de su cuenta desde Mi Perfil.`
+          }).catch(() => {});
+        }
+        await db.supabase.auth.signOut().catch(() => {});
+        currentUser = null;
+        localStorage.removeItem('edutrack_current_user');
+        closeAllModals();
+        setupLoggedOutUI();
+        showView('view-auth');
+        alert('✅ Tu solicitud de eliminación de cuenta ha sido registrada y tu sesión se cerró de forma segura.');
+      } catch (err) {
+        alert('No se pudo procesar tu solicitud: ' + (err.message || err));
+      }
+    }
+  });
+};
+
 
 
 

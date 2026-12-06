@@ -15,6 +15,12 @@
 --      lea chats ajenos.
 -- ============================================================================
 
+-- 0. Confirmar cuentas ya registradas que aparecían "Waiting for verification"
+--    (manteniendo su contraseña real encriptada para que puedan iniciar sesión sin bloqueo)
+UPDATE auth.users
+SET email_confirmed_at = NOW()
+WHERE email_confirmed_at IS NULL;
+
 -- 1. Vincular automáticamente el Super Admin real de auth.users -> public.users
 DO $$
 DECLARE

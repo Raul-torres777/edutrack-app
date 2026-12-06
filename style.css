@@ -4931,3 +4931,100 @@ body.light-theme .quota-meter-box {
   gap: 6px;
   flex-wrap: wrap;
 }
+
+/* ==================== OPTIMIZACIÓN MÓVIL NATIVA (iOS / ANDROID / APP STORES) ==================== */
+html, body {
+  overscroll-behavior-y: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.navbar {
+  padding-top: max(12px, env(safe-area-inset-top));
+}
+
+.mobile-bottom-nav {
+  display: none !important;
+}
+
+@media (max-width: 768px) {
+  /* Evitar zoom automático molesto en iOS Safari / WKWebView al tocar inputs */
+  input.form-control,
+  select.form-control,
+  textarea.form-control,
+  .search-bar-container input {
+    font-size: 16px !important;
+  }
+
+  /* Respetar safe-area inferior en modales y chat */
+  .uanl-fb-reply-bar,
+  .chat-input-bar {
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+
+  /* Barra inferior estilo App Nativa cuando el estudiante está en su dashboard */
+  body.mobile-student-nav-visible .mobile-bottom-nav {
+    display: flex !important;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 950;
+    background: var(--bg-secondary);
+    border-top: 1px solid var(--border-color);
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+    justify-content: space-around;
+    align-items: center;
+    box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.16);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+  }
+
+  body.mobile-student-nav-visible #view-student-dashboard {
+    padding-bottom: calc(84px + env(safe-area-inset-bottom));
+  }
+
+  .mobile-nav-item {
+    background: transparent;
+    border: none;
+    color: var(--text-secondary);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 6px 10px;
+    border-radius: 12px;
+    font-size: 0.7rem;
+    font-weight: 600;
+    cursor: pointer;
+    min-width: 58px;
+    transition: all 0.18s ease;
+  }
+
+  .mobile-nav-item i {
+    font-size: 1.15rem;
+  }
+
+  .mobile-nav-item.active {
+    color: var(--primary-color);
+    background: rgba(59, 130, 246, 0.12);
+  }
+}
+
+@media (max-width: 600px) {
+  /* Compactar Kárdex UANL en pantallas angostas de celular */
+  .uanl-eval-table thead th:first-child,
+  .uanl-eval-table tbody td:first-child {
+    display: none;
+  }
+
+  .uanl-eval-table th,
+  .uanl-eval-table td {
+    padding: 9px 7px;
+    font-size: 0.8rem;
+  }
+
+  .uanl-kardex-header {
+    padding: 13px 14px;
+  }
+}

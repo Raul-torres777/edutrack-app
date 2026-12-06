@@ -2,7 +2,7 @@
 <html lang="es"  >
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>CentralEdu LMS - Plataforma de Cursos Premium</title>
   <!-- Font Awesome Icons -->
@@ -20,7 +20,7 @@
   <link rel="apple-touch-icon" href="icon-192.png?v=2">
 
   <!-- Custom Styling -->
-  <link rel="stylesheet" href="style.css?v=36">
+  <link rel="stylesheet" href="style.css?v=37">
 </head>
 <body>
   <!-- Splash Screen de Inicio -->
@@ -1317,8 +1317,9 @@
           <button type="submit" id="btn-submit-login" onclick="submitLogin()" class="btn btn-primary btn-block" style="margin-top: 25px;">
             Iniciar Sesión <i class="fas fa-sign-in-alt"></i>
           </button>
-          <div class="auth-footer-links">
+          <div class="auth-footer-links" style="display: flex; justify-content: center; gap: 16px; flex-wrap: wrap;">
             <span class="auth-link" onclick="startRecoveryFlow()">¿Olvidaste tu contraseña?</span>
+            <span class="auth-link" onclick="openPrivacyPolicyModal()"><i class="fas fa-shield-alt" style="margin-right: 4px;"></i>Política de Privacidad</span>
           </div>
         </form>
 
@@ -1474,6 +1475,16 @@
           <div id="profile-homework-list" style="display: flex; flex-direction: column; gap: 10px; max-height: 220px; overflow-y: auto; padding-right: 5px;">
             <!-- Dinámico: Tareas entregadas -->
           </div>
+        </div>
+
+        <!-- Privacidad y Control de Cuenta (requisito App Store / Play Store) -->
+        <div style="border-top: 1px solid var(--border-color); padding-top: 14px; margin-top: 18px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="openPrivacyPolicyModal()" style="font-size: 0.78rem;">
+            <i class="fas fa-shield-alt"></i> Política de Privacidad
+          </button>
+          <button type="button" class="btn btn-danger btn-sm" id="btn-profile-delete-account" onclick="requestOwnAccountDeletion()" style="font-size: 0.78rem;">
+            <i class="fas fa-user-times"></i> Eliminar mi cuenta
+          </button>
         </div>
       </div>
     </div>
@@ -1929,10 +1940,57 @@
     </div>
   </div>
 
+  <!-- BARRA DE NAVEGACIÓN INFERIOR NATIVA (SOLO MÓVIL - ESTUDIANTE) -->
+  <nav class="mobile-bottom-nav" id="mobile-bottom-nav" aria-label="Navegación móvil" style="display: none;">
+    <button type="button" class="mobile-nav-item active" data-subtab="courses" onclick="switchStudentSubtab('courses')">
+      <i class="fas fa-book-open"></i>
+      <span>Cursos</span>
+    </button>
+    <button type="button" class="mobile-nav-item" data-subtab="homework" onclick="switchStudentSubtab('homework')">
+      <i class="fas fa-tasks"></i>
+      <span>Tareas</span>
+    </button>
+    <button type="button" class="mobile-nav-item" data-subtab="calendar" onclick="switchStudentSubtab('calendar')">
+      <i class="fas fa-video"></i>
+      <span>En Vivo</span>
+    </button>
+    <button type="button" class="mobile-nav-item" data-subtab="chat" onclick="switchStudentSubtab('chat')">
+      <i class="fas fa-comments"></i>
+      <span>Chat</span>
+    </button>
+    <button type="button" class="mobile-nav-item" data-subtab="profile" onclick="openStudentProfileModal()">
+      <i class="fas fa-user-circle"></i>
+      <span>Perfil</span>
+    </button>
+  </nav>
+
+  <!-- MODAL: POLÍTICA DE PRIVACIDAD (APP STORE / PLAY STORE) -->
+  <div class="modal-overlay" id="modal-privacy-policy" style="z-index: 10060;" onclick="if(event.target === this) closePrivacyPolicyModal();">
+    <div class="modal-box" style="max-width: 600px;">
+      <div class="modal-header">
+        <h3><i class="fas fa-shield-alt" style="color: var(--primary-color);"></i> Política de Privacidad</h3>
+        <button type="button" class="icon-btn" onclick="closePrivacyPolicyModal()" title="Cerrar"><i class="fas fa-times"></i></button>
+      </div>
+      <div class="modal-body" style="max-height: 68vh; overflow-y: auto; font-size: 0.88rem; line-height: 1.6; color: var(--text-secondary);">
+        <p style="color: var(--text-primary); font-weight: 600; margin-top: 0;">Última actualización: Diciembre 2026</p>
+        <p><strong>CentralEdu LMS</strong> respeta y protege la privacidad de estudiantes, docentes y personal administrativo de cada institución educativa.</p>
+        <h4 style="color: var(--text-primary); margin: 14px 0 6px 0; font-size: 0.94rem;">1. Datos que recopilamos</h4>
+        <p>Únicamente los datos necesarios para la gestión escolar: nombre completo, correo electrónico, número de teléfono, fecha de nacimiento (para matrícula institucional), avances de clases, tareas entregadas, calificaciones y mensajes académicos.</p>
+        <h4 style="color: var(--text-primary); margin: 14px 0 6px 0; font-size: 0.94rem;">2. Uso y Seguridad</h4>
+        <p>La información se utiliza exclusivamente con fines educativos y de comunicación escolar. Las contraseñas se almacenan encriptadas y el acceso a la base de datos está protegido mediante autenticación JWT y aislamiento por rol.</p>
+        <h4 style="color: var(--text-primary); margin: 14px 0 6px 0; font-size: 0.94rem;">3. Eliminación de cuenta y datos</h4>
+        <p>Cualquier estudiante puede solicitar la baja y eliminación de sus datos personales directamente desde <strong>Mi Perfil → Eliminar mi cuenta</strong> o comunicándose con la administración de su institución.</p>
+      </div>
+      <div class="modal-footer" style="display: flex; justify-content: flex-end;">
+        <button type="button" class="btn btn-primary btn-sm" onclick="closePrivacyPolicyModal()">Entendido</button>
+      </div>
+    </div>
+  </div>
+
   <!-- HTML5 Canvas Oculto para exportación del certificado en alta definición -->
   <canvas id="cert-canvas" style="display: none;" width="2000" height="1414"></canvas>
 
   <!-- Custom App Logic -->
-  <script type="module" src="app.js?v=2083"></script>
+  <script type="module" src="app.js?v=2084"></script>
 </body>
 </html>
