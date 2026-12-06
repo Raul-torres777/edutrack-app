@@ -1,4 +1,4 @@
-import { db } from './db.js?v=2072';
+import { db } from './db.js?v=2073';
 
 const PRIMARY_SUPER_ADMIN_EMAIL = 'raul20centavos@gmail.com';
 function isSuperAdminUser(user) {
@@ -1086,19 +1086,28 @@ async function checkUserSession() {
           .select('*')
           .eq('id', session.user.id)
           .maybeSingle();
-        if (byId) {
+        let resolvedRow = byId || null;
+        if (!resolvedRow && session.user.email) {
+          const { data: byEmail } = await db.supabase
+            .from('users')
+            .select('*')
+            .ilike('email', session.user.email.trim().toLowerCase())
+            .maybeSingle();
+          resolvedRow = byEmail || null;
+        }
+        if (resolvedRow) {
           authProfile = {
-            id: byId.id,
-            username: byId.username,
-            fullName: byId.username,
-            email: byId.email,
-            phone: byId.phone || '',
-            role: byId.role || 'student',
-            matricula: byId.matricula || '',
-            birthDate: byId.birth_date || '',
-            assignedCourses: Array.isArray(byId.assigned_courses) ? byId.assigned_courses : [],
-            isBlocked: Boolean(byId.is_blocked),
-            is_blocked: Boolean(byId.is_blocked)
+            id: resolvedRow.id,
+            username: resolvedRow.username,
+            fullName: resolvedRow.username,
+            email: resolvedRow.email,
+            phone: resolvedRow.phone || '',
+            role: resolvedRow.role || 'student',
+            matricula: resolvedRow.matricula || '',
+            birthDate: resolvedRow.birth_date || '',
+            assignedCourses: Array.isArray(resolvedRow.assigned_courses) ? resolvedRow.assigned_courses : [],
+            isBlocked: Boolean(resolvedRow.is_blocked),
+            is_blocked: Boolean(resolvedRow.is_blocked)
           };
         }
       } catch (profileErr) {
@@ -2000,7 +2009,10 @@ async function loadStudentDashboard() {
   try {
     // Sincronizar estudiante de la base de datos
     const users = await db.getUsers();
-    const latestStudent = users.find(u => u.id === currentUser.id);
+    const latestStudent = users.find(
+      u => u.id === currentUser.id ||
+           (currentUser.email && (u.email || '').toLowerCase() === currentUser.email.toLowerCase())
+    );
     if (latestStudent) {
       currentUser = latestStudent;
       localStorage.setItem('edutrack_current_user', JSON.stringify(latestStudent));

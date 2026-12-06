@@ -450,7 +450,7 @@ export const db = {
         const { data: byEmail } = await supabase
           .from('users')
           .select('*')
-          .eq('email', targetEmail)
+          .ilike('email', targetEmail)
           .maybeSingle();
         profileRow = byEmail || null;
       }

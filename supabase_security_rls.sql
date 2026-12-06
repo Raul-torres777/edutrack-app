@@ -45,6 +45,68 @@ BEGIN
   END IF;
 END $$;
 
+-- 1.5. Sincronizar TODOS los usuarios existentes de public.users con su UUID real de auth.users
+--      (repara cuentas creadas antes del blindaje cuyo id en public.users no coincidía con auth.uid(),
+--       conservando todos sus cursos asignados, rol, progreso, tareas y chats)
+DO $$
+DECLARE
+  rec RECORD;
+  v_dup_exists BOOLEAN;
+BEGIN
+  FOR rec IN
+    SELECT
+      pu.id AS old_id,
+      au.id::text AS new_id,
+      pu.username,
+      pu.email,
+      pu.phone,
+      pu.role,
+      pu.assigned_courses,
+      pu.is_blocked
+    FROM public.users pu
+    JOIN auth.users au
+      ON lower(trim(COALESCE(pu.email, ''))) = lower(trim(COALESCE(au.email, '')))
+    WHERE pu.id <> au.id::text
+  LOOP
+    -- Migrar referencias de progreso, tareas, certificados y chats al UUID real
+    UPDATE public.progress SET user_id = rec.new_id WHERE user_id = rec.old_id;
+    UPDATE public.quiz_results SET user_id = rec.new_id WHERE user_id = rec.old_id;
+    UPDATE public.certificates SET user_id = rec.new_id WHERE user_id = rec.old_id;
+    UPDATE public.lesson_feedbacks SET user_id = rec.new_id WHERE user_id = rec.old_id;
+    UPDATE public.homework_submissions SET user_id = rec.new_id WHERE user_id = rec.old_id;
+    UPDATE public.chat_messages SET sender_id = rec.new_id WHERE sender_id = rec.old_id;
+    UPDATE public.chat_messages SET receiver_id = rec.new_id WHERE receiver_id = rec.old_id;
+
+    SELECT EXISTS (SELECT 1 FROM public.users WHERE id = rec.new_id) INTO v_dup_exists;
+
+    IF v_dup_exists THEN
+      -- Si ya existía fila con el UUID real (vacía), fusionar cursos asignados y rol desde la fila antigua
+      UPDATE public.users
+      SET
+        assigned_courses = CASE
+          WHEN jsonb_typeof(rec.assigned_courses) = 'array' AND jsonb_array_length(rec.assigned_courses) > 0
+            THEN rec.assigned_courses
+          ELSE assigned_courses
+        END,
+        role = CASE
+          WHEN rec.role IN ('admin', 'coordinator', 'instructor') THEN rec.role
+          ELSE role
+        END,
+        username = COALESCE(NULLIF(trim(rec.username), ''), username),
+        phone = COALESCE(NULLIF(trim(rec.phone), ''), phone),
+        is_blocked = COALESCE(rec.is_blocked, is_blocked, false)
+      WHERE id = rec.new_id;
+
+      DELETE FROM public.users WHERE id = rec.old_id;
+    ELSE
+      UPDATE public.users
+      SET id = rec.new_id,
+          email = lower(trim(rec.email))
+      WHERE id = rec.old_id;
+    END IF;
+  END LOOP;
+END $$;
+
 -- Limpiar cualquier contraseña vieja que pudiera haber quedado en texto plano en public.users
 UPDATE public.users SET password = '(encriptada)' WHERE password IS DISTINCT FROM '(encriptada)';
 
@@ -57,7 +119,11 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
   SELECT COALESCE(
-    (SELECT role FROM public.users WHERE id = auth.uid()::text LIMIT 1),
+    (SELECT role FROM public.users
+     WHERE id = auth.uid()::text
+        OR lower(trim(COALESCE(email, ''))) = lower(trim(COALESCE(auth.jwt() ->> 'email', '')))
+     ORDER BY (id = auth.uid()::text) DESC
+     LIMIT 1),
     'anon'
   );
 $$;
@@ -142,11 +208,12 @@ ALTER TABLE public.announcements ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.live_sessions ENABLE ROW LEVEL SECURITY;
 
 -- ===================== TABLA: public.users =====================
--- Lectura: propio perfil, staff completo, o perfiles de instructores/admins (para el chat del alumno)
+-- Lectura: propio perfil (por UUID o correo autenticado), staff completo, o perfiles de instructores/admins (para el chat del alumno)
 CREATE POLICY "users_select_secure" ON public.users
   FOR SELECT TO authenticated
   USING (
     auth.uid()::text = id
+    OR lower(trim(COALESCE(email, ''))) = lower(trim(COALESCE(auth.jwt() ->> 'email', '')))
     OR public.is_staff()
     OR role IN ('instructor', 'admin')
   );
