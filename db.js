@@ -1277,6 +1277,26 @@ export const db = {
     }));
   },
 
+  async getUserCertificates(userId) {
+    if (!userId) return [];
+    const { data, error } = await supabase
+      .from('certificates')
+      .select('*')
+      .eq('user_id', userId);
+    if (error) throw error;
+
+    return (data || []).map(c => ({
+      id: c.id,
+      userId: c.user_id,
+      courseId: c.course_id,
+      courseTitle: c.course_title,
+      studentName: c.student_name,
+      instructor: c.instructor,
+      issueDate: c.issue_date,
+      verificationCode: c.verification_code
+    }));
+  },
+
   async getAllProgressSummary() {
     try {
       const { data, error } = await supabase
