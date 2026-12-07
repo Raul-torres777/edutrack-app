@@ -20,7 +20,7 @@
   <link rel="apple-touch-icon" href="icon-192.png?v=2">
 
   <!-- Custom Styling -->
-  <link rel="stylesheet" href="style.css?v=44">
+  <link rel="stylesheet" href="style.css?v=45">
 </head>
 <body>
   <!-- Splash Screen de Inicio -->
@@ -100,16 +100,6 @@
       
       <!-- VISTA: DASHBOARD ESTUDIANTE -->
       <section class="view-panel active" id="view-student-dashboard">
-        <div class="welcome-banner">
-          <div class="welcome-text">
-            <h1>¡Bienvenido a tu panel de estudio!</h1>
-            <p>Sigue aprendiendo y obtén tus certificados profesionales.</p>
-          </div>
-          <div class="welcome-stats">
-            <!-- Espacio para un gráfico simple o detalle -->
-          </div>
-        </div>
-
         <!-- Banner animado si hay una clase en vivo activa AHORA MISMO -->
         <div id="student-live-alert-banner" class="live-alert-banner" style="display: none;"></div>
 
@@ -1968,6 +1958,22 @@
     </button>
   </nav>
 
+  <!-- POP-UP EMERGENTE DE BIENVENIDA (5 SEGUNDOS AL INICIAR SESIÓN) -->
+  <div class="welcome-popup-overlay" id="student-welcome-popup" onclick="closeStudentWelcomePopup()" role="dialog" aria-modal="true" aria-label="Bienvenida">
+    <div class="welcome-popup-card" onclick="event.stopPropagation()">
+      <button type="button" class="welcome-popup-close" onclick="closeStudentWelcomePopup()" aria-label="Cerrar">&times;</button>
+      <div class="welcome-popup-icon">
+        <img src="icon-192.png?v=2" alt="CentralEdu">
+      </div>
+      <span class="welcome-popup-badge">CENTRALEDU</span>
+      <h2 id="welcome-popup-title">¡Bienvenido a tu panel de estudio!</h2>
+      <p id="welcome-popup-subtitle">Sigue aprendiendo y obtén tus certificados profesionales.</p>
+      <div class="welcome-popup-progress-track">
+        <div class="welcome-popup-progress-bar" id="welcome-popup-progress-bar"></div>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL: POLÍTICA DE PRIVACIDAD (APP STORE / PLAY STORE) -->
   <div class="modal-overlay" id="modal-privacy-policy" style="z-index: 10060;" onclick="if(event.target === this) closePrivacyPolicyModal();">
     <div class="modal-box" style="max-width: 600px;">
@@ -1995,6 +2001,6 @@
   <canvas id="cert-canvas" style="display: none;" width="2000" height="1414"></canvas>
 
   <!-- Custom App Logic -->
-  <script type="module" src="app.js?v=2089"></script>
+  <script type="module" src="app.js?v=2090"></script>
 </body>
 </html>

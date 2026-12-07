@@ -1212,6 +1212,12 @@ function setupAuthenticatedUI() {
 
 function setupLoggedOutUI() {
   cachedStudentDashboardState = null;
+  if (typeof closeStudentWelcomePopup === 'function') closeStudentWelcomePopup();
+  try {
+    Object.keys(sessionStorage).forEach(k => {
+      if (k.startsWith('edutrack_welcome_shown_')) sessionStorage.removeItem(k);
+    });
+  } catch (e) {}
   if (typeof stopChatRealtime === 'function') stopChatRealtime();
   if (DOM.userProfileBadge) DOM.userProfileBadge.style.display = 'none';
   if (DOM.btnLogout) DOM.btnLogout.style.display = 'none';
@@ -1230,6 +1236,60 @@ function setupLoggedOutUI() {
 }
 
 // === ENRUTAMIENTO DE ROL ===
+let studentWelcomePopupTimer = null;
+
+function closeStudentWelcomePopup() {
+  if (studentWelcomePopupTimer) {
+    clearTimeout(studentWelcomePopupTimer);
+    studentWelcomePopupTimer = null;
+  }
+  const popup = document.getElementById('student-welcome-popup');
+  const bar = document.getElementById('welcome-popup-progress-bar');
+  if (popup) popup.classList.remove('active');
+  if (bar) bar.classList.remove('running');
+}
+window.closeStudentWelcomePopup = closeStudentWelcomePopup;
+
+function showStudentWelcomePopup(force = false) {
+  if (!currentUser) return;
+  const popup = document.getElementById('student-welcome-popup');
+  if (!popup) return;
+
+  const sessionKey = `edutrack_welcome_shown_${currentUser.id}`;
+  if (!force) {
+    try {
+      if (sessionStorage.getItem(sessionKey) === '1') return;
+      sessionStorage.setItem(sessionKey, '1');
+    } catch (e) {}
+  }
+
+  const titleEl = document.getElementById('welcome-popup-title');
+  const subEl = document.getElementById('welcome-popup-subtitle');
+  const bar = document.getElementById('welcome-popup-progress-bar');
+
+  const rawName = (currentUser.fullName || currentUser.username || '').trim();
+  const firstName = rawName ? rawName.split(/\s+/)[0] : '';
+  if (titleEl) {
+    titleEl.textContent = firstName
+      ? `¡Bienvenido, ${firstName}!`
+      : '¡Bienvenido a tu panel de estudio!';
+  }
+  if (subEl) {
+    subEl.textContent = 'Sigue aprendiendo y obtén tus certificados profesionales.';
+  }
+
+  closeStudentWelcomePopup();
+  if (bar) {
+    void bar.offsetWidth; // reiniciar animación de 5s
+    bar.classList.add('running');
+  }
+  popup.classList.add('active');
+
+  studentWelcomePopupTimer = setTimeout(() => {
+    closeStudentWelcomePopup();
+  }, 5000);
+}
+
 function switchRole(role) {
   if (!currentUser) return;
 
@@ -1257,6 +1317,7 @@ function switchRole(role) {
   if (role === 'student') {
     showView('view-student-dashboard');
     loadStudentDashboard();
+    showStudentWelcomePopup();
   } else if (role === 'admin') {
     showView('view-admin-panel');
     loadAdminPanel();
