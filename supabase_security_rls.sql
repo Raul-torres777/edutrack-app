@@ -176,6 +176,60 @@ GRANT EXECUTE ON FUNCTION public.resolve_login_email(TEXT) TO anon, authenticate
 GRANT EXECUTE ON FUNCTION public.get_my_role() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.is_staff() TO authenticated;
 
+-- Función segura para validar duplicados y generar matrícula consecutiva única al registrarse
+-- (No expone datos de otros alumnos a visitantes anónimos)
+CREATE OR REPLACE FUNCTION public.prepare_student_registration(
+  p_email TEXT,
+  p_phone TEXT,
+  p_birth_date TEXT
+)
+RETURNS TABLE(email_exists BOOLEAN, phone_exists BOOLEAN, next_matricula TEXT)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_email TEXT := lower(trim(COALESCE(p_email, '')));
+  v_phone TEXT := trim(COALESCE(p_phone, ''));
+  v_email_dup BOOLEAN := false;
+  v_phone_dup BOOLEAN := false;
+  v_max_seq INT := 0;
+  v_reg_part TEXT;
+  v_birth_part TEXT := '000000';
+  v_parts TEXT[];
+BEGIN
+  IF v_email <> '' THEN
+    SELECT EXISTS (
+      SELECT 1 FROM public.users WHERE lower(trim(COALESCE(email, ''))) = v_email
+    ) INTO v_email_dup;
+  END IF;
+
+  IF v_phone <> '' THEN
+    SELECT EXISTS (
+      SELECT 1 FROM public.users WHERE trim(COALESCE(phone, '')) = v_phone
+    ) INTO v_phone_dup;
+  END IF;
+
+  SELECT GREATEST(
+    COUNT(*)::INT,
+    COALESCE(MAX(CASE WHEN trim(COALESCE(matricula, '')) ~ '^[0-9]{16}$' THEN right(trim(matricula), 4)::INT ELSE 0 END), 0)
+  )
+  INTO v_max_seq
+  FROM public.users;
+
+  v_reg_part := to_char(NOW() AT TIME ZONE 'America/Mexico_City', 'DDMMYY');
+
+  IF trim(COALESCE(p_birth_date, '')) ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN
+    v_parts := string_to_array(left(trim(p_birth_date), 10), '-');
+    v_birth_part := v_parts[3] || v_parts[2] || right(v_parts[1], 2);
+  END IF;
+
+  RETURN QUERY
+    SELECT v_email_dup, v_phone_dup, (v_reg_part || v_birth_part || lpad((v_max_seq + 1)::TEXT, 4, '0'));
+END $$;
+
+GRANT EXECUTE ON FUNCTION public.prepare_student_registration(TEXT, TEXT, TEXT) TO anon, authenticated;
+
 -- 3. Limpiar políticas permisivas anteriores en todas las tablas
 DO $$
 DECLARE

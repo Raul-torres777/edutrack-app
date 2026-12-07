@@ -202,38 +202,68 @@ export const db = {
     const birthDate = userData.birthDate ? userData.birthDate.trim() : '';
     const password = userData.password;
 
-    // Obtener todos los usuarios para validar duplicados y generar matrícula consecutiva
-    let existingUsers = [];
-    let hasMatriculaCol = true;
-    const { data: usersWithMat, error: getError } = await supabase.from('users').select('username, email, phone, matricula');
-    if (getError) {
-      hasMatriculaCol = false;
-      const { data: usersBasic, error: basicErr } = await supabase.from('users').select('username, email, phone');
-      if (basicErr) throw basicErr;
-      existingUsers = usersBasic || [];
-    } else {
-      existingUsers = usersWithMat || [];
-    }
-    
-    const duplicate = existingUsers.find(u => 
-      (email && u.email && u.email.toLowerCase() === email) ||
-      (phone && u.phone === phone)
-    );
-
-    if (duplicate) {
-      if (email && duplicate.email && duplicate.email.toLowerCase() === email) {
-        throw new Error('El correo electrónico ya está registrado. Por favor inicia sesión con tu correo.');
-      }
-      if (phone && duplicate.phone === phone) {
-        throw new Error('El número de teléfono ya está registrado.');
-      }
-    }
-
     if (username.toLowerCase() === 'administrador' || email === 'raul20centavos@gmail.com') {
       throw new Error('Este nombre de usuario o correo está reservado para administración.');
     }
 
-    const generatedMatricula = generateNextMatricula(existingUsers, birthDate);
+    // Validar duplicados y calcular matrícula consecutiva segura vía RPC (funciona con RLS activo)
+    let generatedMatricula = '';
+    let hasMatriculaCol = true;
+    let rpcHandled = false;
+
+    try {
+      const { data: prepRows, error: prepErr } = await supabase.rpc('prepare_student_registration', {
+        p_email: email,
+        p_phone: phone,
+        p_birth_date: birthDate
+      });
+      if (!prepErr && Array.isArray(prepRows) && prepRows.length > 0) {
+        rpcHandled = true;
+        if (prepRows[0].email_exists) {
+          throw new Error('El correo electrónico ya está registrado. Por favor inicia sesión con tu correo.');
+        }
+        if (prepRows[0].phone_exists) {
+          throw new Error('El número de teléfono ya está registrado.');
+        }
+        generatedMatricula = String(prepRows[0].next_matricula || '').trim();
+      }
+    } catch (rpcErr) {
+      if (rpcErr && rpcErr.message && (rpcErr.message.includes('ya está registrado'))) {
+        throw rpcErr;
+      }
+    }
+
+    if (!rpcHandled) {
+      let existingUsers = [];
+      const { data: usersWithMat, error: getError } = await supabase.from('users').select('username, email, phone, matricula');
+      if (getError) {
+        hasMatriculaCol = false;
+        const { data: usersBasic, error: basicErr } = await supabase.from('users').select('username, email, phone');
+        if (basicErr) throw basicErr;
+        existingUsers = usersBasic || [];
+      } else {
+        existingUsers = usersWithMat || [];
+      }
+
+      const duplicate = existingUsers.find(u =>
+        (email && u.email && u.email.toLowerCase() === email) ||
+        (phone && u.phone === phone)
+      );
+
+      if (duplicate) {
+        if (email && duplicate.email && duplicate.email.toLowerCase() === email) {
+          throw new Error('El correo electrónico ya está registrado. Por favor inicia sesión con tu correo.');
+        }
+        if (phone && duplicate.phone === phone) {
+          throw new Error('El número de teléfono ya está registrado.');
+        }
+      }
+      generatedMatricula = generateNextMatricula(existingUsers, birthDate);
+    }
+
+    if (!generatedMatricula) {
+      generatedMatricula = generateNextMatricula([], birthDate);
+    }
 
     // 1. Registrar en Supabase Auth nativo
     const { data: authData, error: authError } = await supabase.auth.signUp({
