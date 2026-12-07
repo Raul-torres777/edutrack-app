@@ -184,7 +184,8 @@ function isRunningStandalone() {
 
 function isIosDevice() {
   const userAgent = (window.navigator.userAgent || '').toLowerCase();
-  return /iphone|ipad|ipod/.test(userAgent);
+  return /iphone|ipad|ipod/.test(userAgent) ||
+         (window.navigator.platform === 'MacIntel' && window.navigator.maxTouchPoints > 1);
 }
 
 function showInstallPromotion() {

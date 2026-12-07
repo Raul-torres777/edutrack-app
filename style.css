@@ -61,6 +61,7 @@ body {
   color: var(--text-primary);
   transition: background-color 0.3s ease, color 0.3s ease;
   min-height: 100vh;
+  min-height: 100dvh;
   width: 100%;
 }
 
@@ -2466,7 +2467,7 @@ body.light-theme .assigned-course-badge {
   .header-nav {
     flex-wrap: wrap;
     height: auto;
-    padding: 8px 14px;
+    padding: max(8px, env(safe-area-inset-top)) 14px 8px 14px;
     gap: 0;
     align-items: center;
     row-gap: 6px;
@@ -4969,8 +4970,14 @@ html, body {
   -webkit-tap-highlight-color: transparent;
 }
 
+.header-nav,
 .navbar {
-  padding-top: max(12px, env(safe-area-inset-top));
+  padding-top: max(8px, env(safe-area-inset-top));
+}
+
+.auth-overlay {
+  padding-top: max(20px, env(safe-area-inset-top));
+  padding-bottom: max(20px, env(safe-area-inset-bottom));
 }
 
 .mobile-bottom-nav {
