@@ -50,19 +50,13 @@ body.light-theme {
   scrollbar-color: var(--border-color) transparent;
 }
 
-html {
-  max-width: 100%;
-  overflow-x: clip;
-}
-
 body {
   font-family: var(--font-body);
   background-color: var(--bg-primary);
   color: var(--text-primary);
   transition: background-color 0.3s ease, color 0.3s ease;
   min-height: 100vh;
-  max-width: 100%;
-  overflow-x: clip;
+  overflow-x: hidden;
 }
 
 h1, h2, h3, h4, h5, h6 {

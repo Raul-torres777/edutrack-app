@@ -1,5 +1,5 @@
-const CACHE_NAME = 'edutrack-pwa-v104';
-const NETWORK_TIMEOUT_MS = 4000;
+const CACHE_NAME = 'edutrack-pwa-v105';
+const NETWORK_TIMEOUT_MS = 8000;
 const ASSETS = [
   './',
   './index.html',
@@ -47,13 +47,18 @@ self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
   if (!event.request.url.startsWith('http')) return;
 
+  // IMPORTANTE: No interceptar peticiones externas (base de datos, login, archivos, videos de Drive,
+  // CDNs). Dejarlas pasar directo al navegador evita que se corten en redes móviles lentas
+  // y que la app se quede "trabada" cargando en celulares.
+  const isSameOrigin = event.request.url.startsWith(self.location.origin);
+  if (!isSameOrigin) return;
+
+  // No interceptar rangos de video/audio (streaming)
+  if (event.request.headers.has('range')) return;
+
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), NETWORK_TIMEOUT_MS);
-
-  const isSameOrigin = event.request.url.startsWith(self.location.origin);
-  const fetchOptions = isSameOrigin
-    ? { signal: controller.signal, cache: 'no-cache' }
-    : { signal: controller.signal };
+  const fetchOptions = { signal: controller.signal, cache: 'no-cache' };
 
   event.respondWith(
     fetch(event.request, fetchOptions)
@@ -76,6 +81,7 @@ self.addEventListener('fetch', event => {
           if (event.request.headers.get('accept')?.includes('text/html')) {
             return caches.match('./index.html', { ignoreSearch: true });
           }
+          return fetch(event.request);
         });
       })
   );

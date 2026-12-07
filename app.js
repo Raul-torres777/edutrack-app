@@ -153,8 +153,11 @@ if (!db.deleteLiveSession) {
 // === REGISTRO DE PWA SERVICE WORKER ===
 if ('serviceWorker' in navigator) {
   let swRefreshing = false;
+  // Solo recargar cuando una versión NUEVA reemplaza a una anterior (no en la primera instalación),
+  // para evitar que la app se recargue sola a mitad del inicio de sesión en celulares.
+  const hadSwController = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!swRefreshing) {
+    if (hadSwController && !swRefreshing) {
       swRefreshing = true;
       window.location.reload();
     }
