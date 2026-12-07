@@ -1,4 +1,4 @@
-import { db } from './db.js?v=2075';
+import { db } from './db.js?v=2076';
 
 const PRIMARY_SUPER_ADMIN_EMAIL = 'raul20centavos@gmail.com';
 function isSuperAdminUser(user) {
@@ -11522,6 +11522,480 @@ window.requestOwnAccountDeletion = function() {
     }
   });
 };
+
+// ==================== ALTA DE USUARIOS DESDE PANEL ADMIN (INDIVIDUAL + CARGA MASIVA) ====================
+let cachedBulkParsedUsers = [];
+let cachedBulkResultsReport = [];
+
+function normalizeAdminDateInput(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const dmy = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+  if (dmy) {
+    return `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`;
+  }
+  return '';
+}
+
+function splitDelimitedLine(line, delimiter) {
+  const out = [];
+  let cur = '';
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (inQuotes && line[i + 1] === '"') {
+        cur += '"';
+        i++;
+      } else {
+        inQuotes = !inQuotes;
+      }
+    } else if (ch === delimiter && !inQuotes) {
+      out.push(cur.trim());
+      cur = '';
+    } else {
+      cur += ch;
+    }
+  }
+  out.push(cur.trim());
+  return out;
+}
+
+window.generateAdminTempPassword = function(inputId) {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#';
+  let pass = 'Edu';
+  for (let i = 0; i < 6; i++) {
+    pass += chars.charAt(Math.floor(Math.random() * chars.length));
+  }
+  const el = document.getElementById(inputId);
+  if (el) el.value = pass;
+};
+
+window.switchAdminAddTab = function(tab) {
+  const isSingle = tab === 'single';
+  const btnS = document.getElementById('btn-add-tab-single');
+  const btnB = document.getElementById('btn-add-tab-bulk');
+  const formS = document.getElementById('form-admin-add-single');
+  const panelB = document.getElementById('panel-admin-add-bulk');
+  if (btnS) btnS.classList.toggle('active', isSingle);
+  if (btnB) btnB.classList.toggle('active', !isSingle);
+  if (formS) formS.style.display = isSingle ? 'block' : 'none';
+  if (panelB) panelB.style.display = isSingle ? 'none' : 'block';
+};
+
+window.closeAdminAddUsersModal = function() {
+  const modal = document.getElementById('modal-admin-add-users');
+  if (modal) modal.classList.remove('active');
+};
+
+window.openAdminAddUsersModal = async function() {
+  const isAllowed = currentUser && (currentUser.role === 'admin' || currentUser.role === 'coordinator' || currentUser.id === 'admin');
+  if (!isAllowed) {
+    alert('Solo Administradores o Coordinadores pueden registrar usuarios desde el panel.');
+    return;
+  }
+
+  const modal = document.getElementById('modal-admin-add-users');
+  if (!modal) return;
+
+  // Ocultar opción Coordinador si quien agrega es Coordinador (solo Admin crea Coordinadores)
+  const coordOpt = document.getElementById('admin-add-role-coord-opt');
+  if (coordOpt) {
+    coordOpt.style.display = (currentUser.role === 'admin' || currentUser.id === 'admin') ? '' : 'none';
+  }
+
+  // Reiniciar campos y mensajes
+  const formS = document.getElementById('form-admin-add-single');
+  if (formS) formS.reset();
+  const passEl = document.getElementById('admin-add-password');
+  if (passEl) passEl.value = 'Central2026!';
+  const fb = document.getElementById('admin-add-single-feedback');
+  if (fb) fb.style.display = 'none';
+
+  const bulkArea = document.getElementById('admin-bulk-textarea');
+  if (bulkArea) bulkArea.value = '';
+  const prevBox = document.getElementById('admin-bulk-preview-box');
+  if (prevBox) prevBox.style.display = 'none';
+  const progBox = document.getElementById('admin-bulk-progress-box');
+  if (progBox) progBox.style.display = 'none';
+  const dlBtn = document.getElementById('btn-download-bulk-credentials');
+  if (dlBtn) dlBtn.style.display = 'none';
+  const bulkBtn = document.getElementById('btn-submit-admin-bulk');
+  if (bulkBtn) {
+    bulkBtn.disabled = true;
+    bulkBtn.innerHTML = '<i class="fas fa-users"></i> Registrar Lista';
+  }
+  cachedBulkParsedUsers = [];
+  cachedBulkResultsReport = [];
+
+  switchAdminAddTab('single');
+  modal.classList.add('active');
+
+  // Cargar checkboxes de cursos disponibles
+  const singleCoursesBox = document.getElementById('admin-add-single-courses');
+  const bulkCoursesBox = document.getElementById('admin-add-bulk-courses');
+  const loadingHtml = '<div style="font-size:0.8rem;color:var(--text-secondary);">Cargando cursos...</div>';
+  if (singleCoursesBox) singleCoursesBox.innerHTML = loadingHtml;
+  if (bulkCoursesBox) bulkCoursesBox.innerHTML = loadingHtml;
+
+  try {
+    const courses = await db.getCourses();
+    if (!courses || courses.length === 0) {
+      const emptyHtml = '<div style="font-size:0.8rem;color:var(--text-secondary);">Aún no hay cursos creados.</div>';
+      if (singleCoursesBox) singleCoursesBox.innerHTML = emptyHtml;
+      if (bulkCoursesBox) bulkCoursesBox.innerHTML = emptyHtml;
+    } else {
+      const buildHtml = (prefix) => courses.map(c => `
+        <label class="admin-add-course-item">
+          <input type="checkbox" class="${prefix}-course-cb" value="${escapeChatHtml(c.id)}" style="width:15px;height:15px;cursor:pointer;">
+          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${escapeChatHtml(c.title)}">${escapeChatHtml(c.title)}</span>
+        </label>
+      `).join('');
+      if (singleCoursesBox) singleCoursesBox.innerHTML = buildHtml('admin-single');
+      if (bulkCoursesBox) bulkCoursesBox.innerHTML = buildHtml('admin-bulk');
+    }
+  } catch (e) {
+    const errHtml = '<div style="font-size:0.8rem;color:var(--danger-color);">No se pudieron cargar los cursos.</div>';
+    if (singleCoursesBox) singleCoursesBox.innerHTML = errHtml;
+    if (bulkCoursesBox) bulkCoursesBox.innerHTML = errHtml;
+  }
+};
+
+window.submitAdminSingleUser = async function() {
+  const btn = document.getElementById('btn-submit-admin-single');
+  const fb = document.getElementById('admin-add-single-feedback');
+  const fullName = (document.getElementById('admin-add-name')?.value || '').trim();
+  const email = (document.getElementById('admin-add-email')?.value || '').trim().toLowerCase();
+  const phone = (document.getElementById('admin-add-phone')?.value || '').trim();
+  const birthDate = (document.getElementById('admin-add-birth')?.value || '').trim();
+  const role = document.getElementById('admin-add-role')?.value || 'student';
+  const password = (document.getElementById('admin-add-password')?.value || '').trim();
+  const assignedCourses = Array.from(document.querySelectorAll('.admin-single-course-cb:checked')).map(cb => cb.value);
+
+  const showFb = (ok, html) => {
+    if (!fb) return;
+    fb.style.display = 'block';
+    fb.style.background = ok ? 'rgba(16, 185, 129, 0.12)' : 'rgba(239, 68, 68, 0.12)';
+    fb.style.border = ok ? '1px solid rgba(16, 185, 129, 0.35)' : '1px solid rgba(239, 68, 68, 0.35)';
+    fb.style.color = ok ? '#10b981' : '#ef4444';
+    fb.innerHTML = html;
+  };
+
+  if (!fullName || !email || password.length < 6) {
+    showFb(false, '<i class="fas fa-exclamation-circle"></i> Completa nombre, correo válido y una contraseña de al menos 6 caracteres.');
+    return;
+  }
+
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Registrando...';
+  }
+
+  try {
+    const created = await db.adminCreateUser({
+      fullName,
+      email,
+      phone,
+      birthDate,
+      role,
+      password,
+      assignedCourses
+    });
+
+    showFb(
+      true,
+      `<i class="fas fa-check-circle"></i> <strong>${escapeChatHtml(created.fullName || fullName)}</strong> registrado correctamente.<br>
+       <span style="color: var(--text-primary);">Matrícula: <code>${escapeChatHtml(created.matricula || 'Generada')}</code> &bull; Correo: <strong>${escapeChatHtml(email)}</strong> &bull; Clave: <code>${escapeChatHtml(password)}</code></span>`
+    );
+
+    // Limpiar solo los datos personales para facilitar dar de alta otro enseguida
+    if (document.getElementById('admin-add-name')) document.getElementById('admin-add-name').value = '';
+    if (document.getElementById('admin-add-email')) document.getElementById('admin-add-email').value = '';
+    if (document.getElementById('admin-add-phone')) document.getElementById('admin-add-phone').value = '';
+    if (document.getElementById('admin-add-birth')) document.getElementById('admin-add-birth').value = '';
+
+    if (typeof loadAdminPanel === 'function') await loadAdminPanel();
+  } catch (err) {
+    showFb(false, `<i class="fas fa-exclamation-triangle"></i> ${escapeChatHtml(err.message || String(err))}`);
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fas fa-user-check"></i> Registrar Usuario';
+    }
+  }
+};
+
+window.downloadBulkUsersTemplate = function() {
+  const csvContent = '\uFEFF' + [
+    'Nombre Completo,Correo Electronico,Telefono,Fecha Nacimiento (AAAA-MM-DD),Contrasena (opcional)',
+    'Juan Carlos Perez Garcia,juan.perez@escuela.edu.mx,8112345678,2008-05-14,Central2026!',
+    'Maria Fernanda Lopez,maria.lopez@escuela.edu.mx,8198765432,2007-11-02,'
+  ].join('\r\n');
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'plantilla_alumnos_centraledu.csv';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+
+window.handleBulkUsersFileUpload = function(evt) {
+  const file = evt && evt.target && evt.target.files ? evt.target.files[0] : null;
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    const text = String(e.target?.result || '').replace(/^\uFEFF/, '');
+    const area = document.getElementById('admin-bulk-textarea');
+    if (area) {
+      area.value = text;
+      parseAdminBulkUsersPreview();
+    }
+  };
+  reader.readAsText(file, 'UTF-8');
+  evt.target.value = '';
+};
+
+window.parseAdminBulkUsersPreview = function() {
+  const text = (document.getElementById('admin-bulk-textarea')?.value || '').trim();
+  const prevBox = document.getElementById('admin-bulk-preview-box');
+  const summary = document.getElementById('admin-bulk-preview-summary');
+  const tableBox = document.getElementById('admin-bulk-preview-table');
+  const btn = document.getElementById('btn-submit-admin-bulk');
+
+  if (!text) {
+    cachedBulkParsedUsers = [];
+    if (prevBox) prevBox.style.display = 'none';
+    if (btn) btn.disabled = true;
+    return;
+  }
+
+  const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  const parsed = [];
+  const seenEmails = new Set();
+
+  lines.forEach((line, idx) => {
+    const delimiter = line.includes('\t') ? '\t' : (line.includes(';') && !line.includes(',') ? ';' : ',');
+    const cols = splitDelimitedLine(line, delimiter);
+    const firstLower = (cols[0] || '').toLowerCase();
+    const secondLower = (cols[1] || '').toLowerCase();
+
+    // Saltar fila de encabezado automáticamente
+    if (idx === 0 && (firstLower.includes('nombre') || secondLower.includes('correo') || secondLower.includes('email'))) {
+      return;
+    }
+
+    const fullName = (cols[0] || '').trim();
+    const email = (cols[1] || '').trim().toLowerCase();
+    const phone = (cols[2] || '').trim();
+    const birthDate = normalizeAdminDateInput(cols[3] || '');
+    const customPass = (cols[4] || '').trim();
+
+    let status = 'ok';
+    let note = 'Listo';
+    if (!fullName) {
+      status = 'error';
+      note = 'Falta nombre';
+    } else if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      status = 'error';
+      note = 'Correo inválido';
+    } else if (seenEmails.has(email)) {
+      status = 'error';
+      note = 'Duplicado en lista';
+    } else {
+      seenEmails.add(email);
+    }
+
+    parsed.push({ fullName, email, phone, birthDate, customPass, status, note });
+  });
+
+  cachedBulkParsedUsers = parsed;
+  const validCount = parsed.filter(r => r.status === 'ok').length;
+  const invalidCount = parsed.length - validCount;
+
+  if (prevBox) prevBox.style.display = 'block';
+  if (summary) {
+    summary.innerHTML = `<span style="color:#10b981;">✅ ${validCount} listos para registrar</span>` +
+      (invalidCount > 0 ? ` &bull; <span style="color:#ef4444;">⚠️ ${invalidCount} con error (se omitirán)</span>` : '');
+  }
+  if (tableBox) {
+    const rows = parsed.slice(0, 50).map((r, i) => `
+      <tr>
+        <td>${i + 1}</td>
+        <td>${escapeChatHtml(r.fullName || '—')}</td>
+        <td>${escapeChatHtml(r.email || '—')}</td>
+        <td>${escapeChatHtml(r.phone || '—')}</td>
+        <td style="color:${r.status === 'ok' ? '#10b981' : '#ef4444'};font-weight:600;">${escapeChatHtml(r.note)}</td>
+      </tr>
+    `).join('');
+    tableBox.innerHTML = `
+      <table class="admin-bulk-preview-table">
+        <thead><tr><th>#</th><th>Nombre</th><th>Correo</th><th>Teléfono</th><th>Estado</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+      ${parsed.length > 50 ? `<div style="padding:6px 10px;font-size:0.76rem;color:var(--text-secondary);">Mostrando primeros 50 de ${parsed.length} registros...</div>` : ''}
+    `;
+  }
+  if (btn) {
+    btn.disabled = validCount === 0;
+    btn.innerHTML = `<i class="fas fa-users"></i> Registrar ${validCount} Usuario(s)`;
+  }
+};
+
+window.submitAdminBulkUsers = async function() {
+  const validRows = cachedBulkParsedUsers.filter(r => r.status === 'ok');
+  if (validRows.length === 0) return;
+
+  const defaultPass = (document.getElementById('admin-bulk-default-pass')?.value || '').trim();
+  if (defaultPass.length < 6) {
+    alert('La contraseña por defecto debe tener al menos 6 caracteres.');
+    return;
+  }
+
+  const role = document.getElementById('admin-bulk-role')?.value || 'student';
+  const assignedCourses = Array.from(document.querySelectorAll('.admin-bulk-course-cb:checked')).map(cb => cb.value);
+
+  const btn = document.getElementById('btn-submit-admin-bulk');
+  const progBox = document.getElementById('admin-bulk-progress-box');
+  const progText = document.getElementById('admin-bulk-progress-text');
+  const progPct = document.getElementById('admin-bulk-progress-pct');
+  const progFill = document.getElementById('admin-bulk-progress-fill');
+  const dlBtn = document.getElementById('btn-download-bulk-credentials');
+
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Registrando lista...';
+  }
+  if (progBox) progBox.style.display = 'block';
+  if (dlBtn) dlBtn.style.display = 'none';
+
+  cachedBulkResultsReport = [];
+  let createdCount = 0;
+  let errorCount = 0;
+
+  for (let i = 0; i < validRows.length; i++) {
+    const row = validRows[i];
+    const passToUse = row.customPass && row.customPass.length >= 6 ? row.customPass : defaultPass;
+    const pct = Math.round(((i + 1) / validRows.length) * 100);
+    if (progText) progText.textContent = `Registrando ${i + 1} de ${validRows.length}: ${row.fullName}...`;
+    if (progPct) progPct.textContent = `${pct}%`;
+    if (progFill) progFill.style.width = `${pct}%`;
+
+    try {
+      const created = await db.adminCreateUser({
+        fullName: row.fullName,
+        email: row.email,
+        phone: row.phone,
+        birthDate: row.birthDate,
+        role,
+        password: passToUse,
+        assignedCourses
+      });
+      createdCount++;
+      cachedBulkResultsReport.push({
+        name: created.fullName || row.fullName,
+        matricula: created.matricula || '',
+        email: row.email,
+        password: passToUse,
+        status: 'Creado correctamente'
+      });
+    } catch (err) {
+      errorCount++;
+      cachedBulkResultsReport.push({
+        name: row.fullName,
+        matricula: '—',
+        email: row.email,
+        password: '—',
+        status: `Error: ${err.message || err}`
+      });
+    }
+
+    // Pausa ligera para cuidar el límite de peticiones del servidor de acceso
+    if (i < validRows.length - 1) {
+      await new Promise(r => setTimeout(r, 350));
+    }
+  }
+
+  if (progText) {
+    progText.innerHTML = `✅ Terminado: <strong>${createdCount}</strong> creados` +
+      (errorCount > 0 ? ` &bull; <span style="color:#f59e0b;">${errorCount} omitidos/con error</span>` : '');
+  }
+
+  // Mostrar tabla de resultados finales
+  const tableBox = document.getElementById('admin-bulk-preview-table');
+  if (tableBox) {
+    tableBox.innerHTML = `
+      <table class="admin-bulk-preview-table">
+        <thead><tr><th>Nombre</th><th>Matrícula</th><th>Correo</th><th>Clave Inicial</th><th>Resultado</th></tr></thead>
+        <tbody>
+          ${cachedBulkResultsReport.map(r => `
+            <tr>
+              <td>${escapeChatHtml(r.name)}</td>
+              <td><code>${escapeChatHtml(r.matricula)}</code></td>
+              <td>${escapeChatHtml(r.email)}</td>
+              <td><code>${escapeChatHtml(r.password)}</code></td>
+              <td style="color:${r.status.startsWith('Creado') ? '#10b981' : '#f59e0b'};font-weight:600;">${escapeChatHtml(r.status)}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  if (dlBtn) dlBtn.style.display = 'inline-flex';
+  if (btn) {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fas fa-check"></i> Proceso Finalizado';
+  }
+
+  if (typeof loadAdminPanel === 'function') await loadAdminPanel();
+};
+
+window.downloadBulkCredentialsReport = function() {
+  if (!cachedBulkResultsReport || cachedBulkResultsReport.length === 0) return;
+  const rowsHtml = cachedBulkResultsReport.map(r => `
+    <tr>
+      <td>${escapeChatHtml(r.name)}</td>
+      <td style="mso-number-format:'\\@';">${escapeChatHtml(r.matricula)}</td>
+      <td>${escapeChatHtml(r.email)}</td>
+      <td>${escapeChatHtml(r.password)}</td>
+      <td>${escapeChatHtml(r.status)}</td>
+    </tr>
+  `).join('');
+
+  const excelHtml = `
+    <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
+    <head><meta charset="UTF-8"></head>
+    <body>
+      <table border="1">
+        <thead>
+          <tr style="background:#18181b;color:#ffffff;font-weight:bold;">
+            <th>Nombre Completo</th>
+            <th>Matrícula</th>
+            <th>Correo de Acceso</th>
+            <th>Contraseña Inicial</th>
+            <th>Estado</th>
+          </tr>
+        </thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>
+    </body>
+    </html>
+  `;
+  const blob = new Blob(['\uFEFF' + excelHtml], { type: 'application/vnd.ms-excel;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `accesos_alumnos_centraledu_${new Date().toISOString().slice(0, 10)}.xls`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+
 
 
 

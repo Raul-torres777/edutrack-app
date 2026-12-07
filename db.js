@@ -323,6 +323,130 @@ export const db = {
     return mapUser(newUser);
   },
 
+  // Alta de usuario desde Panel de Administrador / Coordinación (sin cerrar la sesión del Admin)
+  async adminCreateUser(userData) {
+    const fullName = String(userData.fullName || userData.username || '').trim();
+    const email = String(userData.email || '').trim().toLowerCase();
+    const phone = String(userData.phone || '').trim();
+    const birthDate = String(userData.birthDate || '').trim();
+    const password = String(userData.password || '').trim();
+    const role = ['student', 'instructor', 'coordinator'].includes(userData.role) ? userData.role : 'student';
+    const assignedCourses = Array.isArray(userData.assignedCourses) ? userData.assignedCourses.filter(Boolean) : [];
+
+    if (!fullName) throw new Error('El nombre completo es obligatorio.');
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Correo electrónico inválido.');
+    if (password.length < 6) throw new Error('La contraseña debe tener al menos 6 caracteres.');
+    if (email === 'raul20centavos@gmail.com' || fullName.toLowerCase() === 'administrador') {
+      throw new Error('Ese correo o nombre está reservado para el administrador principal.');
+    }
+
+    // 1. Verificar duplicados y obtener matrícula consecutiva segura
+    let generatedMatricula = '';
+    try {
+      const { data: prepRows, error: prepErr } = await supabase.rpc('prepare_student_registration', {
+        p_email: email,
+        p_phone: phone,
+        p_birth_date: birthDate
+      });
+      if (!prepErr && Array.isArray(prepRows) && prepRows.length > 0) {
+        if (prepRows[0].email_exists) {
+          throw new Error('El correo ya está registrado.');
+        }
+        if (phone && prepRows[0].phone_exists) {
+          throw new Error('El teléfono ya está registrado.');
+        }
+        generatedMatricula = String(prepRows[0].next_matricula || '').trim();
+      }
+    } catch (e) {
+      if (e && e.message && e.message.includes('ya está registrado')) throw e;
+    }
+
+    if (!generatedMatricula) {
+      const existing = await this.getUsers().catch(() => []);
+      if (existing.some(u => (u.email || '').toLowerCase() === email)) {
+        throw new Error('El correo ya está registrado.');
+      }
+      generatedMatricula = generateNextMatricula(existing, birthDate);
+    }
+
+    // 2. Crear cuenta en Auth usando un cliente aislado sin persistencia para NO cerrar la sesión del Admin
+    if (typeof window === 'undefined' || !window.supabase || typeof window.supabase.createClient !== 'function') {
+      throw new Error('Servicio de autenticación no disponible en este navegador.');
+    }
+
+    const ephemeralClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+        detectSessionInUrl: false,
+        storageKey: 'centraledu_admin_ephemeral_signup'
+      }
+    });
+
+    const { data: authData, error: authError } = await ephemeralClient.auth.signUp({
+      email,
+      password,
+      options: {
+        data: {
+          username: fullName,
+          full_name: fullName,
+          phone,
+          birth_date: birthDate,
+          matricula: generatedMatricula,
+          role
+        }
+      }
+    });
+
+    if (authError) {
+      const msg = String(authError.message || '');
+      if (msg.toLowerCase().includes('already registered') || msg.toLowerCase().includes('already exists')) {
+        throw new Error('El correo ya está registrado en el sistema de acceso.');
+      }
+      if (msg.toLowerCase().includes('rate limit') || authError.status === 429) {
+        throw new Error('Límite temporal de altas por hora alcanzado. Espera unos minutos y reintenta los faltantes.');
+      }
+      throw new Error(msg || 'No se pudo crear el acceso del usuario.');
+    }
+
+    if (!authData || !authData.user || !authData.user.id) {
+      throw new Error('No se recibió el identificador de la cuenta creada.');
+    }
+
+    // 3. Insertar perfil en public.users usando la sesión autorizada del Admin/Coordinador
+    const newUser = {
+      id: authData.user.id,
+      username: fullName,
+      email,
+      phone,
+      password: '(encriptada)',
+      role,
+      birth_date: birthDate || null,
+      matricula: generatedMatricula,
+      assigned_courses: assignedCourses,
+      is_blocked: false,
+      registered_at: new Date().toISOString()
+    };
+
+    const { error: insertError } = await supabase.from('users').insert([newUser]);
+    if (insertError) {
+      const msg = String(insertError.message || '').toLowerCase();
+      if (msg.includes('matricula') || msg.includes('birth_date')) {
+        const fallbackUser = { ...newUser };
+        delete fallbackUser.matricula;
+        delete fallbackUser.birth_date;
+        const { error: fallbackErr } = await supabase.from('users').insert([fallbackUser]);
+        if (fallbackErr) throw fallbackErr;
+      } else if (msg.includes('row-level security')) {
+        throw new Error('Falta ejecutar la política users_insert_admin_coord en el SQL Editor para permitir altas desde el panel.');
+      } else {
+        throw insertError;
+      }
+    }
+
+    return mapUser(newUser);
+  },
+
   async getStudents() {
     const { data, error } = await supabase
       .from('users')

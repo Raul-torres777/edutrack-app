@@ -281,6 +281,14 @@ CREATE POLICY "users_insert_self_student" ON public.users
     AND COALESCE(is_blocked, false) = false
   );
 
+-- Alta desde Panel Escolar: Admin puede dar de alta cualquier rol; Coordinador puede dar de alta alumnos e instructores
+CREATE POLICY "users_insert_admin_coord" ON public.users
+  FOR INSERT TO authenticated
+  WITH CHECK (
+    public.get_my_role() = 'admin'
+    OR (public.get_my_role() = 'coordinator' AND role IN ('student', 'instructor'))
+  );
+
 -- Actualización: Admin puede todo; Coordinador puede editar alumnos/instructores sin volverlos admin;
 -- Instructor puede asignar cursos a alumnos; Alumno NO puede cambiar su rol ni desbloquearse.
 CREATE POLICY "users_update_admin" ON public.users
