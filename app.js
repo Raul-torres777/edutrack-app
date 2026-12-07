@@ -4735,22 +4735,21 @@ async function loadInstructorDashboard() {
   switchInstructorTab('courses');
   renderInstructorSchoolQuotaMeter();
   try {
-    await populateCategoriesDatalist();
-    const allCourses = await db.getCourses();
-    const courses = allCourses.filter(c => isOwnedByCurrentInstructor(c.instructor));
-    const certificates = await db.getCertificates();
+    const [, allCourses, certificates, quizUserRows] = await Promise.all([
+      populateCategoriesDatalist().catch(() => {}),
+      db.getCourses(),
+      db.getCertificates().catch(() => []),
+      db.supabase
+        ? db.supabase.from('quiz_results').select('user_id').then(r => r.data || []).catch(() => [])
+        : Promise.resolve([])
+    ]);
+    const courses = (allCourses || []).filter(c => isOwnedByCurrentInstructor(c.instructor));
     
     DOM.statTotalCourses.textContent = courses.length;
-    DOM.statTotalCertificates.textContent = certificates.length;
+    DOM.statTotalCertificates.textContent = (certificates || []).length;
     
-    // Contar usuarios con rol student que se han evaluado
-    const users = await db.getUsers();
-    let quizTakers = 0;
-    
-    for (const u of users) {
-      const uResults = await db.getQuizResults(u.id);
-      if (Object.keys(uResults).length > 0) quizTakers++;
-    }
+    // Contar usuarios únicos que se han evaluado en 1 sola consulta (sin ciclo N+1)
+    const quizTakers = new Set((quizUserRows || []).map(r => r.user_id).filter(Boolean)).size;
     DOM.statActiveStudents.textContent = quizTakers;
     
     // Renderizar los filtros de categorías
@@ -6537,7 +6536,8 @@ async function openStudentProfileModal() {
   if (DOM.profileEmail) DOM.profileEmail.innerHTML = `<i class="fas fa-envelope"></i> ${currentUser.email || 'No registrado'}`;
   if (DOM.profilePhone) DOM.profilePhone.innerHTML = `<i class="fas fa-phone"></i> ${currentUser.phone || 'Sin teléfono'}`;
 
-  // 1. Cargar Avances de Cursos
+  // 1. Cargar Avances de Cursos y Certificados en 1 sola tanda paralela (sin N+1)
+  let sharedUserCertificates = [];
   if (DOM.profileProgressList) {
     DOM.profileProgressList.innerHTML = `
       <div style="color: var(--text-secondary); text-align: center; padding: 15px;">
@@ -6545,23 +6545,22 @@ async function openStudentProfileModal() {
       </div>
     `;
     try {
-      const allCourses = await db.getCourses();
+      const [allCourses, userCertificates, progressMap] = await Promise.all([
+        db.getCourses(),
+        db.getUserCertificates(currentUser.id).catch(() => []),
+        db.getProgress(currentUser.id).catch(() => ({}))
+      ]);
+      sharedUserCertificates = userCertificates || [];
       const assignedIds = currentUser.assignedCourses || [];
-      const courses = allCourses.filter(c => assignedIds.includes(c.id));
-      let userCertificates = [];
-      try {
-        userCertificates = await db.getUserCertificates(currentUser.id);
-      } catch (e) {
-        userCertificates = [];
-      }
-      const userCertCourseIds = userCertificates.map(c => c.courseId);
+      const courses = (allCourses || []).filter(c => assignedIds.includes(c.id));
+      const userCertCourseIds = sharedUserCertificates.map(c => c.courseId);
 
       let progressHtml = '';
 
       for (const course of courses) {
         let totalLessons = 0;
-        course.modules.forEach(m => { totalLessons += (m.lessons || []).length; });
-        const progData = await db.getCourseProgress(course.id, currentUser.id).catch(() => ({ percent: 0, completedLessons: [] }));
+        (course.modules || []).forEach(m => { totalLessons += (m.lessons || []).length; });
+        const progData = computeCourseProgressFromMap(course, progressMap);
         const completedLessons = Array.isArray(progData.completedLessons) ? progData.completedLessons.length : 0;
         const percent = typeof progData.percent === 'number'
           ? progData.percent
@@ -6596,14 +6595,12 @@ async function openStudentProfileModal() {
     }
   }
 
-  // 2. Cargar Certificados / Reconocimientos Obtenidos
+  // 2. Cargar Certificados / Reconocimientos Obtenidos (reutilizando la consulta paralela)
   if (DOM.profileCertificatesList) {
     try {
-      let userCertificates = [];
-      try {
-        userCertificates = await db.getUserCertificates(currentUser.id);
-      } catch (e) {
-        userCertificates = [];
+      let userCertificates = sharedUserCertificates;
+      if (!DOM.profileProgressList) {
+        userCertificates = await db.getUserCertificates(currentUser.id).catch(() => []);
       }
 
       if (!userCertificates || userCertificates.length === 0) {

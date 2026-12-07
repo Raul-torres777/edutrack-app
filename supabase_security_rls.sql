@@ -399,3 +399,41 @@ CREATE POLICY "live_sessions_write_staff" ON public.live_sessions
   FOR ALL TO authenticated
   USING (public.is_staff())
   WITH CHECK (public.is_staff());
+
+-- ===================== TABLA: public.push_subscriptions =====================
+-- Protege los endpoints de notificaciones push: cada usuario solo gestiona sus propios dispositivos
+DO $$
+DECLARE
+  pol RECORD;
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM information_schema.tables
+    WHERE table_schema = 'public' AND table_name = 'push_subscriptions'
+  ) THEN
+    FOR pol IN
+      SELECT policyname FROM pg_policies
+      WHERE schemaname = 'public' AND tablename = 'push_subscriptions'
+    LOOP
+      EXECUTE format('DROP POLICY IF EXISTS %I ON public.push_subscriptions', pol.policyname);
+    END LOOP;
+
+    EXECUTE 'ALTER TABLE public.push_subscriptions ENABLE ROW LEVEL SECURITY';
+
+    EXECUTE 'CREATE POLICY "push_select_own_or_admin" ON public.push_subscriptions
+      FOR SELECT TO authenticated
+      USING (auth.uid()::text = user_id OR public.get_my_role() = ''admin'')';
+
+    EXECUTE 'CREATE POLICY "push_insert_own" ON public.push_subscriptions
+      FOR INSERT TO authenticated
+      WITH CHECK (auth.uid()::text = user_id)';
+
+    EXECUTE 'CREATE POLICY "push_update_own" ON public.push_subscriptions
+      FOR UPDATE TO authenticated
+      USING (auth.uid()::text = user_id OR public.get_my_role() = ''admin'')
+      WITH CHECK (auth.uid()::text = user_id OR public.get_my_role() = ''admin'')';
+
+    EXECUTE 'CREATE POLICY "push_delete_own_or_admin" ON public.push_subscriptions
+      FOR DELETE TO authenticated
+      USING (auth.uid()::text = user_id OR public.get_my_role() = ''admin'')';
+  END IF;
+END $$;
