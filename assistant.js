@@ -394,11 +394,11 @@ function findBestAnswer(query, role) {
   if (!norm) return null;
 
   // Saludos simples
-  if (/^(hola|buenos dias|buenas tardes|buenas noches|hey|que tal|buenas|saludos)\b/.test(norm) && norm.split(' ').length <= 4) {
+  if (/^(hola|buenos dias|buenas tardes|buenas noches|hey|que tal|buenas|saludos|palomita)\b/.test(norm) && norm.split(' ').length <= 4) {
     return {
-      title: '¡Hola! Soy el Asistente de CentralEdu',
+      title: '¡Hola! Soy Palomita',
       answer:
-        'Estoy aquí para ayudarte con cualquier duda sobre <strong>cómo usar la plataforma</strong> (cursos, tareas PDF, Kárdex, exámenes, certificados, notificaciones, clases en vivo o administración).\n\n' +
+        'Soy tu asistente virtual para ayudarte con cualquier duda sobre <strong>cómo usar la plataforma</strong> (cursos, tareas PDF, Kárdex, exámenes, certificados, notificaciones, clases en vivo o administración).\n\n' +
         'Escríbeme tu duda o toca uno de los accesos rápidos de abajo.'
     };
   }
@@ -406,7 +406,7 @@ function findBestAnswer(query, role) {
   if (/^(gracias|muchas gracias|excelente|perfecto|listo|ok|vale)\b/.test(norm) && norm.split(' ').length <= 4) {
     return {
       title: '¡Con gusto!',
-      answer: 'Si te surge cualquier otra duda sobre cómo usar CentralEdu, aquí sigo disponible.'
+      answer: 'Aquí sigue Palomita para ayudarte cuando tengas cualquier otra duda sobre cómo usar CentralEdu.'
     };
   }
 
@@ -414,9 +414,9 @@ function findBestAnswer(query, role) {
   for (const rx of OFF_TOPIC_PATTERNS) {
     if (rx.test(norm)) {
       return {
-        title: 'Solo ayudo con el uso de CentralEdu',
+        title: 'Soy Palomita · Solo soporte de la plataforma',
         answer:
-          'Soy el asistente de soporte técnico de la plataforma, así que <strong>no resuelvo tareas, exámenes ni temas externos</strong>.\n' +
+          'Solo puedo ayudarte con dudas sobre el uso de CentralEdu, así que <strong>no resuelvo tareas, exámenes ni temas externos</strong>.\n' +
           '• Si tienes una duda sobre el contenido de una materia, usa el <strong>Foro de Dudas</strong> o el <strong>Chat con tu Instructor</strong>.\n' +
           '• Si necesitas ayuda con algún botón o función de CentralEdu, dime qué intentas hacer y te guío paso a paso.',
         action: role === 'student' ? { label: 'Ir al Chat con Instructor', fn: "switchStudentSubtab('chat')", roles: ['student'] } : null
@@ -582,9 +582,9 @@ window.toggleAiHelpPanel = function(forceState) {
         : (role === 'coordinator' ? 'Coordinador' : (role === 'instructor' ? 'Instructor' : 'Estudiante'));
       appendBubble(
         'bot',
-        'Asistente Virtual CentralEdu',
-        `¡Hola! Soy tu guía de soporte de la plataforma${role !== 'guest' ? ` (modo <strong>${roleLabel}</strong>)` : ''}.\n` +
-        'Pregúntame cualquier duda sobre <strong>cómo usar CentralEdu</strong> o toca una sugerencia abajo.',
+        '¡Hola! Soy Palomita',
+        `Soy tu asistente virtual de CentralEdu${role !== 'guest' ? ` (modo <strong>${roleLabel}</strong>)` : ''}.\n` +
+        'Pregúntame cualquier duda sobre <strong>cómo usar la plataforma</strong> o toca una sugerencia abajo.',
         null,
         role
       );
