@@ -50,13 +50,19 @@ body.light-theme {
   scrollbar-color: var(--border-color) transparent;
 }
 
+html {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
 body {
   font-family: var(--font-body);
   background-color: var(--bg-primary);
   color: var(--text-primary);
   transition: background-color 0.3s ease, color 0.3s ease;
   min-height: 100vh;
-  overflow-x: hidden;
+  max-width: 100%;
+  overflow-x: clip;
 }
 
 h1, h2, h3, h4, h5, h6 {
@@ -3716,13 +3722,24 @@ body.light-theme .student-subtab.active {
 
   .student-subtabs {
     width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    gap: 6px;
+    padding: 5px;
+  }
+
+  .student-subtabs::-webkit-scrollbar {
+    display: none;
   }
 
   .student-subtab {
-    flex: 1;
+    flex: 0 0 auto;
+    white-space: nowrap;
     justify-content: center;
-    padding: 10px 8px;
-    font-size: 0.82rem;
+    padding: 8px 12px;
+    font-size: 0.78rem;
   }
 }
 
@@ -4947,6 +4964,16 @@ html, body {
 }
 
 @media (max-width: 768px) {
+  /* Evitar desbordamiento horizontal en celulares (Android/Honor/iOS) */
+  .view-section,
+  .dashboard-header,
+  .courses-grid,
+  .course-card,
+  .category-filters {
+    max-width: 100%;
+    min-width: 0;
+  }
+
   /* Evitar zoom automático molesto en iOS Safari / WKWebView al tocar inputs */
   input.form-control,
   select.form-control,
