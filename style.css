@@ -52,8 +52,7 @@ body.light-theme {
 
 html {
   width: 100%;
-  max-width: 100%;
-  overflow-x: hidden;
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
@@ -63,8 +62,6 @@ body {
   transition: background-color 0.3s ease, color 0.3s ease;
   min-height: 100vh;
   width: 100%;
-  max-width: 100%;
-  overflow-x: hidden;
 }
 
 h1, h2, h3, h4, h5, h6 {
@@ -97,6 +94,7 @@ h1, h2, h3, h4, h5, h6 {
   min-height: 100vh;
   width: 100%;
   max-width: 100%;
+  overflow-x: clip;
 }
 
 /* Clase dinámica: cuando el admin tab es visible el header necesita 2 filas en móvil */
@@ -4998,6 +4996,40 @@ html, body {
 
   .course-card {
     overflow: hidden;
+    transition: none;
+  }
+
+  .course-card:hover {
+    transform: none;
+  }
+
+  /* Rendimiento 60 FPS en celulares (Android/Honor/iOS): quitar blurs pesados en scroll */
+  .header-nav,
+  .mobile-bottom-nav,
+  .course-card-tag,
+  .course-difficulty-badge,
+  .modal-overlay,
+  .auth-card,
+  .toast-notification {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  .header-nav {
+    background: var(--bg-secondary) !important;
+  }
+
+  .course-card-tag,
+  .course-difficulty-badge {
+    background: rgba(15, 23, 42, 0.88);
+  }
+
+  .welcome-banner::before {
+    display: none !important;
+  }
+
+  .view-panel {
+    animation: none !important;
   }
 
   /* Evitar zoom automático molesto en iOS Safari / WKWebView al tocar inputs */

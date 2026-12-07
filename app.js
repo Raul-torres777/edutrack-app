@@ -1210,6 +1210,7 @@ function setupAuthenticatedUI() {
 }
 
 function setupLoggedOutUI() {
+  cachedStudentDashboardState = null;
   if (typeof stopChatRealtime === 'function') stopChatRealtime();
   if (DOM.userProfileBadge) DOM.userProfileBadge.style.display = 'none';
   if (DOM.btnLogout) DOM.btnLogout.style.display = 'none';
@@ -2004,15 +2005,162 @@ window.openPendingHomeworkInPlayer = async function(courseId, moduleIndex, lesso
   }
 };
 
-// Cargar catálogo de cursos en el Dashboard
+// Cache en memoria del Dashboard de Estudiante para filtrar categorías al instante (0 ms)
+let cachedStudentDashboardState = null;
+
+function computeCourseProgressFromMap(course, progressMap) {
+  const row = (progressMap && progressMap[course.id]) || null;
+  const completedLessons = row && Array.isArray(row.completedLessons) ? row.completedLessons : [];
+  let totalLessonsCount = 0;
+  (course.modules || []).forEach(m => {
+    totalLessonsCount += (m.lessons || []).length;
+  });
+  if (totalLessonsCount === 0) {
+    return { percent: 0, completedLessons, quizUnlocked: true };
+  }
+  const percent = Math.min(Math.round((completedLessons.length / totalLessonsCount) * 100), 100);
+  return { percent, completedLessons, quizUnlocked: percent >= 100 };
+}
+
+function renderStudentCoursesGridFromCache() {
+  if (!cachedStudentDashboardState || !DOM.studentCoursesGrid) return;
+  const { studentCourses, progressMap, quizResultsMap } = cachedStudentDashboardState;
+
+  renderCategoryFilters('student-category-filters', studentCourses, activeStudentCategory, 'filterStudentCategory');
+
+  const courses = activeStudentCategory === 'Todos'
+    ? studentCourses
+    : studentCourses.filter(c => c.category === activeStudentCategory);
+
+  if (studentCourses.length === 0) {
+    DOM.studentCoursesGrid.innerHTML = `
+      <div class="empty-state" style="grid-column: 1/-1;">
+        <i class="fas fa-graduation-cap"></i>
+        <h3>No hay cursos disponibles</h3>
+        <p>Actualmente no tienes cursos habilitados. Ponte en contacto con tu instructor para que te asigne a los cursos correspondientes.</p>
+      </div>
+    `;
+    return;
+  }
+
+  if (courses.length === 0) {
+    DOM.studentCoursesGrid.innerHTML = `
+      <div class="empty-state" style="grid-column: 1/-1; padding: 30px;">
+        <i class="fas fa-search"></i>
+        <h3>Sin cursos</h3>
+        <p>No tienes cursos asignados en la categoría <strong>"${activeStudentCategory}"</strong>.</p>
+      </div>
+    `;
+    return;
+  }
+
+  let html = '';
+
+  for (const course of courses) {
+    const progress = computeCourseProgressFromMap(course, progressMap);
+    const isQuizPassed = Boolean(quizResultsMap && quizResultsMap[course.id] && quizResultsMap[course.id].passed);
+
+    let actionButtonsHtml = '';
+
+    if (progress.percent === 100 && isQuizPassed) {
+      actionButtonsHtml = `
+        <div style="display: flex; gap: 10px;">
+          <button class="btn btn-success" style="flex: 1;" onclick="viewCertificate('${course.id}')">
+            <i class="fas fa-award"></i> Certificado
+          </button>
+          <button class="btn btn-secondary" style="flex: 1;" onclick="startCourse('${course.id}')">
+            <i class="fas fa-book-open"></i> Repasar
+          </button>
+        </div>
+      `;
+    } else if (progress.percent === 100) {
+      actionButtonsHtml = `
+        <div style="display: flex; gap: 8px;">
+          <button class="btn btn-primary" style="flex: 1; padding: 10px 12px; font-size: 0.85rem;" onclick="startQuiz('${course.id}')">
+            <i class="fas fa-clipboard-check"></i> Examen Final
+          </button>
+          <button class="btn btn-secondary" style="flex: 1; padding: 10px 12px; font-size: 0.85rem;" onclick="startCourse('${course.id}')">
+            <i class="fas fa-book-open"></i> Clases / Tareas
+          </button>
+        </div>
+      `;
+    } else {
+      let actionBtnText = 'Comenzar Curso';
+      if (progress.percent > 0 && progress.percent < 100) {
+        actionBtnText = 'Continuar Curso';
+      }
+      actionButtonsHtml = `
+        <button class="btn btn-primary btn-block" onclick="startCourse('${course.id}')">
+          ${actionBtnText}
+        </button>
+      `;
+    }
+
+    const pendingHwList = getPendingHomeworkLessonsForCourse(course, cachedStudentHomeworkSubs);
+    const pendingHwNoticeHtml = pendingHwList.length > 0
+      ? `<div style="font-size:0.78rem;color:#d97706;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.28);padding:6px 10px;border-radius:8px;margin-bottom:10px;display:flex;align-items:center;gap:6px;">
+          <i class="fas fa-file-upload"></i>
+          <span><strong>${pendingHwList.length}</strong> ${pendingHwList.length === 1 ? 'tarea pendiente por subir' : 'tareas pendientes por subir'}</span>
+        </div>`
+      : '';
+
+    const diffInfo = getCourseDifficultyInfo(course.difficulty);
+    const coverProps = getCourseHeaderRenderProps(course, 'linear-gradient(135deg, #6366f1 0%, #a855f7 100%)');
+
+    html += `
+      <div class="course-card">
+        <div class="${coverProps.headerClass}" style='${coverProps.headerStyle}'>
+          <span class="course-card-tag">${course.category}</span>
+          <span class="course-difficulty-badge ${diffInfo.className}"><i class="${diffInfo.icon}"></i> ${diffInfo.name}</span>
+          ${coverProps.hasCoverImage ? '' : `<h3>${course.title}</h3>`}
+        </div>
+        <div class="course-card-body">
+          ${coverProps.hasCoverImage ? `<h3 class="course-card-body-title">${escapeChatHtml(course.title)}</h3>` : ''}
+          <p>${escapeChatHtml(course.description || '')}</p>
+          
+          <div class="course-meta">
+            <span><i class="fas fa-user"></i> ${course.instructor}</span>
+            <span style="color:${diffInfo.color}; font-weight:600;"><i class="${diffInfo.icon}"></i> ${diffInfo.name}</span>
+            <span><i class="fas fa-clock"></i> ${course.duration}</span>
+          </div>
+          
+          <div class="course-progress-container">
+            <div class="progress-label">
+              <span>Progreso</span>
+              <span>${progress.percent}%</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" style="width: ${progress.percent}%"></div>
+            </div>
+          </div>
+          
+          ${pendingHwNoticeHtml}
+          ${actionButtonsHtml}
+        </div>
+      </div>
+    `;
+  }
+
+  DOM.studentCoursesGrid.innerHTML = html;
+}
+
+// Cargar catálogo de cursos en el Dashboard (1 sola tanda en paralelo, sin N+1)
 async function loadStudentDashboard() {
   if (!currentUser) return;
-  DOM.studentCoursesGrid.innerHTML = '<div style="text-align: center; grid-column: 1/-1; padding: 40px; color: var(--text-secondary);"><i class="fas fa-circle-notch fa-spin fa-2x"></i><p style="margin-top: 10px;">Cargando catálogo...</p></div>';
+  if (!cachedStudentDashboardState || cachedStudentDashboardState.userId !== currentUser.id) {
+    DOM.studentCoursesGrid.innerHTML = '<div style="text-align: center; grid-column: 1/-1; padding: 40px; color: var(--text-secondary);"><i class="fas fa-circle-notch fa-spin fa-2x"></i><p style="margin-top: 10px;">Cargando catálogo...</p></div>';
+  }
   
   try {
-    // Sincronizar estudiante de la base de datos
-    const users = await db.getUsers();
-    const latestStudent = users.find(
+    const [users, allCourses, studentSubs, progressMap, quizResultsMap] = await Promise.all([
+      db.getUsers().catch(() => []),
+      db.getCourses(),
+      db.getHomeworkSubmissions({ userId: currentUser.id }).catch(() => []),
+      db.getProgress(currentUser.id).catch(() => ({})),
+      db.getQuizResults(currentUser.id).catch(() => ({}))
+    ]);
+
+    const latestStudent = (users || []).find(
       u => u.id === currentUser.id ||
            (currentUser.email && (u.email || '').toLowerCase() === currentUser.email.toLowerCase())
     );
@@ -2022,139 +2170,23 @@ async function loadStudentDashboard() {
       setupAuthenticatedUI();
     }
 
-    const [allCourses, studentSubs] = await Promise.all([
-      db.getCourses(),
-      db.getHomeworkSubmissions({ userId: currentUser.id }).catch(() => [])
-    ]);
     cachedStudentHomeworkSubs = studentSubs || [];
     const assignedIds = currentUser.assignedCourses || [];
     renderStudentHomeworkNotificationBanner();
     
     // Solo mostrar los cursos asignados explícitamente al alumno
-    const studentCourses = allCourses.filter(c => assignedIds.includes(c.id));
-    
-    // Renderizar los filtros de categorías
-    renderCategoryFilters('student-category-filters', studentCourses, activeStudentCategory, 'filterStudentCategory');
-    
-    // Filtrar por categoría activa
-    const courses = activeStudentCategory === 'Todos' 
-      ? studentCourses 
-      : studentCourses.filter(c => c.category === activeStudentCategory);
-    
-    if (studentCourses.length === 0) {
-      DOM.studentCoursesGrid.innerHTML = `
-        <div class="empty-state" style="grid-column: 1/-1;">
-          <i class="fas fa-graduation-cap"></i>
-          <h3>No hay cursos disponibles</h3>
-          <p>Actualmente no tienes cursos habilitados. Ponte en contacto con tu instructor para que te asigne a los cursos correspondientes.</p>
-        </div>
-      `;
-      return;
-    }
-    
-    if (courses.length === 0) {
-      DOM.studentCoursesGrid.innerHTML = `
-        <div class="empty-state" style="grid-column: 1/-1; padding: 30px;">
-          <i class="fas fa-search"></i>
-          <h3>Sin cursos</h3>
-          <p>No tienes cursos asignados en la categoría <strong>"${activeStudentCategory}"</strong>.</p>
-        </div>
-      `;
-      return;
-    }
-    
-    let html = '';
-    
-    for (const course of courses) {
-      const progress = await db.getCourseProgress(course.id, currentUser.id);
-      const isQuizPassed = await checkIfQuizPassed(course.id);
-      
-      let actionButtonsHtml = '';
-      
-      if (progress.percent === 100 && isQuizPassed) {
-        actionButtonsHtml = `
-          <div style="display: flex; gap: 10px;">
-            <button class="btn btn-success" style="flex: 1;" onclick="viewCertificate('${course.id}')">
-              <i class="fas fa-award"></i> Certificado
-            </button>
-            <button class="btn btn-secondary" style="flex: 1;" onclick="startCourse('${course.id}')">
-              <i class="fas fa-book-open"></i> Repasar
-            </button>
-          </div>
-        `;
-      } else if (progress.percent === 100) {
-        actionButtonsHtml = `
-          <div style="display: flex; gap: 8px;">
-            <button class="btn btn-primary" style="flex: 1; padding: 10px 12px; font-size: 0.85rem;" onclick="startQuiz('${course.id}')">
-              <i class="fas fa-clipboard-check"></i> Examen Final
-            </button>
-            <button class="btn btn-secondary" style="flex: 1; padding: 10px 12px; font-size: 0.85rem;" onclick="startCourse('${course.id}')">
-              <i class="fas fa-book-open"></i> Clases / Tareas
-            </button>
-          </div>
-        `;
-      } else {
-        let actionBtnText = 'Comenzar Curso';
-        if (progress.percent > 0 && progress.percent < 100) {
-          actionBtnText = 'Continuar Curso';
-        }
-        actionButtonsHtml = `
-          <button class="btn btn-primary btn-block" onclick="startCourse('${course.id}')">
-            ${actionBtnText}
-          </button>
-        `;
-      }
-      
-      const pendingHwList = getPendingHomeworkLessonsForCourse(course, cachedStudentHomeworkSubs);
-      const pendingHwNoticeHtml = pendingHwList.length > 0
-        ? `<div style="font-size:0.78rem;color:#d97706;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.28);padding:6px 10px;border-radius:8px;margin-bottom:10px;display:flex;align-items:center;gap:6px;">
-            <i class="fas fa-file-upload"></i>
-            <span><strong>${pendingHwList.length}</strong> ${pendingHwList.length === 1 ? 'tarea pendiente por subir' : 'tareas pendientes por subir'}</span>
-          </div>`
-        : '';
+    const studentCourses = (allCourses || []).filter(c => assignedIds.includes(c.id));
 
-      const diffInfo = getCourseDifficultyInfo(course.difficulty);
-      const coverProps = getCourseHeaderRenderProps(course, 'linear-gradient(135deg, #6366f1 0%, #a855f7 100%)');
-      let lessonCount = 0;
-      course.modules.forEach(m => lessonCount += m.lessons.length);
-      
-      html += `
-        <div class="course-card">
-          <div class="${coverProps.headerClass}" style='${coverProps.headerStyle}'>
-            <span class="course-card-tag">${course.category}</span>
-            <span class="course-difficulty-badge ${diffInfo.className}"><i class="${diffInfo.icon}"></i> ${diffInfo.name}</span>
-            ${coverProps.hasCoverImage ? '' : `<h3>${course.title}</h3>`}
-          </div>
-          <div class="course-card-body">
-            ${coverProps.hasCoverImage ? `<h3 class="course-card-body-title">${escapeChatHtml(course.title)}</h3>` : ''}
-            <p>${escapeChatHtml(course.description || '')}</p>
-            
-            <div class="course-meta">
-              <span><i class="fas fa-user"></i> ${course.instructor}</span>
-              <span style="color:${diffInfo.color}; font-weight:600;"><i class="${diffInfo.icon}"></i> ${diffInfo.name}</span>
-              <span><i class="fas fa-clock"></i> ${course.duration}</span>
-            </div>
-            
-            <div class="course-progress-container">
-              <div class="progress-label">
-                <span>Progreso</span>
-                <span>${progress.percent}%</span>
-              </div>
-              <div class="progress-track">
-                <div class="progress-fill" style="width: ${progress.percent}%"></div>
-              </div>
-            </div>
-            
-            ${pendingHwNoticeHtml}
-            ${actionButtonsHtml}
-          </div>
-        </div>
-      `;
-    }
-    
-    DOM.studentCoursesGrid.innerHTML = html;
+    cachedStudentDashboardState = {
+      userId: currentUser.id,
+      studentCourses,
+      progressMap: progressMap || {},
+      quizResultsMap: quizResultsMap || {}
+    };
 
-    // Sincronizar sesiones en vivo, calendario y anuncios
+    renderStudentCoursesGridFromCache();
+
+    // Sincronizar sesiones en vivo, calendario y anuncios en segundo plano
     refreshLiveSessionsData();
     refreshStudentAnnouncements();
   } catch (error) {
@@ -3706,7 +3738,11 @@ function renderCategoryFilters(containerId, courses, activeCategory, onClickCall
 // Controladores globales para clics en los filtros de categorías
 window.filterStudentCategory = function(category) {
   activeStudentCategory = category;
-  loadStudentDashboard();
+  if (cachedStudentDashboardState && currentUser && cachedStudentDashboardState.userId === currentUser.id) {
+    renderStudentCoursesGridFromCache();
+  } else {
+    loadStudentDashboard();
+  }
 };
 
 window.filterInstructorCategory = function(category) {
