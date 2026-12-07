@@ -50,12 +50,20 @@ body.light-theme {
   scrollbar-color: var(--border-color) transparent;
 }
 
+html {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
 body {
   font-family: var(--font-body);
   background-color: var(--bg-primary);
   color: var(--text-primary);
   transition: background-color 0.3s ease, color 0.3s ease;
   min-height: 100vh;
+  width: 100%;
+  max-width: 100%;
   overflow-x: hidden;
 }
 
@@ -84,8 +92,11 @@ h1, h2, h3, h4, h5, h6 {
 /* App Layout Grid */
 .app-shell {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: 70px 1fr;
   min-height: 100vh;
+  width: 100%;
+  max-width: 100%;
 }
 
 /* Clase dinámica: cuando el admin tab es visible el header necesita 2 filas en móvil */
@@ -107,6 +118,9 @@ body.admin-mode-active .app-shell {
   position: sticky;
   top: 0;
   z-index: 100;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .logo-area {
@@ -257,12 +271,20 @@ body.light-theme .nav-tab.active {
   max-width: 1400px;
   margin: 0 auto;
   width: 100%;
+  min-width: 0;
 }
 
 /* View transition container */
 .view-panel {
   display: none;
   animation: fadeIn 0.4s ease-out forwards;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.student-subview {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .view-panel.active {
@@ -2584,7 +2606,7 @@ body.light-theme .assigned-course-badge {
 
   /* Grilla de Cursos */
   .courses-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 16px;
   }
 
@@ -2603,7 +2625,7 @@ body.light-theme .assigned-course-badge {
 
   /* Reproductor de Clases */
   .player-container {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     height: auto;
   }
 
@@ -3707,7 +3729,7 @@ body.light-theme .student-subtab.active {
 /* Responsivo para móviles */
 @media (max-width: 900px) {
   .live-calendar-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .calendar-card-container {
@@ -3920,7 +3942,7 @@ body.light-theme .student-subtab.active {
 
 @media (max-width: 600px) {
   .announcements-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -4297,7 +4319,7 @@ body.light-theme .student-subtab.active {
 
 @media (max-width: 768px) {
   .chat-shell {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     max-height: none;
   }
   .chat-sidebar {
@@ -4959,13 +4981,23 @@ html, body {
 
 @media (max-width: 768px) {
   /* Evitar desbordamiento horizontal en celulares (Android/Honor/iOS) */
-  .view-section,
+  .app-shell,
+  .header-nav,
+  .main-content,
+  .view-panel,
+  .student-subview,
+  .welcome-banner,
   .dashboard-header,
   .courses-grid,
   .course-card,
-  .category-filters {
+  .category-filters-container,
+  .student-subtabs {
     max-width: 100%;
     min-width: 0;
+  }
+
+  .course-card {
+    overflow: hidden;
   }
 
   /* Evitar zoom automático molesto en iOS Safari / WKWebView al tocar inputs */
