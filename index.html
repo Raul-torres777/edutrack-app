@@ -20,7 +20,7 @@
   <link rel="apple-touch-icon" href="icon-192.png?v=2">
 
   <!-- Custom Styling -->
-  <link rel="stylesheet" href="style.css?v=46">
+  <link rel="stylesheet" href="style.css?v=47">
 </head>
 <body>
   <!-- Splash Screen de Inicio -->
@@ -2145,6 +2145,38 @@
   <canvas id="cert-canvas" style="display: none;" width="2000" height="1414"></canvas>
 
   <!-- Custom App Logic -->
-  <script type="module" src="app.js?v=2094"></script>
+  <!-- ASISTENTE VIRTUAL DE AYUDA DE LA PLATAFORMA (CENTRALBOT) -->
+  <button type="button" class="ai-help-fab" id="ai-help-fab" onclick="toggleAiHelpPanel()" aria-label="Abrir Asistente Virtual de Ayuda" title="Asistente Virtual CentralEdu (Ayuda de la plataforma)">
+    <i class="fas fa-robot"></i>
+    <span class="ai-help-fab-label">Ayuda IA</span>
+  </button>
+
+  <aside class="ai-help-panel" id="ai-help-panel" aria-label="Asistente Virtual CentralEdu">
+    <div class="ai-help-header">
+      <div style="display: flex; align-items: center; gap: 10px;">
+        <div class="ai-help-avatar"><i class="fas fa-robot"></i></div>
+        <div>
+          <div style="font-weight: 700; font-size: 0.94rem; line-height: 1.2;">Asistente CentralEdu</div>
+          <div style="font-size: 0.72rem; opacity: 0.85;">Soporte exclusivo sobre uso de la plataforma</div>
+        </div>
+      </div>
+      <button type="button" class="ai-help-close-btn" onclick="toggleAiHelpPanel(false)" aria-label="Cerrar asistente">
+        <i class="fas fa-times"></i>
+      </button>
+    </div>
+
+    <div class="ai-help-messages" id="ai-help-messages"></div>
+
+    <div class="ai-help-chips" id="ai-help-chips"></div>
+
+    <form class="ai-help-input-row" onsubmit="event.preventDefault(); askAiHelpAssistant();">
+      <input type="text" id="ai-help-input" placeholder="¿Cómo subo una tarea, veo notas...?" autocomplete="off">
+      <button type="submit" class="ai-help-send-btn" aria-label="Enviar pregunta">
+        <i class="fas fa-paper-plane"></i>
+      </button>
+    </form>
+  </aside>
+
+  <script type="module" src="app.js?v=2095"></script>
 </body>
 </html>

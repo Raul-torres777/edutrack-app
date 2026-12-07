@@ -1,4 +1,6 @@
 import { db } from './db.js?v=2076';
+import { initPlatformAssistant } from './assistant.js?v=1';
+initPlatformAssistant();
 
 const PRIMARY_SUPER_ADMIN_EMAIL = 'raul20centavos@gmail.com';
 function isSuperAdminUser(user) {
