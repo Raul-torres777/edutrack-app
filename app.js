@@ -6761,6 +6761,38 @@ function switchStudentSubtab(subtab) {
 }
 window.switchStudentSubtab = switchStudentSubtab;
 
+// Sincronizar badges de notificaciones del menú superior al menú inferior móvil
+(function initMobileBottomNavBadgeSync() {
+  const pairs = [
+    ['student-calendar-live-dot', 'mobile-nav-live-dot', true],
+    ['student-announcements-badge', 'mobile-nav-announcements-badge', false],
+    ['student-homework-badge', 'mobile-nav-homework-badge', false],
+    ['student-chat-badge', 'mobile-nav-chat-badge', false]
+  ];
+  const syncAll = () => {
+    pairs.forEach(([srcId, dstId, isDot]) => {
+      const src = document.getElementById(srcId);
+      const dst = document.getElementById(dstId);
+      if (!src || !dst) return;
+      const visible = src.style.display !== 'none' && src.style.display !== '';
+      dst.style.display = visible ? 'inline-block' : 'none';
+      if (!isDot) dst.textContent = src.textContent;
+    });
+  };
+  const setupObserver = () => {
+    const subtabs = document.querySelector('.student-subtabs');
+    if (!subtabs) return;
+    syncAll();
+    const obs = new MutationObserver(syncAll);
+    obs.observe(subtabs, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['style'] });
+  };
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', setupObserver);
+  } else {
+    setupObserver();
+  }
+})();
+
 // Cargar sesiones de la BD y actualizar vistas
 async function refreshLiveSessionsData() {
   try {

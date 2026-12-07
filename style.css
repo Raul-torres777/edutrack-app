@@ -5054,6 +5054,10 @@ html, body {
   }
 
   /* Barra inferior estilo App Nativa cuando el estudiante está en su dashboard */
+  body.mobile-student-nav-visible .student-subtabs {
+    display: none !important;
+  }
+
   body.mobile-student-nav-visible .mobile-bottom-nav {
     display: flex !important;
     position: fixed;
@@ -5076,6 +5080,7 @@ html, body {
   }
 
   .mobile-nav-item {
+    position: relative;
     background: transparent;
     border: none;
     color: var(--text-secondary);
@@ -5092,6 +5097,33 @@ html, body {
     flex: 1;
     min-width: 0;
     transition: all 0.18s ease;
+  }
+
+  .mobile-nav-badge {
+    position: absolute;
+    top: 2px;
+    right: 12%;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: #ef4444;
+    color: #ffffff;
+    font-size: 0.62rem;
+    font-weight: 700;
+    line-height: 16px;
+    text-align: center;
+    display: none;
+    pointer-events: none;
+  }
+
+  .mobile-nav-badge.is-dot {
+    min-width: 9px;
+    width: 9px;
+    height: 9px;
+    padding: 0;
+    top: 4px;
+    right: 22%;
   }
 
   .mobile-nav-item i {
