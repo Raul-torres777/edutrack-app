@@ -11998,6 +11998,81 @@ window.downloadBulkCredentialsReport = function() {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
 
+// ==================== PANTALLA COMPLETA Y ROTACIÓN HORIZONTAL DEL REPRODUCTOR ====================
+async function lockLandscapeOrientationSafe() {
+  try {
+    if (window.screen && window.screen.orientation && typeof window.screen.orientation.lock === 'function') {
+      await window.screen.orientation.lock('landscape');
+    }
+  } catch (e) {}
+}
+
+function unlockOrientationSafe() {
+  try {
+    if (window.screen && window.screen.orientation && typeof window.screen.orientation.unlock === 'function') {
+      window.screen.orientation.unlock();
+    }
+  } catch (e) {}
+}
+
+function handleFullscreenOrientationSync() {
+  const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+  const btn = document.getElementById('btn-video-fullscreen');
+  if (fsEl) {
+    if (window.innerWidth <= 900 || /android|iphone|ipad|mobile/i.test(navigator.userAgent || '')) {
+      lockLandscapeOrientationSafe();
+    }
+    if (btn) btn.innerHTML = '<i class="fas fa-compress"></i> Salir de Pantalla Completa';
+  } else {
+    unlockOrientationSafe();
+    if (btn) btn.innerHTML = '<i class="fas fa-expand"></i> Pantalla Completa (Horizontal)';
+  }
+}
+
+document.addEventListener('fullscreenchange', handleFullscreenOrientationSync);
+document.addEventListener('webkitfullscreenchange', handleFullscreenOrientationSync);
+
+window.toggleCourseVideoFullscreen = async function() {
+  const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+  if (fsEl) {
+    try {
+      if (document.exitFullscreen) await document.exitFullscreen();
+      else if (document.webkitExitFullscreen) await document.webkitExitFullscreen();
+    } catch (e) {}
+    unlockOrientationSafe();
+    return;
+  }
+
+  const wrapper = document.querySelector('#view-course-player .video-wrapper');
+  const videoEl = document.getElementById('course-video-player');
+  const iframeEl = document.getElementById('course-iframe-player');
+
+  // En iPhone con video nativo, usar el reproductor nativo de iOS
+  if (videoEl && videoEl.style.display !== 'none' && typeof videoEl.webkitEnterFullscreen === 'function' && !wrapper?.requestFullscreen) {
+    try {
+      videoEl.webkitEnterFullscreen();
+      return;
+    } catch (e) {}
+  }
+
+  const target = wrapper || iframeEl || videoEl;
+  if (!target) return;
+
+  try {
+    if (target.requestFullscreen) {
+      await target.requestFullscreen();
+    } else if (target.webkitRequestFullscreen) {
+      await target.webkitRequestFullscreen();
+    } else if (iframeEl && iframeEl.requestFullscreen) {
+      await iframeEl.requestFullscreen();
+    }
+    await lockLandscapeOrientationSafe();
+  } catch (err) {
+    console.warn('No se pudo activar pantalla completa:', err);
+  }
+};
+
+
 
 
 

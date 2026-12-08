@@ -2634,8 +2634,9 @@ body.light-theme .assigned-course-badge {
   }
 
   .video-wrapper {
-    padding-top: 62%;
-    min-height: 220px;
+    padding-top: 0;
+    aspect-ratio: 16 / 10;
+    min-height: 260px;
     border-radius: 14px;
     overflow: hidden;
   }
@@ -3190,8 +3191,9 @@ body.light-theme .assigned-course-badge {
   }
 
   .video-wrapper {
-    padding-top: 65%;
-    min-height: 200px;
+    padding-top: 0;
+    aspect-ratio: 16 / 10;
+    min-height: 250px;
   }
 
   /* Pantalla de autenticación en celulares extra pequeños */
@@ -5626,6 +5628,46 @@ body.light-theme .welcome-popup-card p {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+}
+
+/* Barra rápida de pantalla completa para reproductor de clases */
+.video-quick-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+/* Asegurar que el reproductor llene el 100% real en modo Pantalla Completa y al girar horizontal */
+.video-wrapper:fullscreen,
+.video-wrapper:-webkit-full-screen {
+  width: 100vw !important;
+  height: 100vh !important;
+  max-width: none !important;
+  min-height: 100vh !important;
+  padding-top: 0 !important;
+  border-radius: 0 !important;
+  border: none !important;
+  background: #000000 !important;
+}
+
+.video-wrapper:fullscreen iframe,
+.video-wrapper:-webkit-full-screen iframe,
+.video-wrapper:fullscreen video,
+.video-wrapper:-webkit-full-screen video {
+  width: 100% !important;
+  height: 100% !important;
+}
+
+@media (orientation: landscape) and (max-height: 540px) {
+  .video-wrapper {
+    padding-top: 0 !important;
+    aspect-ratio: auto !important;
+    height: 82dvh !important;
+    min-height: 240px !important;
+    border-radius: 10px;
+  }
 }
 
 @media (max-width: 768px) {
