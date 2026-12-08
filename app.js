@@ -3693,9 +3693,18 @@ window.selectDropdownCategory = function(catName) {
   }
 };
 
-// Crear nueva categoría inline por diálogo prompt
+// Crear nueva categoría inline con modal elegante de CentralEdu
 window.createDropdownCategory = async function() {
-  const newCat = prompt('Escribe el nombre de la nueva categoría:');
+  const newCat = await openPromptActionModal({
+    title: 'Nueva Categoría',
+    subtitle: 'Agrupa tus materias por área, grado o programa académico.',
+    label: 'Nombre de la categoría',
+    placeholder: 'Ej: Bachillerato, Finanzas, Idiomas...',
+    defaultValue: '',
+    iconClass: 'fas fa-folder-plus',
+    iconColor: '#10b981',
+    confirmText: 'Crear Categoría'
+  });
   if (newCat && newCat.trim()) {
     const catClean = newCat.trim();
     
@@ -3710,10 +3719,19 @@ window.createDropdownCategory = async function() {
   }
 };
 
-// Renombrar categoría globalmente
+// Renombrar categoría globalmente con modal elegante de CentralEdu
 window.renameDropdownCategory = async function(e, oldName) {
   e.stopPropagation();
-  const newName = prompt(`Cambiar nombre de la categoría "${oldName}" a:`, oldName);
+  const newName = await openPromptActionModal({
+    title: 'Renombrar Categoría',
+    subtitle: `Se actualizará el nombre "${oldName}" en todos los cursos vinculados automáticamente.`,
+    label: 'Nuevo nombre de la categoría',
+    placeholder: 'Escribe el nuevo nombre...',
+    defaultValue: oldName,
+    iconClass: 'fas fa-tag',
+    iconColor: '#3b82f6',
+    confirmText: 'Guardar Nombre'
+  });
   if (newName && newName.trim() && newName.trim() !== oldName) {
     const nameClean = newName.trim();
     try {
@@ -3722,15 +3740,13 @@ window.renameDropdownCategory = async function(e, oldName) {
       cats = cats.map(c => c === oldName ? nameClean : c);
       localStorage.setItem('edutrack_categories', JSON.stringify(cats));
       
-      // 2. Actualizar en la base de datos de Supabase para cursos vinculados
+      // 2. Actualizar en la base de datos para cursos vinculados
       const courses = await db.getCourses();
       const coursesToUpdate = courses.filter(c => c.category === oldName);
       for (const course of coursesToUpdate) {
         course.category = nameClean;
         await db.updateCourse(course.id, course);
       }
-      
-      alert(`Categoría renombrada con éxito.`);
       
       if (selectedCategory === oldName) {
         selectDropdownCategory(nameClean);
@@ -3746,38 +3762,43 @@ window.renameDropdownCategory = async function(e, oldName) {
   }
 };
 
-// Eliminar categoría globalmente
+// Eliminar categoría globalmente con modal de confirmación elegante
 window.deleteDropdownCategory = async function(e, catName) {
   e.stopPropagation();
-  if (confirm(`¿Estás seguro de eliminar la categoría "${catName}"?\nTodos los cursos en esta categoría se cambiarán a "General".`)) {
-    try {
-      // 1. Actualizar en localStorage
-      let cats = await getCategoriesList();
-      cats = cats.filter(c => c !== catName);
-      localStorage.setItem('edutrack_categories', JSON.stringify(cats));
-      
-      // 2. Actualizar en la base de datos de Supabase para cursos vinculados
-      const courses = await db.getCourses();
-      const coursesToUpdate = courses.filter(c => c.category === catName);
-      for (const course of coursesToUpdate) {
-        course.category = 'General';
-        await db.updateCourse(course.id, course);
+  openConfirmActionModal({
+    title: 'Eliminar Categoría',
+    iconClass: 'fas fa-trash-alt',
+    iconColor: '#ef4444',
+    message: `¿Seguro que deseas eliminar la categoría "${catName}"?`,
+    details: 'Todos los cursos que pertenezcan a esta categoría pasarán automáticamente a "General".',
+    confirmText: 'Sí, eliminar',
+    confirmBtnClass: 'btn-danger',
+    onConfirm: async () => {
+      try {
+        let cats = await getCategoriesList();
+        cats = cats.filter(c => c !== catName);
+        localStorage.setItem('edutrack_categories', JSON.stringify(cats));
+
+        const courses = await db.getCourses();
+        const coursesToUpdate = courses.filter(c => c.category === catName);
+        for (const course of coursesToUpdate) {
+          course.category = 'General';
+          await db.updateCourse(course.id, course);
+        }
+
+        if (selectedCategory === catName) {
+          selectDropdownCategory('General');
+        }
+
+        await populateCategoriesDatalist();
+        await loadInstructorDashboard();
+        await loadStudentDashboard();
+      } catch (err) {
+        console.error(err);
+        alert('Error al eliminar la categoría: ' + err.message);
       }
-      
-      alert(`Categoría "${catName}" eliminada con éxito.`);
-      
-      if (selectedCategory === catName) {
-        selectDropdownCategory('General');
-      }
-      
-      await populateCategoriesDatalist();
-      await loadInstructorDashboard();
-      await loadStudentDashboard();
-    } catch (err) {
-      console.error(err);
-      alert('Error al eliminar la categoría: ' + err.message);
     }
-  }
+  });
 };
 
 
@@ -7473,7 +7494,16 @@ window.copyZoomInvite = function(sessionId) {
   navigator.clipboard.writeText(inviteText)
     .then(() => alert('¡Invitación copiada al portapapeles! Ya puedes pegarla en WhatsApp, Telegram o enviarla por correo.'))
     .catch(() => {
-      prompt('Copia el texto de invitación:', inviteText);
+      openPromptActionModal({
+        title: 'Copiar Invitación de Clase',
+        subtitle: 'Selecciona y copia el mensaje para compartirlo en WhatsApp o correo:',
+        label: 'Texto de invitación',
+        defaultValue: inviteText,
+        multiline: true,
+        iconClass: 'fas fa-share-alt',
+        iconColor: '#3b82f6',
+        confirmText: 'Listo'
+      });
     });
 };
 
@@ -9375,7 +9405,17 @@ async function notifyStudentAboutFeedbackReply(fb, replyText) {
 }
 
 window.replyLessonFeedbackHandler = async function(feedbackId, studentName, currentReply) {
-  const reply = prompt(`Respuesta para ${studentName}:`, currentReply || '');
+  const reply = await openPromptActionModal({
+    title: `Responder a ${studentName}`,
+    subtitle: 'Tu respuesta aparecerá de inmediato dentro del apartado de la clase del estudiante.',
+    label: 'Mensaje de retroalimentación',
+    placeholder: 'Escribe tu respuesta para el alumno...',
+    defaultValue: currentReply || '',
+    multiline: true,
+    iconClass: 'fas fa-reply',
+    iconColor: '#3b82f6',
+    confirmText: 'Enviar Respuesta'
+  });
   if (reply === null) return;
   if (!reply.trim()) {
     alert('Escribe una respuesta antes de guardar.');
@@ -9975,7 +10015,17 @@ window.sendQnaFollowup = async function(event, feedbackId, courseId) {
 
 window.replyQnaFollowupInstructor = async function(feedbackId, studentId, studentName, courseId) {
   if (!currentUser || !feedbackId || !studentId) return;
-  const reply = prompt(`Responder en hilo a ${studentName}:`, '');
+  const reply = await openPromptActionModal({
+    title: `Responder en foro a ${studentName}`,
+    subtitle: 'Tu mensaje se añadirá al hilo académico de esta duda.',
+    label: 'Respuesta',
+    placeholder: 'Escribe tu respuesta...',
+    defaultValue: '',
+    multiline: true,
+    iconClass: 'fas fa-comments',
+    iconColor: '#10b981',
+    confirmText: 'Enviar'
+  });
   if (reply === null || !reply.trim()) return;
   try {
     const msg = await db.sendChatMessage({
@@ -12071,6 +12121,117 @@ window.toggleCourseVideoFullscreen = async function() {
     console.warn('No se pudo activar pantalla completa:', err);
   }
 };
+
+// ==================== MODAL PERSONALIZADO DE ENTRADA (REEMPLAZA prompt() DEL NAVEGADOR) ====================
+let customPromptResolver = null;
+let customPromptMultiline = false;
+
+function openPromptActionModal(opts = {}) {
+  const modal = document.getElementById('modal-custom-prompt');
+  if (!modal) {
+    return Promise.resolve(window.prompt(opts.title || 'Ingresa un valor:', opts.defaultValue || ''));
+  }
+
+  const titleEl = document.getElementById('custom-prompt-title');
+  const subEl = document.getElementById('custom-prompt-subtitle');
+  const labelEl = document.getElementById('custom-prompt-label');
+  const inputEl = document.getElementById('custom-prompt-input');
+  const textareaEl = document.getElementById('custom-prompt-textarea');
+  const errEl = document.getElementById('custom-prompt-error');
+  const iconEl = document.getElementById('custom-prompt-icon');
+  const iconWrap = document.getElementById('custom-prompt-icon-wrap');
+  const confirmBtn = document.getElementById('custom-prompt-confirm-btn');
+
+  customPromptMultiline = Boolean(opts.multiline);
+  if (titleEl) titleEl.textContent = opts.title || 'Editar';
+  if (subEl) {
+    if (opts.subtitle) {
+      subEl.textContent = opts.subtitle;
+      subEl.style.display = 'block';
+    } else {
+      subEl.style.display = 'none';
+    }
+  }
+  if (labelEl) labelEl.textContent = opts.label || 'Valor';
+  if (errEl) errEl.style.display = 'none';
+  if (iconEl) iconEl.className = opts.iconClass || 'fas fa-pen';
+  if (iconWrap && opts.iconColor) {
+    iconWrap.style.color = opts.iconColor;
+    iconWrap.style.background = `${opts.iconColor}22`;
+  }
+  if (confirmBtn) {
+    confirmBtn.innerHTML = `<i class="fas fa-check"></i> ${escapeChatHtml(opts.confirmText || 'Guardar')}`;
+  }
+
+  if (customPromptMultiline) {
+    if (inputEl) inputEl.style.display = 'none';
+    if (textareaEl) {
+      textareaEl.style.display = 'block';
+      textareaEl.placeholder = opts.placeholder || '';
+      textareaEl.value = opts.defaultValue || '';
+    }
+  } else {
+    if (textareaEl) textareaEl.style.display = 'none';
+    if (inputEl) {
+      inputEl.style.display = 'block';
+      inputEl.placeholder = opts.placeholder || '';
+      inputEl.value = opts.defaultValue || '';
+    }
+  }
+
+  modal.classList.add('active');
+  setTimeout(() => {
+    const activeField = customPromptMultiline ? textareaEl : inputEl;
+    if (activeField) {
+      activeField.focus();
+      if (typeof activeField.select === 'function' && activeField.value) {
+        activeField.select();
+      }
+    }
+  }, 60);
+
+  return new Promise(resolve => {
+    customPromptResolver = resolve;
+  });
+}
+
+window.confirmCustomPromptModal = function() {
+  const modal = document.getElementById('modal-custom-prompt');
+  const field = customPromptMultiline
+    ? document.getElementById('custom-prompt-textarea')
+    : document.getElementById('custom-prompt-input');
+  const errEl = document.getElementById('custom-prompt-error');
+  const val = field ? field.value : '';
+
+  if (!val.trim()) {
+    if (errEl) {
+      errEl.textContent = 'Por favor escribe un valor antes de continuar.';
+      errEl.style.display = 'block';
+    }
+    if (field) field.focus();
+    return;
+  }
+
+  if (modal) modal.classList.remove('active');
+  const resolver = customPromptResolver;
+  customPromptResolver = null;
+  if (resolver) resolver(val);
+};
+
+window.cancelCustomPromptModal = function() {
+  const modal = document.getElementById('modal-custom-prompt');
+  if (modal) modal.classList.remove('active');
+  const resolver = customPromptResolver;
+  customPromptResolver = null;
+  if (resolver) resolver(null);
+};
+
+document.addEventListener('keydown', (evt) => {
+  if (evt.key === 'Escape' && customPromptResolver) {
+    window.cancelCustomPromptModal();
+  }
+});
+
 
 
 

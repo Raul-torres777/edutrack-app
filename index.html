@@ -20,7 +20,7 @@
   <link rel="apple-touch-icon" href="icon-192.png?v=2">
 
   <!-- Custom Styling -->
-  <link rel="stylesheet" href="style.css?v=49">
+  <link rel="stylesheet" href="style.css?v=50">
 </head>
 <body>
   <!-- Splash Screen de Inicio -->
@@ -2118,6 +2118,36 @@
     </div>
   </div>
 
+  <!-- MODAL REUTILIZABLE: ENTRADA DE TEXTO ELEGANTE (REEMPLAZA prompt() NATIVO DEL NAVEGADOR) -->
+  <div class="modal-overlay" id="modal-custom-prompt" style="z-index: 10070;" onclick="if(event.target === this) cancelCustomPromptModal();">
+    <div class="modal-box" style="max-width: 460px;">
+      <div class="modal-header">
+        <h3 style="display: flex; align-items: center; gap: 10px;">
+          <span id="custom-prompt-icon-wrap" class="custom-prompt-icon-badge"><i class="fas fa-pen" id="custom-prompt-icon"></i></span>
+          <span id="custom-prompt-title">Editar</span>
+        </h3>
+        <button type="button" class="btn-icon" onclick="cancelCustomPromptModal()" aria-label="Cerrar"><i class="fas fa-times"></i></button>
+      </div>
+      <form id="form-custom-prompt" onsubmit="event.preventDefault(); confirmCustomPromptModal();">
+        <div class="modal-body" style="padding: 20px;">
+          <p id="custom-prompt-subtitle" style="margin: 0 0 14px 0; font-size: 0.86rem; color: var(--text-secondary); line-height: 1.45; display: none;"></p>
+          <div class="form-group" style="margin-bottom: 0;">
+            <label for="custom-prompt-input" id="custom-prompt-label" style="font-weight: 600;">Valor</label>
+            <input type="text" class="form-control" id="custom-prompt-input" autocomplete="off">
+            <textarea class="form-control" id="custom-prompt-textarea" rows="4" style="display: none; resize: vertical;"></textarea>
+          </div>
+          <div id="custom-prompt-error" style="display: none; margin-top: 8px; font-size: 0.8rem; color: var(--danger-color);"></div>
+        </div>
+        <div class="modal-footer" style="padding: 14px 20px; border-top: 1px solid var(--border-color); display: flex; justify-content: flex-end; gap: 10px;">
+          <button type="button" class="btn btn-secondary" onclick="cancelCustomPromptModal()">Cancelar</button>
+          <button type="submit" class="btn btn-primary" id="custom-prompt-confirm-btn">
+            <i class="fas fa-check"></i> Guardar
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- MODAL: POLÍTICA DE PRIVACIDAD (APP STORE / PLAY STORE) -->
   <div class="modal-overlay" id="modal-privacy-policy" style="z-index: 10060;" onclick="if(event.target === this) closePrivacyPolicyModal();">
     <div class="modal-box" style="max-width: 600px;">
@@ -2177,6 +2207,6 @@
     </form>
   </aside>
 
-  <script type="module" src="app.js?v=2097"></script>
+  <script type="module" src="app.js?v=2098"></script>
 </body>
 </html>

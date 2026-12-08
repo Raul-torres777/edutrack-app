@@ -5774,3 +5774,16 @@ body.light-theme .welcome-popup-card p {
     font-size: 16px !important;
   }
 }
+
+.custom-prompt-icon-badge {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: rgba(59, 130, 246, 0.14);
+  color: var(--primary-color);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.92rem;
+  flex-shrink: 0;
+}
