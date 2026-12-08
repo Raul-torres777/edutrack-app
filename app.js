@@ -952,13 +952,14 @@ function initApp() {
   
   // Manejador de Pestañas del Reproductor
   document.querySelectorAll('.player-tab-btn').forEach(btn => {
-    btn.addEventListener('click', (e) => {
+    btn.addEventListener('click', () => {
       document.querySelectorAll('.player-tab-btn').forEach(b => b.classList.remove('active'));
       document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
       
-      e.target.classList.add('active');
-      const targetId = e.target.getAttribute('data-tab');
-      document.getElementById(targetId).classList.add('active');
+      btn.classList.add('active');
+      const targetId = btn.getAttribute('data-tab');
+      const targetPane = targetId ? document.getElementById(targetId) : null;
+      if (targetPane) targetPane.classList.add('active');
     });
   });
 
