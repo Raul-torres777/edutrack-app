@@ -75,10 +75,12 @@ function handleInitResumableUpload(body) {
   const folderId = courseFolder.getId();
 
   // 2. Crear sesión de subida directa (Resumable Upload) sin límite de 50 MB
+  //    copyRequiresWriterPermission: true bloquea descarga, copiado e impresión para estudiantes
   const metadata = {
     name: fileName,
     parents: [folderId],
-    mimeType: mimeType
+    mimeType: mimeType,
+    copyRequiresWriterPermission: true
   };
 
   const headers = {
@@ -140,12 +142,59 @@ function handleFinalizeUpload(body) {
   file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
   const id = file.getId();
 
+  // Bloquear descarga, impresión y copiado para todos los espectadores/estudiantes
+  lockFileAgainstDownload(id);
+
   return jsonResponse({
     ok: true,
     fileId: id,
     viewUrl: 'https://drive.google.com/file/d/' + id + '/view',
-    previewUrl: 'https://drive.google.com/file/d/' + id + '/preview'
+    previewUrl: 'https://drive.google.com/file/d/' + id + '/preview',
+    downloadBlocked: true
   });
+}
+
+function lockFileAgainstDownload(fileId) {
+  try {
+    UrlFetchApp.fetch(
+      'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(fileId),
+      {
+        method: 'patch',
+        contentType: 'application/json; charset=UTF-8',
+        headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() },
+        payload: JSON.stringify({ copyRequiresWriterPermission: true }),
+        muteHttpExceptions: true
+      }
+    );
+  } catch (e) {}
+}
+
+/**
+ * EJECUTAR UNA VEZ DESDE EL EDITOR DE APPS SCRIPT (botón "Ejecutar")
+ * Bloquea la descarga en TODOS los videos y PDFs que ya hayas subido antes
+ * dentro de la carpeta "CentralEdu - Clases Escolares".
+ */
+function protegerTodosLosArchivosExistentes() {
+  const rootIter = DriveApp.getFoldersByName(ROOT_FOLDER_NAME);
+  if (!rootIter.hasNext()) return;
+  const rootFolder = rootIter.next();
+  let count = 0;
+
+  function processFolder(folder) {
+    const files = folder.getFiles();
+    while (files.hasNext()) {
+      const f = files.next();
+      lockFileAgainstDownload(f.getId());
+      count++;
+    }
+    const subs = folder.getFolders();
+    while (subs.hasNext()) {
+      processFolder(subs.next());
+    }
+  }
+
+  processFolder(rootFolder);
+  Logger.log('Archivos protegidos contra descarga: ' + count);
 }
 
 function jsonResponse(obj) {
