@@ -1,4 +1,4 @@
-const CACHE_NAME = 'edutrack-pwa-v118';
+const CACHE_NAME = 'edutrack-pwa-v119';
 const NETWORK_TIMEOUT_MS = 8000;
 const ASSETS = [
   './',

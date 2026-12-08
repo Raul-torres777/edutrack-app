@@ -687,15 +687,45 @@ body.light-theme .welcome-text p {
 
 .iframe-popout-blocker {
   position: absolute;
-  top: 0;
-  right: 0;
-  width: 70px;
-  height: 56px;
-  background: transparent; /* Invisible shield: video is 100% visible while blocking clicks */
+  top: 8px;
+  right: 8px;
+  width: 46px;
+  height: 44px;
+  background: rgba(10, 12, 16, 0.94);
+  border-radius: 10px;
   z-index: 15;
   pointer-events: auto;
   cursor: default;
   display: none;
+}
+
+.player-top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.video-completion-bar {
+  margin-top: 10px;
+  padding: 10px 14px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.video-completion-text {
+  font-size: 0.84rem;
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  line-height: 1.35;
 }
 
 /* Tarjeta de Formulario de Evaluación Post-Video */
@@ -754,22 +784,37 @@ body.light-theme .welcome-text p {
 
 .player-tabs-header {
   display: flex;
-  border-bottom: 1px solid var(--border-color);
-  margin-bottom: 15px;
-  gap: 20px;
+  align-items: center;
+  gap: 6px;
+  padding: 4px;
+  margin-bottom: 14px;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
 }
 
 .player-tab-btn {
+  flex: 1;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   background: transparent;
   border: none;
-  border-bottom: 2px solid transparent;
+  border-radius: 9px;
   color: var(--text-secondary);
-  padding: 10px 5px;
+  padding: 9px 10px;
   font-family: var(--font-heading);
   font-weight: 600;
-  font-size: 1rem;
+  font-size: 0.86rem;
+  white-space: nowrap;
   cursor: pointer;
   transition: all 0.2s ease;
+}
+
+.player-tab-btn i {
+  font-size: 0.82rem;
 }
 
 .player-tab-btn:hover {
@@ -777,8 +822,8 @@ body.light-theme .welcome-text p {
 }
 
 .player-tab-btn.active {
-  color: var(--accent-color);
-  border-bottom-color: var(--accent-color);
+  color: #ffffff;
+  background: var(--primary-color);
 }
 
 .tab-pane {
@@ -2642,17 +2687,39 @@ body.light-theme .assigned-course-badge {
   }
 
   .class-title-info {
-    padding: 15px;
-    border-radius: 12px;
+    padding: 14px;
+    border-radius: 14px;
+    margin-top: 12px;
   }
 
   .class-title-info h2 {
-    font-size: 1.2rem;
+    font-size: 1.12rem;
+    margin-bottom: 10px;
+  }
+
+  #view-course-player {
+    padding-bottom: calc(76px + env(safe-area-inset-bottom));
+  }
+
+  .video-completion-bar {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  .video-completion-bar .btn {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .player-tab-btn {
+    padding: 8px 6px;
+    font-size: 0.8rem;
   }
 
   .syllabus-sidebar {
-    height: 420px;
-    border-radius: 12px;
+    height: auto;
+    max-height: 420px;
+    border-radius: 14px;
   }
 
   /* Sección Cuestionario (Quiz) */

@@ -20,7 +20,7 @@
   <link rel="apple-touch-icon" href="icon-192.png?v=2">
 
   <!-- Custom Styling -->
-  <link rel="stylesheet" href="style.css?v=48">
+  <link rel="stylesheet" href="style.css?v=49">
 </head>
 <body>
   <!-- Splash Screen de Inicio -->
@@ -285,8 +285,8 @@
 
       <!-- VISTA: REPRODUCTOR DE CLASES (PLAYER) -->
       <section class="view-panel" id="view-course-player">
-        <div style="margin-bottom: 20px;">
-          <button class="btn btn-secondary btn-back-dashboard" id="btn-player-back">
+        <div class="player-top-bar">
+          <button class="btn btn-secondary btn-sm btn-back-dashboard" id="btn-player-back">
             <i class="fas fa-arrow-left"></i> Volver a Cursos
           </button>
         </div>
@@ -303,13 +303,6 @@
               <iframe id="course-iframe-player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen" allowfullscreen></iframe>
               <!-- Bloqueador del botón de ventana externa (Pop-out Google Drive) -->
               <div class="iframe-popout-blocker" id="iframe-popout-blocker"></div>
-            </div>
-
-            <!-- Barra rápida de Pantalla Completa Horizontal (móvil y escritorio) -->
-            <div class="video-quick-toolbar">
-              <button type="button" class="btn btn-secondary btn-sm" id="btn-video-fullscreen" onclick="toggleCourseVideoFullscreen()" title="Ver clase en pantalla completa horizontal">
-                <i class="fas fa-expand"></i> Pantalla Completa (Horizontal)
-              </button>
             </div>
 
             <!-- Controles personalizados de vídeo nativo (adelantar/atrasar/velocidad) -->
@@ -330,12 +323,12 @@
             </div>
             
             <!-- Controles de finalización de video -->
-            <div id="video-completion-container" style="display: none; margin-top: 15px; padding: 15px; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 12px; align-items: center; justify-content: space-between; gap: 15px; flex-wrap: wrap;">
-              <span id="video-completion-text" style="font-size: 0.9rem; color: var(--text-secondary); display: flex; align-items: center; gap: 8px;">
+            <div id="video-completion-container" class="video-completion-bar" style="display: none;">
+              <span id="video-completion-text" class="video-completion-text">
                 <i class="fas fa-info-circle" style="color: var(--primary-color);"></i> Para avanzar, debes ver este video por completo.
               </span>
-              <button id="btn-complete-iframe-video" class="btn btn-primary" style="display: none; padding: 8px 16px; font-size: 0.85rem;">
-                <i class="fas fa-check-circle"></i> Marcar como Completado
+              <button id="btn-complete-iframe-video" class="btn btn-primary btn-sm" style="display: none; white-space: nowrap;">
+                <i class="fas fa-check-circle"></i> Marcar Completado
               </button>
             </div>
 
@@ -391,9 +384,9 @@
             <div class="class-title-info">
               <h2 id="player-lesson-title">Cargando título de clase...</h2>
               <div class="player-tabs-header">
-                <button class="player-tab-btn active" data-tab="tab-notes">Apuntes de Clase</button>
-                <button class="player-tab-btn" data-tab="tab-resources">Material de Apoyo</button>
-                <button class="player-tab-btn" id="player-tab-homework" data-tab="tab-homework" style="display: none;"><i class="fas fa-upload"></i> Entregar Tarea</button>
+                <button class="player-tab-btn active" data-tab="tab-notes"><i class="fas fa-align-left"></i><span>Apuntes</span></button>
+                <button class="player-tab-btn" data-tab="tab-resources"><i class="fas fa-paperclip"></i><span>Material</span></button>
+                <button class="player-tab-btn" id="player-tab-homework" data-tab="tab-homework" style="display: none;"><i class="fas fa-upload"></i><span>Tarea</span></button>
               </div>
               
               <div class="player-tabs-content">
