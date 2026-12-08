@@ -588,7 +588,7 @@
             </button>
             <div class="search-bar-container">
               <i class="fas fa-search search-icon"></i>
-              <input type="text" id="admin-user-search" placeholder="Buscar por nombre, matrícula, correo...">
+              <input type="search" id="admin-user-search" name="admin_filter_nofill" autocomplete="off" autocorrect="off" spellcheck="false" readonly onfocus="this.removeAttribute('readonly')" placeholder="Buscar por nombre, matrícula, correo...">
             </div>
           </div>
         </div>
@@ -941,7 +941,7 @@
               </button>
               <div class="search-bar-container">
                 <i class="fas fa-search search-icon"></i>
-                <input type="text" id="ins-grades-search" placeholder="Buscar alumno o matrícula..." oninput="renderInstructorGradesTable()">
+                <input type="search" id="ins-grades-search" name="grades_filter_nofill" autocomplete="off" autocorrect="off" spellcheck="false" readonly onfocus="this.removeAttribute('readonly')" placeholder="Buscar alumno o matrícula..." oninput="renderInstructorGradesTable()">
               </div>
             </div>
           </div>
@@ -2207,6 +2207,6 @@
     </form>
   </aside>
 
-  <script type="module" src="app.js?v=2098"></script>
+  <script type="module" src="app.js?v=2099"></script>
 </body>
 </html>

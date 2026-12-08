@@ -3967,9 +3967,17 @@ async function loadAdminPanel() {
   // --- Tabla de certificados emitidos ---
   renderAdminCertificatesTable(allAdminCertsCache);
 
-  // --- Buscador ---
+  // --- Buscador (evitar que el autocompletado de Chrome oculte alumnos) ---
   const searchInput = document.getElementById('admin-user-search');
   if (searchInput) {
+    if (document.activeElement !== searchInput) {
+      const curVal = (searchInput.value || '').trim().toLowerCase();
+      const myName = (currentUser?.username || '').trim().toLowerCase();
+      const myEmail = (currentUser?.email || '').trim().toLowerCase();
+      if (curVal && (curVal === 'administrador' || curVal === myName || curVal === myEmail)) {
+        searchInput.value = '';
+      }
+    }
     searchInput.oninput = function() {
       refreshAdminUsersView();
     };
