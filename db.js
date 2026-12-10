@@ -1794,6 +1794,8 @@ export const db = {
       maxPdfFileMB: 10,
       schoolQuotaMB: 10240,
       serverPlanMB: 1024,
+      videoQuotaGB: 150,
+      maxVideoFileMB: 1024,
       allowLocalVideoUpload: false,
       googleDriveBridgeUrl: ''
     };
@@ -1856,10 +1858,14 @@ export const db = {
       maxPdfFileMB: Math.max(1, Number(settings.maxPdfFileMB) || defaults.maxPdfFileMB),
       schoolQuotaMB: Math.max(100, Number(settings.schoolQuotaMB) || defaults.schoolQuotaMB),
       serverPlanMB: Math.max(256, Number(settings.serverPlanMB) || defaults.serverPlanMB),
+      videoQuotaGB: Math.max(1, Number(settings.videoQuotaGB) || defaults.videoQuotaGB),
+      maxVideoFileMB: Math.max(50, Number(settings.maxVideoFileMB) || defaults.maxVideoFileMB),
       allowLocalVideoUpload: Boolean(settings.allowLocalVideoUpload),
       googleDriveBridgeUrl: String(settings.googleDriveBridgeUrl !== undefined ? settings.googleDriveBridgeUrl : ((this._cachedQuotaSettings && this._cachedQuotaSettings.googleDriveBridgeUrl) || '')).trim(),
       updatedAt: new Date().toISOString()
     };
+    this._cachedDriveUsage = null;
+    this._cachedDriveUsageTs = 0;
 
     try { localStorage.setItem('edutrack_storage_quotas', JSON.stringify(payload)); } catch {}
     this._cachedQuotaSettings = payload;
@@ -2097,12 +2103,132 @@ export const db = {
     };
   },
 
+  async getDriveVideoUsage(forceRefresh = false) {
+    const quotas = await this.getStorageQuotaSettings(forceRefresh);
+    const bridgeUrl = (quotas.googleDriveBridgeUrl || '').trim();
+    const limitGB = Math.max(1, Number(quotas.videoQuotaGB) || 150);
+    const maxFileMB = Math.max(50, Number(quotas.maxVideoFileMB) || 1024);
+
+    if (!bridgeUrl) {
+      return {
+        connected: false,
+        supported: false,
+        needsScriptUpdate: false,
+        usedBytes: 0,
+        usedMB: 0,
+        usedGB: 0,
+        limitGB,
+        limitMB: limitGB * 1024,
+        maxFileMB,
+        percent: 0,
+        fileCount: 0,
+        videoCount: 0
+      };
+    }
+
+    if (
+      !forceRefresh &&
+      this._cachedDriveUsage &&
+      this._cachedDriveUsage.bridgeUrl === bridgeUrl &&
+      (Date.now() - (this._cachedDriveUsageTs || 0) < 45000)
+    ) {
+      const usedBytes = this._cachedDriveUsage.usedBytes || 0;
+      const limitBytes = limitGB * 1024 * 1024 * 1024;
+      return {
+        ...this._cachedDriveUsage,
+        limitGB,
+        limitMB: limitGB * 1024,
+        maxFileMB,
+        percent: limitBytes > 0 ? Math.min(100, +((usedBytes / limitBytes) * 100).toFixed(1)) : 0
+      };
+    }
+
+    try {
+      const res = await fetch(bridgeUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          token: 'centraledu-drive-2026',
+          action: 'getUsage'
+        })
+      });
+      const data = await res.json();
+      if (!data || !data.ok) {
+        const errMsg = String((data && data.error) || '');
+        const needsUpdate = errMsg.toLowerCase().includes('no reconocida') || errMsg.toLowerCase().includes('getusage');
+        return {
+          connected: true,
+          supported: false,
+          needsScriptUpdate: needsUpdate,
+          error: errMsg,
+          usedBytes: 0,
+          usedMB: 0,
+          usedGB: 0,
+          limitGB,
+          limitMB: limitGB * 1024,
+          maxFileMB,
+          percent: 0,
+          fileCount: 0,
+          videoCount: 0
+        };
+      }
+
+      const usedBytes = Number(data.usedBytes) || 0;
+      const usedMB = +(usedBytes / (1024 * 1024)).toFixed(2);
+      const usedGB = +(usedBytes / (1024 * 1024 * 1024)).toFixed(2);
+      const limitBytes = limitGB * 1024 * 1024 * 1024;
+      const result = {
+        bridgeUrl,
+        connected: true,
+        supported: true,
+        needsScriptUpdate: false,
+        usedBytes,
+        usedMB,
+        usedGB,
+        limitGB,
+        limitMB: limitGB * 1024,
+        maxFileMB,
+        percent: limitBytes > 0 ? Math.min(100, +((usedBytes / limitBytes) * 100).toFixed(1)) : 0,
+        fileCount: Number(data.fileCount) || 0,
+        videoCount: Number(data.videoCount) || 0
+      };
+      this._cachedDriveUsage = result;
+      this._cachedDriveUsageTs = Date.now();
+      return result;
+    } catch (e) {
+      console.warn('No se pudo consultar uso de videos en Google Drive:', e);
+      return {
+        connected: true,
+        supported: false,
+        needsScriptUpdate: false,
+        error: e && e.message ? e.message : 'Error de conexión',
+        usedBytes: 0,
+        usedMB: 0,
+        usedGB: 0,
+        limitGB,
+        limitMB: limitGB * 1024,
+        maxFileMB,
+        percent: 0,
+        fileCount: 0,
+        videoCount: 0
+      };
+    }
+  },
+
   async uploadClassFileToGoogleDrive(file, { courseName = 'Curso', lessonTitle = '', onProgress = null } = {}) {
     if (!file) throw new Error('Selecciona primero un video o documento PDF.');
-    const quotas = await this.getStorageQuotaSettings();
+    const quotas = await this.getStorageQuotaSettings(true);
     const bridgeUrl = (quotas.googleDriveBridgeUrl || '').trim();
     if (!bridgeUrl) {
       throw new Error('Aún no se ha conectado el Puente de Google Drive Escolar. Configúralo en Panel Admin -> Control de Almacenamiento.');
+    }
+
+    const maxVideoFileMB = Math.max(50, Number(quotas.maxVideoFileMB) || 1024);
+    const videoQuotaGB = Math.max(1, Number(quotas.videoQuotaGB) || 150);
+    const maxFileBytes = maxVideoFileMB * 1024 * 1024;
+    if (file.size > maxFileBytes) {
+      const fileMB = (file.size / (1024 * 1024)).toFixed(1);
+      throw new Error(`El archivo pesa ${fileMB} MB y supera el límite máximo permitido por clase (${maxVideoFileMB} MB). Comprímelo un poco antes de subirlo.`);
     }
 
     const ext = (file.name.split('.').pop() || 'mp4').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -2114,7 +2240,7 @@ export const db = {
     const uniqueFileName = `${baseLabel} (${Date.now().toString().slice(-5)}).${ext}`;
     const origin = (typeof window !== 'undefined' && window.location) ? window.location.origin : '';
 
-    // 1. Iniciar sesión Resumable Upload en Google Drive vía Apps Script
+    // 1. Iniciar sesión Resumable Upload en Google Drive vía Apps Script (con validación real de cuota)
     const initRes = await fetch(bridgeUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -2124,6 +2250,9 @@ export const db = {
         courseName: courseName || 'General',
         fileName: uniqueFileName,
         mimeType,
+        fileSize: file.size,
+        maxVideoQuotaGB: videoQuotaGB,
+        maxSingleVideoMB: maxVideoFileMB,
         origin
       })
     });
@@ -2202,6 +2331,10 @@ export const db = {
     if (!finalData || !finalData.ok || !finalData.viewUrl) {
       throw new Error((finalData && finalData.error) || 'El archivo subió pero no se pudo activar su enlace compartido.');
     }
+
+    // Invalidar caché de uso de video para reflejar el nuevo archivo inmediatamente
+    this._cachedDriveUsage = null;
+    this._cachedDriveUsageTs = 0;
 
     return {
       fileId: finalData.fileId,

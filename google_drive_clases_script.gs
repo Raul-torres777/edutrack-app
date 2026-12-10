@@ -39,6 +39,10 @@ function doPost(e) {
       return jsonResponse({ ok: false, error: 'Token de seguridad inválido.' });
     }
 
+    if (body.action === 'getUsage') {
+      return handleGetUsage();
+    }
+
     if (body.action === 'initUpload') {
       return handleInitResumableUpload(body);
     }
@@ -62,15 +66,105 @@ function getOrCreateSubfolder(parentFolder, folderName) {
   return parentFolder.createFolder(cleanName);
 }
 
+function calculateFolderUsage(folder) {
+  let usedBytes = 0;
+  let fileCount = 0;
+  let videoCount = 0;
+
+  function walk(curr) {
+    const files = curr.getFiles();
+    while (files.hasNext()) {
+      const f = files.next();
+      if (f.isTrashed()) continue;
+      const sz = Number(f.getSize()) || 0;
+      usedBytes += sz;
+      fileCount++;
+      const mime = String(f.getMimeType() || '').toLowerCase();
+      const name = String(f.getName() || '').toLowerCase();
+      if (mime.indexOf('video/') === 0 || /\.(mp4|mov|webm|mkv|avi|m4v)$/.test(name)) {
+        videoCount++;
+      }
+    }
+    const subs = curr.getFolders();
+    while (subs.hasNext()) {
+      const sub = subs.next();
+      if (!sub.isTrashed()) walk(sub);
+    }
+  }
+
+  if (folder) walk(folder);
+  const usedMB = Number((usedBytes / (1024 * 1024)).toFixed(2));
+  const usedGB = Number((usedBytes / (1024 * 1024 * 1024)).toFixed(2));
+  return { usedBytes: usedBytes, usedMB: usedMB, usedGB: usedGB, fileCount: fileCount, videoCount: videoCount };
+}
+
+function handleGetUsage() {
+  const rootIter = DriveApp.getFoldersByName(ROOT_FOLDER_NAME);
+  if (!rootIter.hasNext()) {
+    return jsonResponse({
+      ok: true,
+      usedBytes: 0,
+      usedMB: 0,
+      usedGB: 0,
+      fileCount: 0,
+      videoCount: 0,
+      rootFolder: ROOT_FOLDER_NAME
+    });
+  }
+  const rootFolder = rootIter.next();
+  const usage = calculateFolderUsage(rootFolder);
+  return jsonResponse({
+    ok: true,
+    usedBytes: usage.usedBytes,
+    usedMB: usage.usedMB,
+    usedGB: usage.usedGB,
+    fileCount: usage.fileCount,
+    videoCount: usage.videoCount,
+    rootFolder: ROOT_FOLDER_NAME
+  });
+}
+
 function handleInitResumableUpload(body) {
   const courseName = String(body.courseName || 'General').trim();
   const fileName = String(body.fileName || ('Clase-' + Date.now() + '.mp4')).trim();
   const mimeType = String(body.mimeType || 'video/mp4').trim();
   const origin = String(body.origin || '').trim();
+  const fileSize = Number(body.fileSize) || 0;
+  const maxVideoQuotaGB = Number(body.maxVideoQuotaGB) || 0;
+  const maxSingleVideoMB = Number(body.maxSingleVideoMB) || 0;
+
+  // 0. Validar tope por archivo individual (si está configurado)
+  if (maxSingleVideoMB > 0 && fileSize > maxSingleVideoMB * 1024 * 1024) {
+    const fileMB = (fileSize / (1024 * 1024)).toFixed(1);
+    return jsonResponse({
+      ok: false,
+      code: 'FILE_TOO_LARGE',
+      error: 'El archivo pesa ' + fileMB + ' MB y supera el máximo permitido por clase (' + maxSingleVideoMB + ' MB). Comprímelo un poco antes de subirlo.'
+    });
+  }
 
   // 1. Obtener o crear carpeta raíz y subcarpeta de la materia en Google Drive
   const rootIter = DriveApp.getFoldersByName(ROOT_FOLDER_NAME);
   const rootFolder = rootIter.hasNext() ? rootIter.next() : DriveApp.createFolder(ROOT_FOLDER_NAME);
+
+  // 1.5 Validar cuota total de video contratada por la escuela (en GB)
+  if (maxVideoQuotaGB > 0 && fileSize > 0) {
+    const usage = calculateFolderUsage(rootFolder);
+    const limitBytes = maxVideoQuotaGB * 1024 * 1024 * 1024;
+    if ((usage.usedBytes + fileSize) > limitBytes) {
+      const remainingGB = Math.max(0, (limitBytes - usage.usedBytes) / (1024 * 1024 * 1024)).toFixed(2);
+      const fileGB = (fileSize / (1024 * 1024 * 1024)).toFixed(2);
+      return jsonResponse({
+        ok: false,
+        code: 'QUOTA_EXCEEDED',
+        usedBytes: usage.usedBytes,
+        usedGB: usage.usedGB,
+        limitGB: maxVideoQuotaGB,
+        error: 'Límite de almacenamiento de videos alcanzado: llevas ' + usage.usedGB + ' GB de ' + maxVideoQuotaGB + ' GB contratados (quedan ' + remainingGB + ' GB y este archivo pesa ' + fileGB + ' GB). Libera espacio o amplía tu plan escolar.'
+      });
+    }
+  }
+
   const courseFolder = getOrCreateSubfolder(rootFolder, courseName);
   const folderId = courseFolder.getId();
 

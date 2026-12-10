@@ -1,4 +1,4 @@
-import { db } from './db.js?v=2076';
+import { db } from './db.js?v=2077';
 import { initPlatformAssistant } from './assistant.js?v=2';
 initPlatformAssistant();
 
@@ -6042,10 +6042,21 @@ async function renderLessonGdriveConnectionBanner() {
   const banner = document.getElementById('lesson-gdrive-status-banner');
   if (!banner) return;
   try {
-    const quotas = await db.getStorageQuotaSettings();
+    const [quotas, usage] = await Promise.all([
+      db.getStorageQuotaSettings(),
+      db.getDriveVideoUsage(false).catch(() => null)
+    ]);
     const connected = Boolean((quotas.googleDriveBridgeUrl || '').trim());
+    const maxFileMB = Math.max(50, Number(quotas.maxVideoFileMB) || 1024);
+    const maxFileLabel = maxFileMB >= 1024 ? `${(maxFileMB / 1024).toFixed(1)} GB` : `${maxFileMB} MB`;
     if (connected) {
-      banner.innerHTML = `<span style="color:#10b981;font-weight:600;"><i class="fas fa-check-circle"></i> Conectado al Google Drive Escolar (se creará carpeta de la materia y permisos automáticos, 0 comerciales).</span>`;
+      let quotaChip = ` · Tope: ${quotas.videoQuotaGB || 150} GB (Máx. ${maxFileLabel}/video)`;
+      if (usage && usage.supported) {
+        const remainGB = Math.max(0, usage.limitGB - usage.usedGB).toFixed(2);
+        const color = usage.percent >= 95 ? '#ef4444' : (usage.percent >= 80 ? '#f59e0b' : '#10b981');
+        quotaChip = ` · <span style="color:${color};">Video: ${formatStorageAmount(usage.usedMB)} / ${usage.limitGB} GB (Disponibles: ${remainGB} GB · Máx. ${maxFileLabel}/archivo)</span>`;
+      }
+      banner.innerHTML = `<span style="color:#10b981;font-weight:600;"><i class="fas fa-check-circle"></i> Conectado al almacenamiento escolar de video (protegido contra descarga, 0 comerciales)${quotaChip}.</span>`;
     } else {
       banner.innerHTML = `<span style="color:#d97706;font-weight:600;"><i class="fas fa-exclamation-circle"></i> Falta pegar la URL del Puente de Google Drive en <strong>Admin → Control de Almacenamiento</strong>.</span>`;
     }
@@ -6054,15 +6065,28 @@ async function renderLessonGdriveConnectionBanner() {
   }
 }
 
-window.handleLessonGdriveFileSelect = function(e) {
+window.handleLessonGdriveFileSelect = async function(e) {
   const file = e && e.target && e.target.files ? e.target.files[0] : null;
   const preview = document.getElementById('gdrive-filename-preview');
   const statusEl = document.getElementById('gdrive-upload-status');
   if (!file) return;
 
+  try {
+    const quotas = await db.getStorageQuotaSettings();
+    const maxVideoFileMB = Math.max(50, Number(quotas.maxVideoFileMB) || 1024);
+    if (file.size > maxVideoFileMB * 1024 * 1024) {
+      const sizeMBVal = (file.size / (1024 * 1024)).toFixed(1);
+      alert(`El archivo pesa ${sizeMBVal} MB y supera el límite máximo permitido por clase (${maxVideoFileMB} MB). Comprímelo un poco antes de subirlo.`);
+      e.target.value = '';
+      selectedGdriveFile = null;
+      if (preview) preview.style.display = 'none';
+      return;
+    }
+  } catch {}
+
   selectedGdriveFile = file;
   const sizeMB = (file.size / (1024 * 1024)).toFixed(2);
-  if (statusEl) statusEl.textContent = 'Listo para subir directo a Google Drive Escolar:';
+  if (statusEl) statusEl.textContent = 'Listo para subir directo al almacenamiento escolar de clases:';
   if (preview) {
     preview.textContent = `${file.name} (${sizeMB} MB)`;
     preview.style.display = 'block';
@@ -11462,30 +11486,94 @@ async function renderStudentQuotaMeter(containerId) {
   }
 }
 
+function buildDriveVideoQuotaCardHtml(driveUsage, isAdmin = false) {
+  if (!driveUsage || !driveUsage.connected) {
+    if (!isAdmin) return '';
+    return `
+      <div class="quota-meter-box">
+        <div class="quota-meter-header">
+          <span style="font-weight:700;color:var(--text-primary);"><i class="fas fa-film" style="color:#f59e0b;"></i> Bolsa de Videos HD</span>
+          <span style="font-size:0.8rem;color:#f59e0b;font-weight:600;">Puente pendiente</span>
+        </div>
+        <div style="font-size:0.75rem;color:var(--text-secondary);margin-top:6px;">
+          Conecta la URL del Puente de Google Drive Escolar abajo para medir y limitar los <strong>${driveUsage ? driveUsage.limitGB : 150} GB</strong> de video.
+        </div>
+      </div>
+    `;
+  }
+
+  const maxFileLabel = driveUsage.maxFileMB >= 1024
+    ? `${+(driveUsage.maxFileMB / 1024).toFixed(2)} GB`
+    : `${driveUsage.maxFileMB} MB`;
+
+  if (!driveUsage.supported) {
+    const hint = driveUsage.needsScriptUpdate
+      ? (isAdmin
+        ? 'Actualiza e implementa la nueva versión de <code>google_drive_clases_script.gs</code> en Apps Script para activar el medidor en vivo y el bloqueo automático de cuota.'
+        : `Tope escolar configurado: <strong>${driveUsage.limitGB} GB</strong> · Máx. por video: <strong>${maxFileLabel}</strong>.`)
+      : `Tope escolar configurado: <strong>${driveUsage.limitGB} GB</strong> · Máx. por video: <strong>${maxFileLabel}</strong>.`;
+    return `
+      <div class="quota-meter-box">
+        <div class="quota-meter-header">
+          <span style="font-weight:700;color:var(--text-primary);"><i class="fas fa-film" style="color:#f59e0b;"></i> Videos de Clases (HD)</span>
+          <span>Límite: <strong>${driveUsage.limitGB} GB</strong></span>
+        </div>
+        <div style="font-size:0.75rem;color:${driveUsage.needsScriptUpdate && isAdmin ? '#f59e0b' : 'var(--text-secondary)'};margin-top:6px;line-height:1.45;">
+          ${hint}
+        </div>
+      </div>
+    `;
+  }
+
+  const videoClass = getQuotaBarColorClass(driveUsage.percent);
+  const remainGB = Math.max(0, driveUsage.limitGB - driveUsage.usedGB).toFixed(2);
+  return `
+    <div class="quota-meter-box">
+      <div class="quota-meter-header">
+        <span style="font-weight:700;color:var(--text-primary);"><i class="fas fa-film" style="color:#f59e0b;"></i> Videos de Clases (HD)</span>
+        <span><strong>${formatStorageAmount(driveUsage.usedMB)}</strong> / ${driveUsage.limitGB} GB (${driveUsage.percent}%)</span>
+      </div>
+      <div class="quota-meter-track">
+        <div class="quota-meter-fill ${videoClass}" style="width:${Math.max(driveUsage.usedMB > 0 ? 2 : 0, driveUsage.percent)}%;"></div>
+      </div>
+      <div style="font-size:0.75rem;color:var(--text-secondary);margin-top:6px;">
+        Videos alojados: <strong>${driveUsage.videoCount}</strong> · Libres: <strong>${remainGB} GB</strong> · Máx. por clase: <strong>${maxFileLabel}</strong>
+      </div>
+    </div>
+  `;
+}
+
 async function renderInstructorSchoolQuotaMeter() {
   const el = document.getElementById('instructor-school-quota-meter');
   if (!el) return;
 
   try {
-    const s = await db.getSchoolAndServerStorageSummary();
+    const [s, driveUsage] = await Promise.all([
+      db.getSchoolAndServerStorageSummary(),
+      db.getDriveVideoUsage(false).catch(() => null)
+    ]);
     const barClass = getQuotaBarColorClass(s.schoolPercent);
+    const videoCardHtml = driveUsage && driveUsage.connected ? buildDriveVideoQuotaCardHtml(driveUsage, false) : '';
     el.innerHTML = `
-      <div class="quota-meter-box">
-        <div class="quota-meter-header">
-          <span style="color:var(--text-primary);font-weight:700;display:inline-flex;align-items:center;gap:7px;">
-            <i class="fas fa-school" style="color:var(--primary-color);"></i> Almacenamiento Escolar Disponible
-          </span>
-          <span style="color:var(--text-secondary);font-weight:600;">
-            <strong style="color:var(--text-primary);">${formatStorageAmount(s.totalUsedMB)}</strong> de ${formatStorageAmount(s.schoolLimitMB)} (${s.schoolPercent}%)
-          </span>
+      <div class="${videoCardHtml ? 'admin-quota-bars-grid' : ''}" style="${videoCardHtml ? 'margin-top:0;' : ''}">
+        <div class="quota-meter-box">
+          <div class="quota-meter-header">
+            <span style="color:var(--text-primary);font-weight:700;display:inline-flex;align-items:center;gap:7px;">
+              <i class="fas fa-school" style="color:var(--primary-color);"></i> Almacenamiento PDF y Tareas
+            </span>
+            <span style="color:var(--text-secondary);font-weight:600;">
+              <strong style="color:var(--text-primary);">${formatStorageAmount(s.totalUsedMB)}</strong> de ${formatStorageAmount(s.schoolLimitMB)} (${s.schoolPercent}%)
+            </span>
+          </div>
+          <div class="quota-meter-track">
+            <div class="quota-meter-fill ${barClass}" style="width:${Math.max(s.totalUsedMB > 0 ? 2 : 0, s.schoolPercent)}%;"></div>
+          </div>
+          <div style="font-size:0.76rem;color:var(--text-secondary);margin-top:6px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+            <span>Documentos de clases: <strong>${s.schoolMaterialMB} MB</strong> · Tareas de alumnos: <strong>${s.studentMB} MB</strong></span>
+            <span><i class="fab fa-youtube" style="color:#ef4444;"></i> Enlaces YouTube: <strong>0 MB</strong></span>
+          </div>
         </div>
-        <div class="quota-meter-track">
-          <div class="quota-meter-fill ${barClass}" style="width:${Math.max(s.totalUsedMB > 0 ? 2 : 0, s.schoolPercent)}%;"></div>
-        </div>
-        <div style="font-size:0.76rem;color:var(--text-secondary);margin-top:6px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;">
-          <span>Documentos de clases: <strong>${s.schoolMaterialMB} MB</strong> · Tareas de alumnos: <strong>${s.studentMB} MB</strong></span>
-          <span><i class="fab fa-youtube" style="color:#ef4444;"></i> Clases en video por enlace YouTube/Drive: <strong>Ilimitadas (0 MB)</strong></span>
-        </div>
+        ${videoCardHtml}
       </div>
     `;
   } catch (e) {
@@ -11529,23 +11617,32 @@ async function renderAdminStorageControlPanel(isCoordinator = false) {
   panel.innerHTML = `<div class="quota-meter-box" style="text-align:center;color:var(--text-secondary);font-size:0.86rem;"><i class="fas fa-spinner fa-spin"></i> Calculando almacenamiento en tiempo real...</div>`;
 
   try {
-    const s = await db.getSchoolAndServerStorageSummary(true);
+    const [s, driveUsage] = await Promise.all([
+      db.getSchoolAndServerStorageSummary(true),
+      db.getDriveVideoUsage(true).catch(() => null)
+    ]);
     const schoolClass = getQuotaBarColorClass(s.schoolPercent);
     const serverClass = getQuotaBarColorClass(s.serverPercent);
 
     if (isCoordinator) {
+      const coordVideoCard = buildDriveVideoQuotaCardHtml(driveUsage, false);
       panel.innerHTML = `
         <div class="admin-storage-card">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
             <h3 style="margin:0;font-size:1.05rem;display:flex;align-items:center;gap:8px;">
               <i class="fas fa-hdd" style="color:var(--primary-color);"></i> Almacenamiento Escolar Contratado
             </h3>
-            <span style="font-size:0.84rem;color:var(--text-secondary);">Cuota por alumno: <strong>${s.quotas.studentQuotaMB} MB</strong></span>
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+              <span style="font-size:0.84rem;color:var(--text-secondary);">Cuota PDF por alumno: <strong>${s.quotas.studentQuotaMB} MB</strong></span>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="renderAdminStorageControlPanel(true)" title="Actualizar medición">
+                <i class="fas fa-sync-alt"></i> Actualizar
+              </button>
+            </div>
           </div>
           <div class="admin-quota-bars-grid">
             <div class="quota-meter-box">
               <div class="quota-meter-header">
-                <strong>Uso Institucional Total</strong>
+                <strong>Documentos y Tareas PDF</strong>
                 <span><strong>${formatStorageAmount(s.totalUsedMB)}</strong> / ${formatStorageAmount(s.schoolLimitMB)} (${s.schoolPercent}%)</span>
               </div>
               <div class="quota-meter-track">
@@ -11555,6 +11652,7 @@ async function renderAdminStorageControlPanel(isCoordinator = false) {
                 Entregas PDF de alumnos (${s.studentFileCount}): <strong>${s.studentMB} MB</strong> · Materiales de clases (${s.schoolMaterialCount}): <strong>${s.schoolMaterialMB} MB</strong>
               </div>
             </div>
+            ${coordVideoCard}
           </div>
         </div>
       `;
@@ -11562,6 +11660,9 @@ async function renderAdminStorageControlPanel(isCoordinator = false) {
     }
 
     const schoolGBVal = +(s.quotas.schoolQuotaMB / 1024).toFixed(2);
+    const videoGBVal = Math.max(1, Number(s.quotas.videoQuotaGB) || 150);
+    const maxVideoMBVal = Math.max(50, Number(s.quotas.maxVideoFileMB) || 1024);
+    const adminVideoCard = buildDriveVideoQuotaCardHtml(driveUsage, true);
 
     panel.innerHTML = `
       <div class="admin-storage-card">
@@ -11570,7 +11671,7 @@ async function renderAdminStorageControlPanel(isCoordinator = false) {
             <h3 style="margin:0 0 3px 0;font-size:1.08rem;display:flex;align-items:center;gap:8px;">
               <i class="fas fa-server" style="color:var(--primary-color);"></i> Control de Almacenamiento y Topes por Escuela / Alumno
             </h3>
-            <small style="color:var(--text-secondary);font-size:0.8rem;">Monitorea el espacio real en la nube y ajusta las cuotas incluidas en el plan institucional.</small>
+            <small style="color:var(--text-secondary);font-size:0.8rem;">Monitorea el espacio real en la nube (PDFs y Videos HD) y ajusta las cuotas incluidas en el plan institucional.</small>
           </div>
           <button type="button" class="btn btn-secondary btn-sm" onclick="renderAdminStorageControlPanel(false)" title="Actualizar medición">
             <i class="fas fa-sync-alt"></i> Actualizar
@@ -11593,7 +11694,7 @@ async function renderAdminStorageControlPanel(isCoordinator = false) {
 
           <div class="quota-meter-box">
             <div class="quota-meter-header">
-              <span style="font-weight:700;color:var(--text-primary);"><i class="fas fa-school" style="color:#10b981;"></i> Bolsa Asignada a la Escuela</span>
+              <span style="font-weight:700;color:var(--text-primary);"><i class="fas fa-school" style="color:#10b981;"></i> Bolsa PDF de la Escuela</span>
               <span><strong>${formatStorageAmount(s.totalUsedMB)}</strong> / ${formatStorageAmount(s.schoolLimitMB)} (${s.schoolPercent}%)</span>
             </div>
             <div class="quota-meter-track">
@@ -11603,6 +11704,8 @@ async function renderAdminStorageControlPanel(isCoordinator = false) {
               Tareas PDF Alumnos: <strong>${s.studentMB} MB</strong> · Documentos Maestros: <strong>${s.schoolMaterialMB} MB</strong>
             </div>
           </div>
+
+          ${adminVideoCard}
         </div>
 
         <form class="admin-quota-form-grid" onsubmit="saveAdminStorageQuotasHandler(event)">
@@ -11615,8 +11718,16 @@ async function renderAdminStorageControlPanel(isCoordinator = false) {
             <input type="number" id="quota-input-max-pdf-mb" class="form-control" min="1" max="50" step="1" value="${s.quotas.maxPdfFileMB}" style="padding:7px 10px;font-size:0.85rem;">
           </div>
           <div>
-            <label style="font-size:0.76rem;font-weight:700;color:var(--text-secondary);display:block;margin-bottom:4px;">Bolsa Escolar (GB)</label>
+            <label style="font-size:0.76rem;font-weight:700;color:var(--text-secondary);display:block;margin-bottom:4px;">Bolsa PDF Escolar (GB)</label>
             <input type="number" id="quota-input-school-gb" class="form-control" min="0.5" max="500" step="0.5" value="${schoolGBVal}" style="padding:7px 10px;font-size:0.85rem;">
+          </div>
+          <div>
+            <label style="font-size:0.76rem;font-weight:700;color:var(--text-secondary);display:block;margin-bottom:4px;">Bolsa Videos HD (GB)</label>
+            <input type="number" id="quota-input-video-gb" class="form-control" min="1" max="5000" step="10" value="${videoGBVal}" title="Ej: 150 Inicial, 250 Estándar, 350 Avanzado, 500 Institucional" style="padding:7px 10px;font-size:0.85rem;">
+          </div>
+          <div>
+            <label style="font-size:0.76rem;font-weight:700;color:var(--text-secondary);display:block;margin-bottom:4px;">Máx. por Video (MB)</label>
+            <input type="number" id="quota-input-max-video-mb" class="form-control" min="50" max="10240" step="50" value="${maxVideoMBVal}" title="1024 MB = 1 GB por clase" style="padding:7px 10px;font-size:0.85rem;">
           </div>
           <div>
             <label style="font-size:0.76rem;font-weight:700;color:var(--text-secondary);display:block;margin-bottom:4px;">Capacidad del Servidor</label>
@@ -11628,7 +11739,7 @@ async function renderAdminStorageControlPanel(isCoordinator = false) {
           </div>
           <div style="grid-column: 1 / -1; margin-top: 2px;">
             <label style="font-size:0.76rem;font-weight:700;color:var(--text-secondary);display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;flex-wrap:wrap;">
-              <span><i class="fab fa-google-drive" style="color:#10b981;margin-right:5px;"></i>URL Puente Google Drive Escolar (Subida directa de clases sin gastar espacio)</span>
+              <span><i class="fab fa-google-drive" style="color:#10b981;margin-right:5px;"></i>URL Puente Google Drive Escolar (Subida directa de clases con control de cuota)</span>
               ${(s.quotas.googleDriveBridgeUrl || '').trim()
                 ? '<span style="color:#10b981;font-size:0.74rem;"><i class="fas fa-check-circle"></i> Puente Activo</span>'
                 : '<span style="color:#f59e0b;font-size:0.74rem;"><i class="fas fa-info-circle"></i> Pendiente de conectar</span>'}
@@ -11664,6 +11775,8 @@ window.saveAdminStorageQuotasHandler = async function(event) {
   const studentMB = Number(document.getElementById('quota-input-student-mb')?.value) || 100;
   const maxPdfMB = Number(document.getElementById('quota-input-max-pdf-mb')?.value) || 10;
   const schoolGB = Number(document.getElementById('quota-input-school-gb')?.value) || 10;
+  const videoGB = Number(document.getElementById('quota-input-video-gb')?.value) || 150;
+  const maxVideoMB = Number(document.getElementById('quota-input-max-video-mb')?.value) || 1024;
   const serverPlanMB = Number(document.getElementById('quota-input-server-plan')?.value) || 1024;
   const allowVideo = Boolean(document.getElementById('quota-input-allow-video')?.checked);
   const gdriveBridgeUrl = (document.getElementById('quota-input-gdrive-url')?.value || '').trim();
@@ -11675,11 +11788,13 @@ window.saveAdminStorageQuotasHandler = async function(event) {
       studentQuotaMB: studentMB,
       maxPdfFileMB: maxPdfMB,
       schoolQuotaMB: Math.round(schoolGB * 1024),
+      videoQuotaGB: videoGB,
+      maxVideoFileMB: maxVideoMB,
       serverPlanMB,
       allowLocalVideoUpload: allowVideo,
       googleDriveBridgeUrl: gdriveBridgeUrl
     });
-    alert('✅ Topes de almacenamiento actualizados y sincronizados.');
+    alert('✅ Topes de almacenamiento (PDFs y Videos HD) actualizados y sincronizados.');
     await renderAdminStorageControlPanel(false);
   } catch (err) {
     alert('Error al guardar topes: ' + (err.message || err));
