@@ -3897,23 +3897,28 @@ async function loadAdminPanel() {
   if (btnResetAll) {
     btnResetAll.style.display = isSuperAdminUser(currentUser) ? 'inline-flex' : 'none';
   }
+  let adminAnnouncementsRes = [];
   try {
-    const [usersRes, coursesRes, progressRes, certsRes] = await Promise.all([
+    const [usersRes, coursesRes, progressRes, certsRes, announcementsRes] = await Promise.all([
       db.getUsers().catch(() => []),
       db.getCourses().catch(() => []),
       db.getAllProgressSummary().catch(() => []),
-      db.getCertificates().catch(() => [])
+      db.getCertificates().catch(() => []),
+      db.getAnnouncements().catch(() => [])
     ]);
     allAdminUsers = usersRes || [];
     allAdminCoursesCache = coursesRes || [];
     allAdminProgressCache = progressRes || [];
     allAdminCertsCache = certsRes || [];
+    adminAnnouncementsRes = announcementsRes || [];
+    cachedAnnouncements = adminAnnouncementsRes;
   } catch (e) {
     console.warn('Error cargando usuarios:', e);
     allAdminUsers = [];
     allAdminCoursesCache = [];
     allAdminProgressCache = [];
     allAdminCertsCache = [];
+    adminAnnouncementsRes = [];
   }
 
   // --- Stats ---
@@ -3964,6 +3969,9 @@ async function loadAdminPanel() {
 
   // --- Tabla de usuarios con pestañas por rol ---
   refreshAdminUsersView();
+
+  // --- Tabla de anuncios publicados (Admin y Coordinador) ---
+  renderAdminAnnouncementsSection(adminAnnouncementsRes);
 
   // --- Tabla de certificados emitidos ---
   renderAdminCertificatesTable(allAdminCertsCache);
@@ -7687,6 +7695,19 @@ async function refreshStudentAnnouncements() {
         </a>
       ` : '';
 
+      const canManageAnn = currentUser && (currentUser.role === 'admin' || currentUser.id === 'admin' || currentUser.role === 'coordinator');
+      const safeAnnTitleAttr = (ann.title || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\r?\n/g, ' ');
+      const manageBtns = canManageAnn ? `
+        <div style="display: flex; align-items: center; gap: 8px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border-color); justify-content: flex-end;">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="openAnnouncementModal('${ann.id}')" style="padding: 5px 12px; font-size: 0.8rem;">
+            <i class="fas fa-edit"></i> Editar
+          </button>
+          <button type="button" class="btn btn-danger btn-sm" onclick="deleteAnnouncementHandler('${ann.id}', '${safeAnnTitleAttr}')" style="padding: 5px 10px; font-size: 0.8rem;" title="Eliminar anuncio">
+            <i class="fas fa-trash-alt"></i>
+          </button>
+        </div>
+      ` : '';
+
       return `
         <div class="announcement-card ${ann.is_pinned ? 'is-pinned' : ''}">
           <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 12px;">
@@ -7701,12 +7722,13 @@ async function refreshStudentAnnouncements() {
               <i class="far fa-clock"></i> ${formatAnnouncementDate(ann.created_at)}
             </span>
           </div>
-          <h3 style="color: var(--text-primary); font-size: 1.15rem; margin-bottom: 6px; font-weight: 700;">${ann.title}</h3>
+          <h3 style="color: var(--text-primary); font-size: 1.15rem; margin-bottom: 6px; font-weight: 700;">${escapeChatHtml(ann.title || '')}</h3>
           <div style="font-size: 0.78rem; color: var(--accent-color); margin-bottom: 12px; display: flex; align-items: center; gap: 6px;">
-            <i class="fas fa-user-tie"></i> Publicado por: ${ann.instructor_name || 'Instructor'}
+            <i class="fas fa-user-tie"></i> Publicado por: ${escapeChatHtml(ann.instructor_name || 'Instructor')}
           </div>
-          <p class="announcement-content-text">${ann.content}</p>
+          <p class="announcement-content-text">${escapeChatHtml(ann.content || '')}</p>
           ${actionBtn}
+          ${manageBtns}
         </div>
       `;
     }).join('');
@@ -7721,6 +7743,116 @@ function dismissRecentAnnouncementBanner(annId) {
 }
 window.dismissRecentAnnouncementBanner = dismissRecentAnnouncementBanner;
 window.refreshStudentAnnouncements = refreshStudentAnnouncements;
+
+function renderAdminAnnouncementsSection(list) {
+  const tbody = document.getElementById('admin-announcements-table-body');
+  const cardsEl = document.getElementById('admin-announcements-cards-mobile');
+  if (!tbody && !cardsEl) return;
+
+  const items = Array.isArray(list) ? list : [];
+  if (items.length === 0) {
+    if (tbody) {
+      tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; color: var(--text-secondary); padding: 28px;">Aún no hay anuncios publicados. Haz clic en <strong>"Publicar Anuncio"</strong> para crear uno.</td></tr>';
+    }
+    if (cardsEl) {
+      cardsEl.innerHTML = '<div style="text-align: center; color: var(--text-secondary); padding: 20px;">Aún no hay anuncios publicados.</div>';
+    }
+    return;
+  }
+
+  let tableHtml = '';
+  let cardsHtml = '';
+
+  items.forEach(ann => {
+    const catInfo = getAnnouncementCategoryInfo(ann.category);
+    const dateFormatted = formatAnnouncementDate(ann.created_at);
+    const isPinnedHtml = ann.is_pinned
+      ? '<span class="pinned-badge"><i class="fas fa-thumbtack"></i> Sí</span>'
+      : '<span style="color: var(--text-secondary); font-size: 0.8rem;">No</span>';
+    const safeTitleJs = (ann.title || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\r?\n/g, ' ');
+    const safeTitleHtml = escapeChatHtml(ann.title || '');
+    const safeContentHtml = escapeChatHtml(ann.content || '');
+    const safeAuthorHtml = escapeChatHtml(ann.instructor_name || 'Coordinación');
+    const audienceBadge = ann.course_title
+      ? `<span class="badge" style="font-size:0.7rem;background:rgba(59,130,246,0.12);color:var(--primary-color);border:1px solid rgba(59,130,246,0.25);padding:1px 7px;"><i class="fas fa-book"></i> ${escapeChatHtml(ann.course_title)}</span>`
+      : '<span class="badge" style="font-size:0.7rem;background:rgba(16,185,129,0.12);color:#059669;border:1px solid rgba(16,185,129,0.25);padding:1px 7px;"><i class="fas fa-globe"></i> General (Todos)</span>';
+
+    tableHtml += `
+      <tr>
+        <td style="white-space: nowrap; font-size: 0.85rem; color: var(--text-secondary);">${dateFormatted}</td>
+        <td>
+          <span class="announcement-badge" style="background: ${catInfo.bg}; color: ${catInfo.color}; border: 1px solid ${catInfo.border};">
+            <i class="${catInfo.icon}"></i> ${catInfo.name}
+          </span>
+        </td>
+        <td>
+          <strong style="color: var(--text-primary); font-size: 0.95rem;">${safeTitleHtml}</strong>
+          <div style="margin-top:4px; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            ${audienceBadge}
+            <span style="font-size:0.75rem; color: var(--text-secondary);"><i class="fas fa-user-tie"></i> ${safeAuthorHtml}</span>
+          </div>
+          <p style="color: var(--text-secondary); font-size: 0.82rem; margin: 4px 0 0 0; max-height: 2.8em; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;">
+            ${safeContentHtml}
+          </p>
+          ${ann.action_url ? `<span style="font-size: 0.75rem; color: var(--accent-color); margin-top: 4px; display: inline-block;"><i class="fas fa-link"></i> ${escapeChatHtml(ann.action_label || ann.action_url)}</span>` : ''}
+        </td>
+        <td style="text-align: center;">${isPinnedHtml}</td>
+        <td style="text-align: right; white-space: nowrap;">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="openAnnouncementModal('${ann.id}')" title="Editar Anuncio" style="padding: 4px 10px; font-size: 0.78rem; margin-right: 5px;">
+            <i class="fas fa-edit"></i> Editar
+          </button>
+          <button type="button" class="btn btn-danger btn-sm" onclick="deleteAnnouncementHandler('${ann.id}', '${safeTitleJs}')" title="Eliminar Anuncio" style="padding: 4px 10px; font-size: 0.78rem;">
+            <i class="fas fa-trash-alt"></i>
+          </button>
+        </td>
+      </tr>
+    `;
+
+    cardsHtml += `
+      <div class="ins-live-card">
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; flex-wrap: wrap;">
+          <span class="announcement-badge" style="background: ${catInfo.bg}; color: ${catInfo.color}; border: 1px solid ${catInfo.border};">
+            <i class="${catInfo.icon}"></i> ${catInfo.name}
+          </span>
+          ${ann.is_pinned ? '<span class="pinned-badge"><i class="fas fa-thumbtack"></i> Fijado</span>' : ''}
+          <span style="font-size: 0.78rem; color: var(--text-secondary); margin-left: auto;">${dateFormatted}</span>
+        </div>
+        <div class="ins-live-card-title">${safeTitleHtml}</div>
+        <div style="margin: 4px 0 6px 0; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          ${audienceBadge}
+          <span style="font-size:0.75rem; color: var(--text-secondary);"><i class="fas fa-user-tie"></i> ${safeAuthorHtml}</span>
+        </div>
+        <p style="color: var(--text-secondary); font-size: 0.85rem; margin: 6px 0; line-height: 1.4;">${safeContentHtml}</p>
+        ${ann.action_url ? `<div style="font-size: 0.8rem; color: var(--accent-color); margin-bottom: 8px;"><i class="fas fa-link"></i> ${escapeChatHtml(ann.action_label || 'Enlace adjunto')}</div>` : ''}
+        <div class="ins-live-card-actions">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="openAnnouncementModal('${ann.id}')" style="flex: 1;">
+            <i class="fas fa-edit"></i> Editar
+          </button>
+          <button type="button" class="btn btn-danger btn-sm" onclick="deleteAnnouncementHandler('${ann.id}', '${safeTitleJs}')" style="padding: 6px 12px;">
+            <i class="fas fa-trash-alt"></i>
+          </button>
+        </div>
+      </div>
+    `;
+  });
+
+  if (tbody) tbody.innerHTML = tableHtml;
+  if (cardsEl) cardsEl.innerHTML = cardsHtml;
+}
+
+async function loadAdminAnnouncements() {
+  const tbody = document.getElementById('admin-announcements-table-body');
+  const cardsEl = document.getElementById('admin-announcements-cards-mobile');
+  if (!tbody && !cardsEl) return;
+  try {
+    const list = await db.getAnnouncements();
+    cachedAnnouncements = Array.isArray(list) ? list : [];
+    renderAdminAnnouncementsSection(cachedAnnouncements);
+  } catch (e) {
+    console.warn('Error al recargar anuncios en panel admin/coordinación:', e);
+  }
+}
+window.loadAdminAnnouncements = loadAdminAnnouncements;
 
 async function loadInstructorAnnouncements() {
   if (!DOM.insAnnouncementsTableBody) return;
@@ -7737,6 +7869,7 @@ async function loadInstructorAnnouncements() {
       db.getAnnouncements().catch(() => []),
       db.getCourses().catch(() => [])
     ]);
+    cachedAnnouncements = Array.isArray(list) ? list : [];
   } catch (e) {
     console.warn('Error al cargar anuncios para instructor:', e);
     list = [];
@@ -7862,18 +7995,25 @@ async function openAnnouncementModal(editId) {
   }
 
   if (editId) {
-    const ann = cachedAnnouncements.find(a => a.id === editId);
+    let ann = (cachedAnnouncements || []).find(a => a.id === editId);
+    if (!ann) {
+      try {
+        cachedAnnouncements = await db.getAnnouncements();
+        ann = (cachedAnnouncements || []).find(a => a.id === editId);
+      } catch (e) {}
+    }
     if (ann) {
       if (DOM.modalAnnouncementTitle) DOM.modalAnnouncementTitle.innerHTML = '<i class="fas fa-edit" style="color: var(--accent-color);"></i> Editar Anuncio';
       if (DOM.announcementId) DOM.announcementId.value = ann.id;
       if (DOM.announcementTitle) DOM.announcementTitle.value = ann.title || '';
       if (DOM.announcementCategory) DOM.announcementCategory.value = ann.category || 'General';
-      if (courseSelect && ann.course_id) courseSelect.value = ann.course_id;
+      if (courseSelect) courseSelect.value = ann.course_id || '';
       if (DOM.announcementIsPinned) DOM.announcementIsPinned.checked = Boolean(ann.is_pinned);
       if (DOM.announcementNotifyEmail) DOM.announcementNotifyEmail.checked = false;
       if (DOM.announcementContent) DOM.announcementContent.value = ann.content || '';
       if (DOM.announcementActionUrl) DOM.announcementActionUrl.value = ann.action_url || '';
       if (DOM.announcementActionLabel) DOM.announcementActionLabel.value = ann.action_label || '';
+      if (DOM.btnSubmitAnnouncement) DOM.btnSubmitAnnouncement.innerHTML = '<i class="fas fa-save"></i> Guardar Cambios';
     }
   } else {
     if (DOM.modalAnnouncementTitle) DOM.modalAnnouncementTitle.innerHTML = '<i class="fas fa-bullhorn" style="color: var(--accent-color);"></i> Publicar Nuevo Anuncio';
@@ -7885,6 +8025,7 @@ async function openAnnouncementModal(editId) {
     if (DOM.announcementContent) DOM.announcementContent.value = '';
     if (DOM.announcementActionUrl) DOM.announcementActionUrl.value = '';
     if (DOM.announcementActionLabel) DOM.announcementActionLabel.value = '';
+    if (DOM.btnSubmitAnnouncement) DOM.btnSubmitAnnouncement.innerHTML = '<i class="fas fa-paper-plane"></i> Publicar Anuncio';
   }
 
   DOM.modalAnnouncement.classList.add('active');
@@ -8123,6 +8264,8 @@ async function submitAnnouncement() {
   }
 
   const instructorName = currentUser ? (currentUser.fullName || currentUser.username) : 'Instructor';
+  const existingAnn = editId ? (cachedAnnouncements || []).find(a => a.id === editId) : null;
+  const isEditing = Boolean(editId);
 
   const data = {
     id: editId || undefined,
@@ -8132,15 +8275,18 @@ async function submitAnnouncement() {
     action_url: actionUrl,
     action_label: actionLabel,
     is_pinned: isPinned,
-    instructor_name: instructorName,
+    instructor_name: (existingAnn && existingAnn.instructor_name) ? existingAnn.instructor_name : instructorName,
     course_id: courseId || null,
-    course_title: courseTitle || ''
+    course_title: courseTitle || '',
+    created_at: (existingAnn && existingAnn.created_at) ? existingAnn.created_at : undefined
   };
 
   try {
     if (DOM.btnSubmitAnnouncement) {
       DOM.btnSubmitAnnouncement.disabled = true;
-      DOM.btnSubmitAnnouncement.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Publicando...';
+      DOM.btnSubmitAnnouncement.innerHTML = isEditing
+        ? '<i class="fas fa-spinner fa-spin"></i> Guardando...'
+        : '<i class="fas fa-spinner fa-spin"></i> Publicando...';
     }
 
     await db.saveAnnouncement(data);
@@ -8156,27 +8302,33 @@ async function submitAnnouncement() {
         }
       } catch (emailErr) {
         console.warn('No se pudo enviar la notificación por correo:', emailErr);
-        emailStatusMsg = '\n\n⚠️ El anuncio se publicó, pero hubo un problema al enviar los correos.';
+        emailStatusMsg = '\n\n⚠️ El anuncio se guardó, pero hubo un problema al enviar los correos.';
       }
     }
 
     let pushStatusMsg = '';
-    try {
-      const pushRes = await sendAnnouncementPushNotification(data);
-      if (pushRes && pushRes.sent > 0) {
-        pushStatusMsg = `\n🔔 Notificación push enviada a ${pushRes.sent} dispositivo(s).`;
+    if (!isEditing) {
+      try {
+        const pushRes = await sendAnnouncementPushNotification(data);
+        if (pushRes && pushRes.sent > 0) {
+          pushStatusMsg = `\n🔔 Notificación push enviada a ${pushRes.sent} dispositivo(s).`;
+        }
+      } catch (pushErr) {
+        console.warn('No se pudo enviar push notification:', pushErr);
       }
-    } catch (pushErr) {
-      console.warn('No se pudo enviar push notification:', pushErr);
     }
 
     closeAnnouncementModal();
-    alert('¡Anuncio publicado con éxito para todos tus alumnos!' + emailStatusMsg + pushStatusMsg);
+    const baseMsg = isEditing
+      ? '¡Anuncio actualizado con éxito!'
+      : '¡Anuncio publicado con éxito para todos tus alumnos!';
+    alert(baseMsg + emailStatusMsg + pushStatusMsg);
     await refreshStudentAnnouncements();
     await loadInstructorAnnouncements();
+    await loadAdminAnnouncements();
   } catch (err) {
     console.error('Error al guardar anuncio:', err);
-    alert('Error al publicar el anuncio: ' + err.message);
+    alert('Error al guardar el anuncio: ' + err.message);
   } finally {
     if (DOM.btnSubmitAnnouncement) {
       DOM.btnSubmitAnnouncement.disabled = false;
@@ -8194,6 +8346,7 @@ async function deleteAnnouncementHandler(id, title) {
     alert('Anuncio eliminado correctamente.');
     await refreshStudentAnnouncements();
     await loadInstructorAnnouncements();
+    await loadAdminAnnouncements();
   } catch (err) {
     console.error('Error al eliminar anuncio:', err);
     alert('Error al eliminar el anuncio: ' + err.message);

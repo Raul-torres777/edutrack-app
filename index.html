@@ -621,6 +621,35 @@
         <!-- Vista de cards para móvil -->
         <div class="admin-user-cards-list" id="admin-users-cards-list"></div>
 
+        <!-- Anuncios y Comunicados Publicados (visible para Admin y Coordinador) -->
+        <div id="admin-announcements-section" style="margin-top: 34px;">
+          <div class="section-header" style="margin-bottom: 14px;">
+            <h3><i class="fas fa-bullhorn" style="color: var(--accent-color); margin-right: 8px;"></i> Anuncios y Comunicados Publicados</h3>
+            <button type="button" class="btn btn-primary btn-sm" onclick="openAnnouncementModal(null)" style="padding: 8px 14px;">
+              <i class="fas fa-plus"></i> Nuevo Anuncio
+            </button>
+          </div>
+          <div class="instructor-table-desktop">
+            <div class="table-container">
+              <table class="custom-table">
+                <thead>
+                  <tr>
+                    <th>Fecha</th>
+                    <th>Tipo</th>
+                    <th>Título y Contenido</th>
+                    <th style="text-align: center;">Fijado</th>
+                    <th style="text-align: right;">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody id="admin-announcements-table-body">
+                  <tr><td colspan="5" style="text-align: center; padding: 24px; color: var(--text-secondary);">Cargando anuncios...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="instructor-cards-mobile" id="admin-announcements-cards-mobile"></div>
+        </div>
+
         <!-- Certificados Emitidos (visible para Admin y Coordinador) -->
         <div id="admin-certificates-section" style="margin-top: 34px;">
           <div class="section-header" style="margin-bottom: 14px;">
@@ -2207,6 +2236,6 @@
     </form>
   </aside>
 
-  <script type="module" src="app.js?v=2100"></script>
+  <script type="module" src="app.js?v=2101"></script>
 </body>
 </html>
