@@ -1,4 +1,4 @@
-import { db } from './db.js?v=2077';
+import { db } from './db.js?v=2078';
 import { initPlatformAssistant } from './assistant.js?v=2';
 initPlatformAssistant();
 
@@ -751,6 +751,7 @@ if (document.readyState === 'loading') {
 
 function initApp() {
   populateDOM();
+  bootstrapSchoolBranding();
   // Configuración del Tema
   const savedTheme = localStorage.getItem('edutrack_theme') || 'dark';
   if (savedTheme === 'light') {
@@ -1113,6 +1114,7 @@ async function checkUserSession() {
             matricula: resolvedRow.matricula || '',
             birthDate: resolvedRow.birth_date || '',
             assignedCourses: Array.isArray(resolvedRow.assigned_courses) ? resolvedRow.assigned_courses : [],
+            schoolId: resolvedRow.school_id || 'default',
             isBlocked: Boolean(resolvedRow.is_blocked),
             is_blocked: Boolean(resolvedRow.is_blocked)
           };
@@ -1154,6 +1156,8 @@ async function checkUserSession() {
       }
 
       currentUser = authProfile;
+      const schoolOk = await syncUserSchoolContext(authProfile);
+      if (!schoolOk) return;
       localStorage.setItem('edutrack_current_user', JSON.stringify(authProfile));
       setupAuthenticatedUI();
 
@@ -1421,6 +1425,8 @@ async function submitLogin() {
   try {
     const user = await db.authenticateUser(identifier, password);
     currentUser = user;
+    const schoolOk = await syncUserSchoolContext(user);
+    if (!schoolOk) return;
     localStorage.setItem('edutrack_current_user', JSON.stringify(user));
     
     // Configurar interfaz y redirección
@@ -1502,12 +1508,14 @@ async function submitRegister() {
       try {
         const user = await db.authenticateUser(email, password);
         currentUser = user;
+        await syncUserSchoolContext(user);
         localStorage.setItem('edutrack_current_user', JSON.stringify(user));
         setupAuthenticatedUI();
         switchRole('student');
       } catch (loginErr) {
         if (registeredUser) {
           currentUser = registeredUser;
+          await syncUserSchoolContext(registeredUser);
           localStorage.setItem('edutrack_current_user', JSON.stringify(registeredUser));
           setupAuthenticatedUI();
           switchRole('student');
@@ -3469,11 +3477,12 @@ function drawCertificateCanvas(cert) {
   
   drawCorners(ctx, 55, w - 55, 55, h - 55);
   
-  ctx.fillStyle = '#4f46e5';
+  ctx.fillStyle = (activeSchoolBrand && activeSchoolBrand.primaryColor) ? activeSchoolBrand.primaryColor : '#4f46e5';
   ctx.font = 'bold 44px sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('🕊️ CENTRALEDU PLATFORM', w/2, 180);
+  const certBrandName = ((activeSchoolBrand && activeSchoolBrand.name) ? activeSchoolBrand.name : 'CentralEdu').toUpperCase();
+  ctx.fillText(certBrandName === 'CENTRALEDU' ? '🕊️ CENTRALEDU PLATFORM' : certBrandName, w/2, 180);
   
   ctx.fillStyle = '#64748b';
   ctx.font = 'bold 24px sans-serif';
@@ -3579,7 +3588,8 @@ function drawGoldSeal(ctx, cx, cy) {
   ctx.textBaseline = 'middle';
   ctx.fillText('APROBADO', cx, cy - 8);
   ctx.font = 'bold 12px sans-serif';
-  ctx.fillText('CENTRALEDU ACADEMY', cx, cy + 12);
+  const sealBrand = ((activeSchoolBrand && activeSchoolBrand.name) ? activeSchoolBrand.name : 'CENTRALEDU').toUpperCase().slice(0, 20);
+  ctx.fillText(sealBrand === 'CENTRALEDU' ? 'CENTRALEDU ACADEMY' : sealBrand, cx, cy + 12);
 }
 
 function drawMockQRCode(ctx, x, y, size) {
@@ -3897,6 +3907,7 @@ async function loadAdminPanel() {
   if (btnResetAll) {
     btnResetAll.style.display = isSuperAdminUser(currentUser) ? 'inline-flex' : 'none';
   }
+  await renderSuperAdminSchoolsBar();
   let adminAnnouncementsRes = [];
   try {
     const [usersRes, coursesRes, progressRes, certsRes, announcementsRes] = await Promise.all([
@@ -11713,13 +11724,13 @@ async function renderAdminStorageControlPanel(isCoordinator = false) {
           <div class="quota-meter-box">
             <div class="quota-meter-header">
               <span style="font-weight:700;color:var(--text-primary);"><i class="fas fa-cloud" style="color:#6366f1;"></i> Tu Servidor Global</span>
-              <span><strong>${formatStorageAmount(s.totalUsedMB)}</strong> / ${formatStorageAmount(s.serverLimitMB)} (${s.serverPercent}%)</span>
+              <span><strong>${formatStorageAmount(s.serverUsedMB !== undefined ? s.serverUsedMB : s.totalUsedMB)}</strong> / ${formatStorageAmount(s.serverLimitMB)} (${s.serverPercent}%)</span>
             </div>
             <div class="quota-meter-track">
-              <div class="quota-meter-fill ${serverClass}" style="width:${Math.max(s.totalUsedMB > 0 ? 2 : 0, s.serverPercent)}%;"></div>
+              <div class="quota-meter-fill ${serverClass}" style="width:${Math.max((s.serverUsedMB !== undefined ? s.serverUsedMB : s.totalUsedMB) > 0 ? 2 : 0, s.serverPercent)}%;"></div>
             </div>
             <div style="font-size:0.75rem;color:var(--text-secondary);margin-top:6px;">
-              Total de archivos alojados: <strong>${s.studentFileCount + s.schoolMaterialCount}</strong> (Al reiniciar avance se recupera el espacio automáticamente).
+              Total de archivos en servidor: <strong>${s.serverFileCount !== undefined ? s.serverFileCount : (s.studentFileCount + s.schoolMaterialCount)}</strong> (Al reiniciar avance se recupera el espacio automáticamente).
             </div>
           </div>
 
@@ -12539,6 +12550,543 @@ document.addEventListener('keydown', (evt) => {
     window.cancelCustomPromptModal();
   }
 });
+
+// ==================== SISTEMA MULTI-ESCUELA Y MARCA BLANCA ====================
+let activeSchoolBrand = db.getActiveSchool();
+let cachedAllSchools = [];
+let dynamicManifestObjectUrl = null;
+
+function getBrandingCacheKey() {
+  try {
+    const params = new URLSearchParams(window.location.search || '');
+    const slugParam = (params.get('escuela') || params.get('school') || '').trim().toLowerCase();
+    const hostKey = (window.location.hostname || '').toLowerCase().replace(/^www\./, '');
+    return 'centraledu_brand_' + hostKey + '|' + slugParam;
+  } catch {
+    return 'centraledu_brand_default';
+  }
+}
+
+function updateDynamicPwaManifest(brandName, logoSrc) {
+  try {
+    const manifestLink = document.querySelector('link[rel="manifest"]');
+    if (!manifestLink) return;
+    const isCustom = Boolean(logoSrc && logoSrc !== 'icon-192.png?v=2');
+    if (!isCustom && brandName === 'CentralEdu') return;
+
+    const absIcon = logoSrc.startsWith('data:')
+      ? logoSrc
+      : new URL(logoSrc || 'icon-512.png?v=2', window.location.href).href;
+
+    const manifestObj = {
+      id: 'centraledu-' + ((activeSchoolBrand && activeSchoolBrand.slug) || 'default'),
+      name: brandName + ' - Plataforma Educativa',
+      short_name: brandName.slice(0, 18),
+      description: 'Portal de aprendizaje en línea de ' + brandName,
+      start_url: window.location.href.split('#')[0],
+      scope: new URL('./', window.location.href).href,
+      display: 'standalone',
+      background_color: '#000000',
+      theme_color: (activeSchoolBrand && activeSchoolBrand.primaryColor) || '#000000',
+      orientation: 'any',
+      icons: [
+        { src: absIcon, sizes: '192x192', type: 'image/png', purpose: 'any' },
+        { src: absIcon, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
+      ]
+    };
+
+    if (dynamicManifestObjectUrl) {
+      URL.revokeObjectURL(dynamicManifestObjectUrl);
+    }
+    const blob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
+    dynamicManifestObjectUrl = URL.createObjectURL(blob);
+    manifestLink.href = dynamicManifestObjectUrl;
+  } catch (e) {}
+}
+
+function applySchoolBranding(school) {
+  const s = school || db.getActiveSchool();
+  activeSchoolBrand = s;
+
+  const brandName = (s && s.name ? s.name : 'CentralEdu').trim() || 'CentralEdu';
+  const customLogo = (s && s.logoUrl ? s.logoUrl : '').trim();
+  const logoSrc = customLogo || 'icon-192.png?v=2';
+  const splashLogoSrc = customLogo || 'icon-512.png?v=2';
+
+  // Guardar identidad en caché local para que el Splash Screen muestre el logo en 0ms al reabrir la app
+  try {
+    const brandCache = JSON.stringify({
+      id: s.id || 'default',
+      slug: s.slug || 'centraledu',
+      name: brandName,
+      logoUrl: customLogo,
+      primaryColor: (s && s.primaryColor) || ''
+    });
+    localStorage.setItem(getBrandingCacheKey(), brandCache);
+    localStorage.setItem('centraledu_last_brand', brandCache);
+  } catch (e) {}
+
+  document.title = brandName === 'CentralEdu'
+    ? 'CentralEdu LMS - Plataforma de Cursos Premium'
+    : `${brandName} - Plataforma Educativa`;
+
+  const appleTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+  if (appleTitle) appleTitle.setAttribute('content', brandName);
+
+  // Splash screen (si aún está visible)
+  const splashImg = document.querySelector('#app-splash-screen img.splash-logo');
+  if (splashImg) {
+    splashImg.src = splashLogoSrc;
+    splashImg.alt = brandName;
+    splashImg.style.borderRadius = customLogo ? '24px' : '';
+  }
+  const splashSub = document.querySelector('#app-splash-screen .splash-subtitle');
+  if (splashSub) splashSub.textContent = brandName;
+
+  // Navbar superior
+  const navImg = document.querySelector('#logo-btn img');
+  const navSpan = document.querySelector('#logo-btn span');
+  if (navImg) {
+    navImg.src = logoSrc;
+    navImg.alt = brandName;
+  }
+  if (navSpan) navSpan.textContent = brandName;
+
+  // Pantalla de login / registro
+  const authImg = document.querySelector('.auth-logo img');
+  const authSpan = document.querySelector('.auth-logo span');
+  if (authImg) {
+    authImg.src = logoSrc;
+    authImg.alt = brandName;
+  }
+  if (authSpan) authSpan.textContent = brandName;
+
+  // Pop-up de bienvenida
+  const welcomeImg = document.querySelector('#student-welcome-popup img');
+  const welcomeBadge = document.querySelector('#student-welcome-popup .welcome-popup-badge');
+  if (welcomeImg) {
+    welcomeImg.src = logoSrc;
+    welcomeImg.alt = brandName;
+  }
+  if (welcomeBadge) welcomeBadge.textContent = brandName.toUpperCase();
+
+  // Sello del reproductor de video (cubre el botón de ventana externa)
+  const popoutBlocker = document.getElementById('iframe-popout-blocker');
+  if (popoutBlocker) {
+    const safeBg = logoSrc.replace(/"/g, '\\"');
+    popoutBlocker.style.backgroundImage = `url("${safeBg}")`;
+  }
+
+  // Logo en vista de certificado HTML
+  const certLogoEl = document.querySelector('#view-certificate .cert-logo');
+  if (certLogoEl) {
+    certLogoEl.innerHTML = `<img src="${logoSrc}" alt="${escapeChatHtml(brandName)}" style="width:24px;height:24px;border-radius:6px;vertical-align:middle;margin-right:6px;object-fit:contain;"> ${escapeChatHtml(brandName)}`;
+  }
+
+  // Favicon y Apple Touch Icon
+  const favLink = document.querySelector('link[rel="icon"]');
+  const appleIcon = document.querySelector('link[rel="apple-touch-icon"]');
+  if (favLink) favLink.href = logoSrc;
+  if (appleIcon) appleIcon.href = logoSrc;
+
+  // Color personalizado opcional de la escuela
+  const rootStyle = document.documentElement.style;
+  if (s && s.primaryColor && /^#[0-9a-f]{6}$/i.test(s.primaryColor)) {
+    rootStyle.setProperty('--primary-color', s.primaryColor);
+    rootStyle.setProperty('--accent-color', s.primaryColor);
+  } else {
+    rootStyle.removeProperty('--primary-color');
+    rootStyle.removeProperty('--accent-color');
+  }
+
+  updateDynamicPwaManifest(brandName, logoSrc);
+}
+
+async function bootstrapSchoolBranding() {
+  try {
+    const params = new URLSearchParams(window.location.search || '');
+    const slugParam = (params.get('escuela') || params.get('school') || '').trim().toLowerCase();
+    const host = (window.location.hostname || '').trim().toLowerCase().replace(/^www\./, '');
+    const resolved = await db.resolveSchoolBranding({ domain: host, slug: slugParam });
+    if (resolved && resolved.id) {
+      db.setActiveSchoolContext(resolved);
+      applySchoolBranding(resolved);
+    }
+  } catch (e) {
+    console.warn('Aviso cargando branding escolar:', e);
+  }
+}
+
+async function syncUserSchoolContext(user) {
+  if (!user) return true;
+  try {
+    if (isSuperAdminUser(user)) {
+      const params = new URLSearchParams(window.location.search || '');
+      const slugParam = (params.get('escuela') || params.get('school') || '').trim().toLowerCase();
+      const savedSuperId = localStorage.getItem('centraledu_superadmin_school_id') || '';
+      const targetId = slugParam ? db.getActiveSchoolId() : (savedSuperId || db.getActiveSchoolId() || 'default');
+      const school = await db.getSchoolById(targetId) || await db.getSchoolById('default');
+      if (school) {
+        db.setActiveSchoolContext(school);
+        applySchoolBranding(school);
+      }
+      return true;
+    }
+
+    const userSchoolId = user.schoolId || user.school_id || 'default';
+    const school = await db.getSchoolById(userSchoolId);
+    if (school && school.isActive === false) {
+      await db.supabase.auth.signOut().catch(() => {});
+      currentUser = null;
+      localStorage.removeItem('edutrack_current_user');
+      setupLoggedOutUI();
+      showView('view-auth');
+      alert(`El acceso del portal de "${school.name}" está temporalmente suspendido. Comunícate con la dirección de tu escuela.`);
+      return false;
+    }
+    if (school) {
+      db.setActiveSchoolContext(school);
+      applySchoolBranding(school);
+    } else {
+      db.setActiveSchoolContext(userSchoolId);
+    }
+  } catch (e) {
+    console.warn('Error sincronizando contexto de escuela:', e);
+  }
+  return true;
+}
+
+function getSchoolPortalUrl(school) {
+  if (!school) return window.location.origin + window.location.pathname;
+  if (school.customDomain) {
+    return `https://${school.customDomain}`;
+  }
+  const base = window.location.origin + window.location.pathname;
+  if (school.id === 'default') return base;
+  return `${base}?escuela=${encodeURIComponent(school.slug || school.id)}`;
+}
+
+async function renderSuperAdminSchoolsBar() {
+  const container = document.getElementById('super-admin-schools-panel');
+  if (!container) return;
+
+  if (!isSuperAdminUser(currentUser)) {
+    container.style.display = 'none';
+    container.innerHTML = '';
+    return;
+  }
+
+  container.style.display = 'block';
+  try {
+    cachedAllSchools = await db.getSchools();
+  } catch {
+    cachedAllSchools = [db.getActiveSchool()];
+  }
+
+  const activeId = db.getActiveSchoolId();
+  let activeSchool = cachedAllSchools.find(s => s.id === activeId) || cachedAllSchools[0] || db.getActiveSchool();
+  db.setActiveSchoolContext(activeSchool);
+
+  const schemaWarning = !db._schoolsSchemaReady
+    ? `<div style="margin-top:10px;padding:9px 12px;border-radius:8px;background:rgba(245,158,11,0.14);border:1px solid rgba(245,158,11,0.35);color:#f59e0b;font-size:0.8rem;">
+         <i class="fas fa-exclamation-triangle"></i> <strong>Paso pendiente:</strong> Ejecuta <code>supabase_multischool_setup.sql</code> en el SQL Editor para activar el aislamiento Multi-Escuela y poder crear nuevas escuelas.
+       </div>`
+    : '';
+
+  const activeLogo = activeSchool.logoUrl || 'icon-192.png?v=2';
+  const portalUrl = getSchoolPortalUrl(activeSchool);
+  const statusPill = activeSchool.isActive === false
+    ? '<span class="badge" style="background:rgba(239,68,68,0.15);color:#ef4444;border:1px solid rgba(239,68,68,0.35);font-size:0.72rem;padding:2px 8px;">Suspendida</span>'
+    : '<span class="badge" style="background:rgba(16,185,129,0.15);color:#10b981;border:1px solid rgba(16,185,129,0.35);font-size:0.72rem;padding:2px 8px;">Activa</span>';
+
+  const optionsHtml = cachedAllSchools.map(s => {
+    const tag = s.customDomain ? ` (${s.customDomain})` : (s.id === 'default' ? ' (Principal)' : ` (?escuela=${s.slug})`);
+    return `<option value="${escapeChatHtml(s.id)}" ${s.id === activeSchool.id ? 'selected' : ''}>🏫 ${escapeChatHtml(s.name)}${escapeChatHtml(tag)}</option>`;
+  }).join('');
+
+  container.innerHTML = `
+    <div class="admin-storage-card" style="border: 1px solid rgba(59,130,246,0.35); background: linear-gradient(135deg, rgba(37,99,235,0.08), rgba(79,70,229,0.04));">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;">
+        <div style="display:flex;align-items:center;gap:12px;min-width:240px;">
+          <img src="${activeLogo}" alt="${escapeChatHtml(activeSchool.name)}" style="width:44px;height:44px;border-radius:11px;background:#09090b;padding:4px;border:1px solid var(--border-color);object-fit:contain;flex-shrink:0;">
+          <div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <strong style="font-size:1rem;color:var(--text-primary);">Gestión Multi-Escuela (${cachedAllSchools.length})</strong>
+              ${statusPill}
+            </div>
+            <div style="font-size:0.78rem;color:var(--text-secondary);margin-top:2px;">
+              <strong>${escapeChatHtml(activeSchool.planName || 'Plan Inicial')}</strong> · Tope: <strong>${activeSchool.maxStudents} alumnos</strong> · Video: <strong>${activeSchool.videoQuotaGB} GB</strong> · PDF: <strong>${+(activeSchool.pdfQuotaMB / 1024).toFixed(1)} GB</strong>
+            </div>
+          </div>
+        </div>
+
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <select id="super-admin-school-select" class="form-control" onchange="switchSuperAdminSchool(this.value)" style="width:auto;min-width:220px;padding:7px 12px;font-size:0.85rem;font-weight:600;">
+            ${optionsHtml}
+          </select>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="openSchoolEditorModal('${escapeChatHtml(activeSchool.id)}')" style="padding:7px 12px;" title="Editar logo, dominio y cuotas de esta escuela">
+            <i class="fas fa-edit"></i> Editar Escuela / Logo
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="copySchoolPortalUrl('${escapeChatHtml(activeSchool.id)}')" style="padding:7px 12px;" title="Copiar enlace de acceso para esta escuela">
+            <i class="fas fa-link"></i> Enlace
+          </button>
+          <button type="button" class="btn btn-primary btn-sm" onclick="openSchoolEditorModal(null)" style="padding:7px 14px;" title="Crear una nueva escuela 100% aislada">
+            <i class="fas fa-plus"></i> Nueva Escuela
+          </button>
+        </div>
+      </div>
+      <div style="margin-top:10px;font-size:0.76rem;color:var(--text-secondary);display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
+        <span><i class="fas fa-globe" style="color:var(--primary-color);"></i> Acceso: <a href="${portalUrl}" target="_blank" rel="noopener noreferrer" style="color:var(--primary-color);font-weight:600;">${escapeChatHtml(portalUrl)}</a></span>
+        <span><i class="fab fa-google-drive" style="color:#10b981;"></i> Carpeta Drive: <code>CentralEdu - Clases Escolares${activeSchool.driveFolderName ? ' / ' + escapeChatHtml(activeSchool.driveFolderName) : ''}</code></span>
+      </div>
+      ${schemaWarning}
+    </div>
+  `;
+}
+
+window.switchSuperAdminSchool = async function(schoolId) {
+  if (!isSuperAdminUser(currentUser)) return;
+  const found = cachedAllSchools.find(s => s.id === schoolId) || await db.getSchoolById(schoolId);
+  if (!found) return;
+  localStorage.setItem('centraledu_superadmin_school_id', found.id);
+  db.setActiveSchoolContext(found);
+  applySchoolBranding(found);
+  await loadAdminPanel();
+};
+
+window.copySchoolPortalUrl = async function(schoolId) {
+  const s = cachedAllSchools.find(x => x.id === schoolId) || db.getActiveSchool();
+  const url = getSchoolPortalUrl(s);
+  try {
+    await navigator.clipboard.writeText(url);
+    alert(`✅ Enlace de "${s.name}" copiado:\n${url}`);
+  } catch {
+    alert(`Enlace de "${s.name}":\n${url}`);
+  }
+};
+
+window.autoFillSchoolSlugFromName = function(nameVal) {
+  const idInput = document.getElementById('school-input-id');
+  const slugInput = document.getElementById('school-input-slug');
+  if (!slugInput || (idInput && idInput.value)) return;
+  slugInput.value = String(nameVal || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 48);
+};
+
+window.applySchoolPlanPreset = function(planName) {
+  const presets = {
+    'Plan Inicial':       { maxStudents: 50,  videoGB: 150, pdfGB: 10, studentMB: 100, maxVideoMB: 1024 },
+    'Plan Estándar':      { maxStudents: 100, videoGB: 250, pdfGB: 20, studentMB: 100, maxVideoMB: 1024 },
+    'Plan Avanzado':      { maxStudents: 150, videoGB: 350, pdfGB: 30, studentMB: 100, maxVideoMB: 1024 },
+    'Plan Institucional': { maxStudents: 200, videoGB: 500, pdfGB: 40, studentMB: 100, maxVideoMB: 1024 }
+  };
+  const p = presets[planName];
+  if (!p) return;
+  const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+  setVal('school-input-max-students', p.maxStudents);
+  setVal('school-input-video-gb', p.videoGB);
+  setVal('school-input-pdf-gb', p.pdfGB);
+  setVal('school-input-student-mb', p.studentMB);
+  setVal('school-input-max-video-mb', p.maxVideoMB);
+};
+
+window.handleSchoolLogoFileSelect = function(evt) {
+  const file = evt && evt.target && evt.target.files ? evt.target.files[0] : null;
+  if (!file) return;
+  if (!file.type.startsWith('image/')) {
+    alert('Por favor selecciona una imagen válida (PNG, JPG o WEBP).');
+    return;
+  }
+
+  const reader = new FileReader();
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const size = 256;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, size, size);
+        const scale = Math.min(size / img.width, size / img.height);
+        const dw = Math.round(img.width * scale);
+        const dh = Math.round(img.height * scale);
+        const dx = Math.round((size - dw) / 2);
+        const dy = Math.round((size - dh) / 2);
+        ctx.drawImage(img, dx, dy, dw, dh);
+        const dataUrl = canvas.toDataURL('image/png', 0.92);
+        const hiddenLogo = document.getElementById('school-input-logo-url');
+        const previewImg = document.getElementById('school-logo-preview');
+        if (hiddenLogo) hiddenLogo.value = dataUrl;
+        if (previewImg) previewImg.src = dataUrl;
+      } catch (e) {
+        alert('No se pudo procesar la imagen del logo.');
+      }
+    };
+    img.src = reader.result;
+  };
+  reader.readAsDataURL(file);
+};
+
+window.clearSchoolLogoSelection = function() {
+  const hiddenLogo = document.getElementById('school-input-logo-url');
+  const previewImg = document.getElementById('school-logo-preview');
+  const fileInput = document.getElementById('school-input-logo-file');
+  if (hiddenLogo) hiddenLogo.value = '';
+  if (previewImg) previewImg.src = 'icon-192.png?v=2';
+  if (fileInput) fileInput.value = '';
+};
+
+window.openSchoolEditorModal = function(schoolId) {
+  if (!isSuperAdminUser(currentUser)) return;
+  const modal = document.getElementById('modal-school-editor');
+  if (!modal) return;
+
+  const titleEl = document.getElementById('modal-school-editor-title');
+  const delBtn = document.getElementById('btn-delete-school-modal');
+  const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+
+  const existing = schoolId ? cachedAllSchools.find(s => s.id === schoolId) : null;
+  if (existing) {
+    if (titleEl) titleEl.innerHTML = `<i class="fas fa-school" style="color: var(--primary-color);"></i> Editar Escuela: ${escapeChatHtml(existing.name)}`;
+    setVal('school-input-id', existing.id);
+    setVal('school-input-name', existing.name || '');
+    setVal('school-input-slug', existing.slug || '');
+    setVal('school-input-domain', existing.customDomain || '');
+    setVal('school-input-drive-folder', existing.driveFolderName || '');
+    setVal('school-input-logo-url', existing.logoUrl || '');
+    const previewImg = document.getElementById('school-logo-preview');
+    if (previewImg) previewImg.src = existing.logoUrl || 'icon-192.png?v=2';
+    const useColorCb = document.getElementById('school-input-use-color');
+    const colorEl = document.getElementById('school-input-color');
+    if (useColorCb) useColorCb.checked = Boolean(existing.primaryColor);
+    if (colorEl) colorEl.value = existing.primaryColor || '#2563eb';
+    setVal('school-input-plan', existing.planName || 'Plan Inicial');
+    setVal('school-input-max-students', existing.maxStudents || 50);
+    setVal('school-input-video-gb', existing.videoQuotaGB || 150);
+    setVal('school-input-pdf-gb', +(existing.pdfQuotaMB / 1024).toFixed(2) || 10);
+    setVal('school-input-student-mb', existing.studentQuotaMB || 100);
+    setVal('school-input-max-video-mb', existing.maxVideoFileMB || 1024);
+    const activeCb = document.getElementById('school-input-active');
+    if (activeCb) activeCb.checked = existing.isActive !== false;
+    const slugEl = document.getElementById('school-input-slug');
+    if (slugEl) slugEl.readOnly = existing.id === 'default';
+    if (delBtn) delBtn.style.display = existing.id === 'default' ? 'none' : 'inline-flex';
+  } else {
+    if (titleEl) titleEl.innerHTML = '<i class="fas fa-school" style="color: var(--primary-color);"></i> Crear Nueva Escuela (100% Aislada)';
+    setVal('school-input-id', '');
+    setVal('school-input-name', '');
+    setVal('school-input-slug', '');
+    setVal('school-input-domain', '');
+    setVal('school-input-drive-folder', '');
+    window.clearSchoolLogoSelection();
+    const useColorCb = document.getElementById('school-input-use-color');
+    const colorEl = document.getElementById('school-input-color');
+    if (useColorCb) useColorCb.checked = false;
+    if (colorEl) colorEl.value = '#2563eb';
+    setVal('school-input-plan', 'Plan Inicial');
+    window.applySchoolPlanPreset('Plan Inicial');
+    const activeCb = document.getElementById('school-input-active');
+    if (activeCb) activeCb.checked = true;
+    const slugEl = document.getElementById('school-input-slug');
+    if (slugEl) slugEl.readOnly = false;
+    if (delBtn) delBtn.style.display = 'none';
+  }
+
+  modal.classList.add('active');
+};
+
+window.closeSchoolEditorModal = function() {
+  const modal = document.getElementById('modal-school-editor');
+  if (modal) modal.classList.remove('active');
+};
+
+window.saveSchoolEditorHandler = async function(evt) {
+  if (evt) evt.preventDefault();
+  if (!isSuperAdminUser(currentUser)) return;
+
+  const btn = document.getElementById('btn-save-school-modal');
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Guardando...';
+  }
+
+  try {
+    const id = (document.getElementById('school-input-id')?.value || '').trim();
+    const name = (document.getElementById('school-input-name')?.value || '').trim();
+    const slug = (document.getElementById('school-input-slug')?.value || '').trim();
+    const customDomain = (document.getElementById('school-input-domain')?.value || '').trim();
+    const driveFolderName = (document.getElementById('school-input-drive-folder')?.value || '').trim();
+    const logoUrl = (document.getElementById('school-input-logo-url')?.value || '').trim();
+    const useColor = Boolean(document.getElementById('school-input-use-color')?.checked);
+    const primaryColor = useColor ? (document.getElementById('school-input-color')?.value || '') : '';
+    const planName = (document.getElementById('school-input-plan')?.value || 'Plan Inicial').trim();
+    const maxStudents = Number(document.getElementById('school-input-max-students')?.value) || 50;
+    const videoQuotaGB = Number(document.getElementById('school-input-video-gb')?.value) || 150;
+    const pdfGB = Number(document.getElementById('school-input-pdf-gb')?.value) || 10;
+    const studentQuotaMB = Number(document.getElementById('school-input-student-mb')?.value) || 100;
+    const maxVideoFileMB = Number(document.getElementById('school-input-max-video-mb')?.value) || 1024;
+    const isActive = Boolean(document.getElementById('school-input-active')?.checked);
+
+    const saved = await db.saveSchool({
+      id: id || undefined,
+      name,
+      slug,
+      customDomain,
+      driveFolderName,
+      logoUrl,
+      primaryColor,
+      planName,
+      maxStudents,
+      videoQuotaGB,
+      pdfQuotaMB: Math.round(pdfGB * 1024),
+      studentQuotaMB,
+      maxVideoFileMB,
+      isActive
+    });
+
+    window.closeSchoolEditorModal();
+    localStorage.setItem('centraledu_superadmin_school_id', saved.id);
+    db.setActiveSchoolContext(saved);
+    applySchoolBranding(saved);
+    alert(`✅ Escuela "${saved.name}" guardada correctamente.\n\nEnlace directo:\n${getSchoolPortalUrl(saved)}`);
+    await loadAdminPanel();
+  } catch (err) {
+    alert('Error al guardar escuela: ' + (err.message || err));
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fas fa-save"></i> Guardar Escuela';
+    }
+  }
+};
+
+window.deleteSchoolFromModal = async function() {
+  if (!isSuperAdminUser(currentUser)) return;
+  const id = (document.getElementById('school-input-id')?.value || '').trim();
+  const name = (document.getElementById('school-input-name')?.value || 'esta escuela').trim();
+  if (!id || id === 'default') return;
+  if (!confirm(`¿Seguro que deseas eliminar el registro de la escuela "${name}"?`)) return;
+
+  try {
+    await db.deleteSchool(id);
+    window.closeSchoolEditorModal();
+    localStorage.setItem('centraledu_superadmin_school_id', 'default');
+    const defSchool = await db.getSchoolById('default');
+    db.setActiveSchoolContext(defSchool);
+    applySchoolBranding(defSchool);
+    alert(`Escuela "${name}" eliminada.`);
+    await loadAdminPanel();
+  } catch (err) {
+    alert('No se pudo eliminar la escuela: ' + (err.message || err));
+  }
+};
 
 
 

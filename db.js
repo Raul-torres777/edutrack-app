@@ -51,8 +51,41 @@ function mapUser(user) {
     registeredAt: user.registered_at,
     birthDate: user.birth_date || '',
     matricula: user.matricula || '',
+    schoolId: user.school_id || 'default',
     isBlocked: Boolean(user.is_blocked)
   };
+}
+
+function mapSchool(row) {
+  if (!row) return null;
+  return {
+    id: row.id || 'default',
+    slug: row.slug || 'centraledu',
+    name: row.name || 'CentralEdu',
+    customDomain: (row.custom_domain || '').trim(),
+    logoUrl: (row.logo_url || '').trim(),
+    primaryColor: (row.primary_color || '').trim(),
+    driveFolderName: (row.drive_folder_name || '').trim(),
+    planName: row.plan_name || 'Plan Inicial',
+    maxStudents: Number(row.max_students) || 50,
+    videoQuotaGB: Number(row.video_quota_gb) || 150,
+    pdfQuotaMB: Number(row.pdf_quota_mb) || 10240,
+    studentQuotaMB: Number(row.student_quota_mb) || 100,
+    maxPdfFileMB: Number(row.max_pdf_file_mb) || 10,
+    maxVideoFileMB: Number(row.max_video_file_mb) || 1024,
+    isActive: row.is_active !== false,
+    createdAt: row.created_at || null
+  };
+}
+
+function slugifySchoolName(str) {
+  return String(str || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 48) || ('escuela-' + Date.now().toString().slice(-4));
 }
 
 function formatDDMMYYFromDate(dateObj) {
@@ -131,14 +164,246 @@ initDB();
 export const db = {
   // Exponer el cliente para uso de app.js (ej. AuthStateListener)
   supabase,
-  
+
+  // ==================== CONTEXTO MULTI-ESCUELA Y MARCA BLANCA ====================
+  _activeSchoolId: 'default',
+  _activeSchool: null,
+  _schoolsSchemaReady: true,
+
+  _isMissingSchoolSchemaError(err) {
+    if (!err) return false;
+    const msg = String(err.message || err.details || err.hint || '').toLowerCase();
+    return (
+      msg.includes('school_id') ||
+      (msg.includes('schools') && (msg.includes('does not exist') || msg.includes('could not find') || msg.includes('schema cache'))) ||
+      msg.includes('resolve_school_branding')
+    );
+  },
+
+  _defaultSchoolObject() {
+    return {
+      id: 'default',
+      slug: 'centraledu',
+      name: 'CentralEdu',
+      customDomain: '',
+      logoUrl: '',
+      primaryColor: '',
+      driveFolderName: '',
+      planName: 'Plan Inicial',
+      maxStudents: 50,
+      videoQuotaGB: 150,
+      pdfQuotaMB: 10240,
+      studentQuotaMB: 100,
+      maxPdfFileMB: 10,
+      maxVideoFileMB: 1024,
+      isActive: true
+    };
+  },
+
+  getActiveSchoolId() {
+    return this._activeSchoolId || 'default';
+  },
+
+  getActiveSchool() {
+    return this._activeSchool || this._defaultSchoolObject();
+  },
+
+  getActiveDriveFolderName() {
+    const s = this.getActiveSchool();
+    if (!s || s.id === 'default') return (s && s.driveFolderName) || '';
+    return (s.driveFolderName || s.name || s.slug || s.id).trim();
+  },
+
+  setActiveSchoolContext(schoolOrId) {
+    if (!schoolOrId) {
+      this._activeSchoolId = 'default';
+      this._activeSchool = this._defaultSchoolObject();
+    } else if (typeof schoolOrId === 'string') {
+      this._activeSchoolId = schoolOrId.trim() || 'default';
+      if (!this._activeSchool || this._activeSchool.id !== this._activeSchoolId) {
+        this._activeSchool = { ...this._defaultSchoolObject(), id: this._activeSchoolId };
+      }
+    } else {
+      const mapped = schoolOrId.customDomain !== undefined ? schoolOrId : mapSchool(schoolOrId);
+      this._activeSchoolId = mapped.id || 'default';
+      this._activeSchool = mapped;
+    }
+    this._cachedDriveUsage = null;
+    this._cachedDriveUsageTs = 0;
+    return this._activeSchool;
+  },
+
+  async resolveSchoolBranding({ domain = '', slug = '' } = {}) {
+    try {
+      const cleanDomain = String(domain || '').trim().toLowerCase().replace(/^www\./, '');
+      const cleanSlug = String(slug || '').trim().toLowerCase();
+      const { data, error } = await supabase.rpc('resolve_school_branding', {
+        p_domain: cleanDomain,
+        p_slug: cleanSlug
+      });
+      if (error) {
+        if (this._isMissingSchoolSchemaError(error)) {
+          this._schoolsSchemaReady = false;
+        }
+        return this._defaultSchoolObject();
+      }
+      const row = Array.isArray(data) ? data[0] : data;
+      if (row && row.id) {
+        this._schoolsSchemaReady = true;
+        return mapSchool(row);
+      }
+    } catch (e) {}
+    return this._defaultSchoolObject();
+  },
+
+  async getSchools() {
+    try {
+      const { data, error } = await supabase
+        .from('schools')
+        .select('*')
+        .order('created_at', { ascending: true });
+      if (error) {
+        if (this._isMissingSchoolSchemaError(error)) {
+          this._schoolsSchemaReady = false;
+          return [this._defaultSchoolObject()];
+        }
+        throw error;
+      }
+      this._schoolsSchemaReady = true;
+      const list = (data || []).map(mapSchool);
+      return list.length > 0 ? list : [this._defaultSchoolObject()];
+    } catch (e) {
+      console.warn('Error obteniendo escuelas:', e);
+      return [this._defaultSchoolObject()];
+    }
+  },
+
+  async getSchoolById(schoolId) {
+    const targetId = String(schoolId || 'default').trim() || 'default';
+    try {
+      const { data, error } = await supabase
+        .from('schools')
+        .select('*')
+        .eq('id', targetId)
+        .maybeSingle();
+      if (error) {
+        if (this._isMissingSchoolSchemaError(error)) {
+          this._schoolsSchemaReady = false;
+        }
+        return targetId === 'default' ? this._defaultSchoolObject() : null;
+      }
+      if (data) return mapSchool(data);
+    } catch (e) {}
+    return targetId === 'default' ? this._defaultSchoolObject() : null;
+  },
+
+  async saveSchool(schoolData) {
+    const cleanName = String(schoolData.name || '').trim();
+    if (!cleanName) throw new Error('El nombre de la escuela es obligatorio.');
+
+    const isDefault = schoolData.id === 'default';
+    const cleanSlug = isDefault
+      ? 'centraledu'
+      : slugifySchoolName(schoolData.slug || cleanName);
+    const id = schoolData.id || ('school-' + cleanSlug + '-' + Date.now().toString().slice(-4));
+    const cleanDomain = String(schoolData.customDomain || schoolData.custom_domain || '')
+      .trim()
+      .toLowerCase()
+      .replace(/^https?:\/\//, '')
+      .replace(/\/.*$/, '')
+      .replace(/^www\./, '');
+    const defaultDriveFolder = isDefault ? '' : cleanName.replace(/[\\/:*?"<>|]+/g, ' ').trim();
+
+    const record = {
+      id,
+      slug: cleanSlug,
+      name: cleanName,
+      custom_domain: cleanDomain,
+      logo_url: String(schoolData.logoUrl !== undefined ? schoolData.logoUrl : (schoolData.logo_url || '')).trim(),
+      primary_color: String(schoolData.primaryColor !== undefined ? schoolData.primaryColor : (schoolData.primary_color || '')).trim(),
+      drive_folder_name: isDefault
+        ? String(schoolData.driveFolderName || '').trim()
+        : (String(schoolData.driveFolderName || schoolData.drive_folder_name || '').trim() || defaultDriveFolder),
+      plan_name: String(schoolData.planName || schoolData.plan_name || 'Plan Inicial').trim(),
+      max_students: Math.max(5, Number(schoolData.maxStudents || schoolData.max_students) || 50),
+      video_quota_gb: Math.max(1, Number(schoolData.videoQuotaGB || schoolData.video_quota_gb) || 150),
+      pdf_quota_mb: Math.max(100, Number(schoolData.pdfQuotaMB || schoolData.pdf_quota_mb) || 10240),
+      student_quota_mb: Math.max(5, Number(schoolData.studentQuotaMB || schoolData.student_quota_mb) || 100),
+      max_pdf_file_mb: Math.max(1, Number(schoolData.maxPdfFileMB || schoolData.max_pdf_file_mb) || 10),
+      max_video_file_mb: Math.max(50, Number(schoolData.maxVideoFileMB || schoolData.max_video_file_mb) || 1024),
+      is_active: schoolData.isActive !== false
+    };
+
+    const { data, error } = await supabase
+      .from('schools')
+      .upsert(record)
+      .select('*')
+      .maybeSingle();
+
+    if (error) {
+      if (this._isMissingSchoolSchemaError(error)) {
+        throw new Error('Primero debes ejecutar el script supabase_multischool_setup.sql en el SQL Editor para activar el modo Multi-Escuela.');
+      }
+      throw new Error(error.message || 'No se pudo guardar la escuela.');
+    }
+
+    const saved = mapSchool(data || record);
+    if (this._activeSchoolId === saved.id) {
+      this.setActiveSchoolContext(saved);
+    }
+    return saved;
+  },
+
+  async deleteSchool(schoolId) {
+    if (!schoolId || schoolId === 'default') {
+      throw new Error('No se puede eliminar la escuela principal base.');
+    }
+    const { error } = await supabase.from('schools').delete().eq('id', schoolId);
+    if (error) throw error;
+    if (this._activeSchoolId === schoolId) {
+      this.setActiveSchoolContext('default');
+    }
+    return true;
+  },
+
+  async _selectTenantRows(table, builderFn) {
+    const sid = this.getActiveSchoolId();
+    if (this._schoolsSchemaReady) {
+      const q = builderFn(supabase.from(table).select('*').eq('school_id', sid));
+      const { data, error } = await q;
+      if (!error) return { data: data || [], error: null };
+      if (!this._isMissingSchoolSchemaError(error)) return { data: null, error };
+      this._schoolsSchemaReady = false;
+    }
+    const fallbackQ = builderFn(supabase.from(table).select('*'));
+    const { data, error } = await fallbackQ;
+    return { data: data || [], error };
+  },
+
+  async _writeTenantRecord(table, method, record) {
+    const payload = this._schoolsSchemaReady
+      ? { ...record, school_id: record.school_id || this.getActiveSchoolId() }
+      : { ...record };
+    const exec = (rec) => method === 'upsert'
+      ? supabase.from(table).upsert(rec)
+      : supabase.from(table).insert([rec]);
+
+    const res = await exec(payload);
+    if (res.error && this._isMissingSchoolSchemaError(res.error)) {
+      this._schoolsSchemaReady = false;
+      const clean = { ...payload };
+      delete clean.school_id;
+      return await exec(clean);
+    }
+    return res;
+  },
+
   // --- AUTENTICACIÓN Y USUARIOS ---
 
   async getUsers() {
-    const { data, error } = await supabase
-      .from('users')
-      .select('*')
-      .order('registered_at', { ascending: false });
+    const { data, error } = await this._selectTenantRows('users', q =>
+      q.order('registered_at', { ascending: false })
+    );
     if (error) throw error;
     return (data || []).map(mapUser);
   },
@@ -295,18 +560,19 @@ export const db = {
       birth_date: birthDate || null,
       matricula: generatedMatricula,
       assigned_courses: [],
+      school_id: userData.schoolId || this.getActiveSchoolId(),
       registered_at: new Date().toISOString()
     };
 
     if (hasMatriculaCol) {
-      const { error: insertError } = await supabase.from('users').insert([newUser]);
+      const { error: insertError } = await this._writeTenantRecord('users', 'insert', newUser);
       if (insertError) {
         const msg = String(insertError.message || '').toLowerCase();
         if (msg.includes('matricula') || msg.includes('birth_date')) {
           const fallbackUser = { ...newUser };
           delete fallbackUser.matricula;
           delete fallbackUser.birth_date;
-          const { error: fallbackErr } = await supabase.from('users').insert([fallbackUser]);
+          const { error: fallbackErr } = await this._writeTenantRecord('users', 'insert', fallbackUser);
           if (fallbackErr) throw fallbackErr;
         } else {
           throw insertError;
@@ -316,7 +582,7 @@ export const db = {
       const fallbackUser = { ...newUser };
       delete fallbackUser.matricula;
       delete fallbackUser.birth_date;
-      const { error: fallbackErr } = await supabase.from('users').insert([fallbackUser]);
+      const { error: fallbackErr } = await this._writeTenantRecord('users', 'insert', fallbackUser);
       if (fallbackErr) throw fallbackErr;
     }
 
@@ -424,18 +690,19 @@ export const db = {
       birth_date: birthDate || null,
       matricula: generatedMatricula,
       assigned_courses: assignedCourses,
+      school_id: userData.schoolId || this.getActiveSchoolId(),
       is_blocked: false,
       registered_at: new Date().toISOString()
     };
 
-    const { error: insertError } = await supabase.from('users').insert([newUser]);
+    const { error: insertError } = await this._writeTenantRecord('users', 'insert', newUser);
     if (insertError) {
       const msg = String(insertError.message || '').toLowerCase();
       if (msg.includes('matricula') || msg.includes('birth_date')) {
         const fallbackUser = { ...newUser };
         delete fallbackUser.matricula;
         delete fallbackUser.birth_date;
-        const { error: fallbackErr } = await supabase.from('users').insert([fallbackUser]);
+        const { error: fallbackErr } = await this._writeTenantRecord('users', 'insert', fallbackUser);
         if (fallbackErr) throw fallbackErr;
       } else if (msg.includes('row-level security')) {
         throw new Error('Falta ejecutar la política users_insert_admin_coord en el SQL Editor para permitir altas desde el panel.');
@@ -448,11 +715,9 @@ export const db = {
   },
 
   async getStudents() {
-    const { data, error } = await supabase
-      .from('users')
-      .select('*')
-      .eq('role', 'student')
-      .order('registered_at', { ascending: false });
+    const { data, error } = await this._selectTenantRows('users', q =>
+      q.eq('role', 'student').order('registered_at', { ascending: false })
+    );
     if (error) throw error;
     return (data || []).map(mapUser);
   },
@@ -695,10 +960,9 @@ export const db = {
   // --- CURSOS ---
   
   async getCourses() {
-    const { data, error } = await supabase
-      .from('courses')
-      .select('*')
-      .order('created_at', { ascending: true });
+    const { data, error } = await this._selectTenantRows('courses', q =>
+      q.order('created_at', { ascending: true })
+    );
     if (error) throw error;
     return data || [];
   },
@@ -727,7 +991,7 @@ export const db = {
       quiz: courseData.quiz || []
     };
 
-    const { error } = await supabase.from('courses').insert([payload]);
+    const { error } = await this._writeTenantRecord('courses', 'insert', payload);
     if (error) {
       console.error('Error creando curso en Supabase:', error);
     }
@@ -922,15 +1186,13 @@ export const db = {
         .eq('course_id', courseId);
       if (updateError) throw updateError;
     } else {
-      const { error: insertError } = await supabase
-        .from('progress')
-        .insert([{
-          user_id: userId,
-          course_id: courseId,
-          completed_lessons: completedLessons,
-          completed: false,
-          updated_at: new Date().toISOString()
-        }]);
+      const { error: insertError } = await this._writeTenantRecord('progress', 'insert', {
+        user_id: userId,
+        course_id: courseId,
+        completed_lessons: completedLessons,
+        completed: false,
+        updated_at: new Date().toISOString()
+      });
       if (insertError) throw insertError;
     }
 
@@ -1252,9 +1514,7 @@ export const db = {
     localStorage.setItem(feedbackKey, JSON.stringify(localFeedbacks));
 
     try {
-      const { data, error } = await supabase
-        .from('lesson_feedbacks')
-        .insert([newFeedback]);
+      const { data, error } = await this._writeTenantRecord('lesson_feedbacks', 'insert', newFeedback);
       if (error) {
         console.warn('Guardado en caché local de feedback (tabla Supabase opcional):', error.message);
       }
@@ -1290,10 +1550,9 @@ export const db = {
 
   async getAllLessonFeedbacks() {
     try {
-      const { data, error } = await supabase
-        .from('lesson_feedbacks')
-        .select('*')
-        .order('created_at', { ascending: false });
+      const { data, error } = await this._selectTenantRows('lesson_feedbacks', q =>
+        q.order('created_at', { ascending: false })
+      );
       if (!error && Array.isArray(data)) {
         return data;
       }
@@ -1398,9 +1657,7 @@ export const db = {
         .eq('course_id', courseId);
       if (updateError) throw updateError;
     } else {
-      const { error: insertError } = await supabase
-        .from('quiz_results')
-        .insert([newResult]);
+      const { error: insertError } = await this._writeTenantRecord('quiz_results', 'insert', newResult);
       if (insertError) throw insertError;
     }
 
@@ -1414,9 +1671,7 @@ export const db = {
   // --- CERTIFICADOS ---
 
   async getCertificates() {
-    const { data, error } = await supabase
-      .from('certificates')
-      .select('*');
+    const { data, error } = await this._selectTenantRows('certificates', q => q);
     if (error) throw error;
     
     return (data || []).map(c => ({
@@ -1453,11 +1708,13 @@ export const db = {
 
   async getAllProgressSummary() {
     try {
-      const { data, error } = await supabase
-        .from('progress')
-        .select('user_id, course_id, completed_lessons');
+      const { data, error } = await this._selectTenantRows('progress', q => q);
       if (error) throw error;
-      return data || [];
+      return (data || []).map(p => ({
+        user_id: p.user_id,
+        course_id: p.course_id,
+        completed_lessons: p.completed_lessons
+      }));
     } catch (e) {
       console.warn('Error cargando resumen de progreso:', e);
       return [];
@@ -1511,9 +1768,7 @@ export const db = {
       verification_code: 'EDUT-' + Math.floor(100000 + Math.random() * 900000)
     };
 
-    const { error: insertError } = await supabase
-      .from('certificates')
-      .insert([newCertificate]);
+    const { error: insertError } = await this._writeTenantRecord('certificates', 'insert', newCertificate);
     if (insertError) throw insertError;
 
     // Actualizar progreso a completado
@@ -1532,15 +1787,13 @@ export const db = {
           .eq('user_id', userId)
           .eq('course_id', courseId);
       } else {
-        await supabase
-          .from('progress')
-          .insert([{
-            user_id: userId,
-            course_id: courseId,
-            completed_lessons: [],
-            completed: true,
-            updated_at: new Date().toISOString()
-          }]);
+        await this._writeTenantRecord('progress', 'insert', {
+          user_id: userId,
+          course_id: courseId,
+          completed_lessons: [],
+          completed: true,
+          updated_at: new Date().toISOString()
+        });
       }
     }
 
@@ -1605,13 +1858,13 @@ export const db = {
   // --- CLASES EN VIVO / CALENDARIO (ZOOM) ---
 
   async getLiveSessions() {
+    const cacheKey = `edutrack_live_sessions_cache_${this.getActiveSchoolId()}`;
     try {
-      const { data, error } = await supabase
-        .from('live_sessions')
-        .select('*')
-        .order('start_time', { ascending: true });
+      const { data, error } = await this._selectTenantRows('live_sessions', q =>
+        q.order('start_time', { ascending: true })
+      );
       if (!error && Array.isArray(data)) {
-        localStorage.setItem('edutrack_live_sessions_cache', JSON.stringify(data));
+        localStorage.setItem(cacheKey, JSON.stringify(data));
         return data;
       }
     } catch (e) {
@@ -1620,7 +1873,7 @@ export const db = {
 
     // Fallback con localStorage
     try {
-      const local = localStorage.getItem('edutrack_live_sessions_cache');
+      const local = localStorage.getItem(cacheKey);
       if (local !== null) {
         const parsed = JSON.parse(local);
         if (Array.isArray(parsed)) return parsed;
@@ -1631,6 +1884,7 @@ export const db = {
   },
 
   async saveLiveSession(session) {
+    const cacheKey = `edutrack_live_sessions_cache_${this.getActiveSchoolId()}`;
     const record = {
       id: session.id || ('live-' + Date.now()),
       title: session.title.trim(),
@@ -1648,21 +1902,21 @@ export const db = {
 
     // 1. Guardar en caché local
     try {
-      const local = localStorage.getItem('edutrack_live_sessions_cache');
+      const local = localStorage.getItem(cacheKey);
       let list = local ? JSON.parse(local) : [];
       const idx = list.findIndex(s => s.id === record.id);
       if (idx >= 0) list[idx] = record;
       else list.push(record);
       // Ordenar por fecha de inicio
       list.sort((a, b) => new Date(a.start_time) - new Date(b.start_time));
-      localStorage.setItem('edutrack_live_sessions_cache', JSON.stringify(list));
+      localStorage.setItem(cacheKey, JSON.stringify(list));
     } catch (e) {
       console.warn('Error al persistir sesión en localStorage:', e);
     }
 
     // 2. Intentar guardar en Supabase
     try {
-      const { error } = await supabase.from('live_sessions').upsert(record);
+      const { error } = await this._writeTenantRecord('live_sessions', 'upsert', record);
       if (error) {
         console.warn('Aviso Supabase live_sessions:', error.message);
       }
@@ -1674,12 +1928,13 @@ export const db = {
   },
 
   async deleteLiveSession(id) {
+    const cacheKey = `edutrack_live_sessions_cache_${this.getActiveSchoolId()}`;
     // 1. Local
     try {
-      const local = localStorage.getItem('edutrack_live_sessions_cache');
+      const local = localStorage.getItem(cacheKey);
       if (local) {
         const list = JSON.parse(local).filter(s => s.id !== id);
-        localStorage.setItem('edutrack_live_sessions_cache', JSON.stringify(list));
+        localStorage.setItem(cacheKey, JSON.stringify(list));
       }
     } catch (e) {}
 
@@ -1693,15 +1948,14 @@ export const db = {
 
   // ==================== TABLÓN DE ANUNCIOS Y NOTICIAS ====================
   async getAnnouncements() {
+    const cacheKey = `edutrack_announcements_cache_${this.getActiveSchoolId()}`;
     try {
-      const { data, error } = await supabase
-        .from('announcements')
-        .select('*')
-        .order('is_pinned', { ascending: false })
-        .order('created_at', { ascending: false });
+      const { data, error } = await this._selectTenantRows('announcements', q =>
+        q.order('is_pinned', { ascending: false }).order('created_at', { ascending: false })
+      );
 
       if (!error && data && Array.isArray(data)) {
-        localStorage.setItem('edutrack_announcements_cache', JSON.stringify(data));
+        localStorage.setItem(cacheKey, JSON.stringify(data));
         return data;
       }
     } catch (e) {
@@ -1709,7 +1963,7 @@ export const db = {
     }
 
     try {
-      const local = localStorage.getItem('edutrack_announcements_cache');
+      const local = localStorage.getItem(cacheKey);
       if (local) {
         const parsed = JSON.parse(local);
         if (Array.isArray(parsed)) return parsed;
@@ -1720,6 +1974,7 @@ export const db = {
   },
 
   async saveAnnouncement(announcement) {
+    const cacheKey = `edutrack_announcements_cache_${this.getActiveSchoolId()}`;
     const record = {
       id: announcement.id || ('ann-' + Date.now()),
       title: (announcement.title || '').trim(),
@@ -1736,28 +1991,28 @@ export const db = {
 
     // 1. Guardar en local
     try {
-      const local = localStorage.getItem('edutrack_announcements_cache');
+      const local = localStorage.getItem(cacheKey);
       let list = local ? JSON.parse(local) : [];
       const idx = list.findIndex(a => a.id === record.id);
       if (idx >= 0) list[idx] = record;
       else list.unshift(record);
       // Ordenar por fijados y luego por fecha
       list.sort((a, b) => (b.is_pinned ? 1 : 0) - (a.is_pinned ? 1 : 0) || new Date(b.created_at) - new Date(a.created_at));
-      localStorage.setItem('edutrack_announcements_cache', JSON.stringify(list));
+      localStorage.setItem(cacheKey, JSON.stringify(list));
     } catch (e) {
       console.warn('Error al guardar anuncio en localStorage:', e);
     }
 
     // 2. Guardar en Supabase
     try {
-      const { error } = await supabase.from('announcements').upsert(record);
+      const { error } = await this._writeTenantRecord('announcements', 'upsert', record);
       if (error) {
         const msg = String(error.message || '').toLowerCase();
         if (msg.includes('course_id') || msg.includes('course_title')) {
           const fallbackRec = { ...record };
           delete fallbackRec.course_id;
           delete fallbackRec.course_title;
-          await supabase.from('announcements').upsert(fallbackRec);
+          await this._writeTenantRecord('announcements', 'upsert', fallbackRec);
         } else {
           console.warn('Aviso Supabase announcements:', error.message);
         }
@@ -1770,12 +2025,13 @@ export const db = {
   },
 
   async deleteAnnouncement(id) {
+    const cacheKey = `edutrack_announcements_cache_${this.getActiveSchoolId()}`;
     // 1. Local
     try {
-      const local = localStorage.getItem('edutrack_announcements_cache');
+      const local = localStorage.getItem(cacheKey);
       if (local) {
         const list = JSON.parse(local).filter(a => a.id !== id);
-        localStorage.setItem('edutrack_announcements_cache', JSON.stringify(list));
+        localStorage.setItem(cacheKey, JSON.stringify(list));
       }
     } catch (e) {}
 
@@ -1815,10 +2071,25 @@ export const db = {
     return m ? (parseInt(m[1], 10) || 0) : 0;
   },
 
+  _applyActiveSchoolQuotaOverrides(baseQuotas) {
+    const s = this._activeSchool;
+    if (!s || !s.id) return baseQuotas;
+    if (s.id === 'default' && !this._schoolsSchemaReady) return baseQuotas;
+    return {
+      ...baseQuotas,
+      studentQuotaMB: Number(s.studentQuotaMB) || baseQuotas.studentQuotaMB,
+      maxPdfFileMB: Number(s.maxPdfFileMB) || baseQuotas.maxPdfFileMB,
+      schoolQuotaMB: Number(s.pdfQuotaMB) || baseQuotas.schoolQuotaMB,
+      videoQuotaGB: Number(s.videoQuotaGB) || baseQuotas.videoQuotaGB,
+      maxVideoFileMB: Number(s.maxVideoFileMB) || baseQuotas.maxVideoFileMB,
+      maxStudents: Number(s.maxStudents) || 50
+    };
+  },
+
   async getStorageQuotaSettings(forceRefresh = false) {
     const defaults = this._defaultStorageQuotas();
     if (!forceRefresh && this._cachedQuotaSettings && (Date.now() - (this._cachedQuotaTs || 0) < 30000)) {
-      return { ...defaults, ...this._cachedQuotaSettings };
+      return this._applyActiveSchoolQuotaOverrides({ ...defaults, ...this._cachedQuotaSettings });
     }
 
     try {
@@ -1834,7 +2105,7 @@ export const db = {
             this._cachedQuotaSettings = merged;
             this._cachedQuotaTs = Date.now();
             try { localStorage.setItem('edutrack_storage_quotas', JSON.stringify(merged)); } catch {}
-            return merged;
+            return this._applyActiveSchoolQuotaOverrides(merged);
           }
         }
       }
@@ -1844,11 +2115,11 @@ export const db = {
       const localRaw = localStorage.getItem('edutrack_storage_quotas');
       if (localRaw) {
         const parsed = JSON.parse(localRaw);
-        return { ...defaults, ...parsed };
+        return this._applyActiveSchoolQuotaOverrides({ ...defaults, ...parsed });
       }
     } catch (e) {}
 
-    return defaults;
+    return this._applyActiveSchoolQuotaOverrides(defaults);
   },
 
   async saveStorageQuotaSettings(settings) {
@@ -1882,6 +2153,30 @@ export const db = {
     if (error) {
       console.warn('Aviso: cuotas guardadas localmente, pendiente sincronizar en bucket:', error.message);
     }
+
+    // Sincronizar topes de la escuela activa dentro de public.schools si Multi-Escuela está activo
+    if (this._schoolsSchemaReady && this._activeSchoolId) {
+      try {
+        await supabase
+          .from('schools')
+          .update({
+            student_quota_mb: payload.studentQuotaMB,
+            max_pdf_file_mb: payload.maxPdfFileMB,
+            pdf_quota_mb: payload.schoolQuotaMB,
+            video_quota_gb: payload.videoQuotaGB,
+            max_video_file_mb: payload.maxVideoFileMB
+          })
+          .eq('id', this._activeSchoolId);
+        if (this._activeSchool) {
+          this._activeSchool.studentQuotaMB = payload.studentQuotaMB;
+          this._activeSchool.maxPdfFileMB = payload.maxPdfFileMB;
+          this._activeSchool.pdfQuotaMB = payload.schoolQuotaMB;
+          this._activeSchool.videoQuotaGB = payload.videoQuotaGB;
+          this._activeSchool.maxVideoFileMB = payload.maxVideoFileMB;
+        }
+      } catch (e) {}
+    }
+
     return payload;
   },
 
@@ -1959,14 +2254,26 @@ export const db = {
     let studentFileCount = 0;
     let schoolMaterialBytes = 0;
     let schoolMaterialCount = 0;
+    let serverUsedBytes = 0;
+    let serverFileCount = 0;
     const byUserFolder = {};
 
     try {
-      const { data: rootEntries } = await supabase.storage
-        .from('homework-submissions')
-        .list('', { limit: 200 });
+      const [rootRes, schoolUsers, schoolCourses] = await Promise.all([
+        supabase.storage.from('homework-submissions').list('', { limit: 200 }),
+        this.getUsers().catch(() => []),
+        this.getCourses().catch(() => [])
+      ]);
 
-      const validRoots = (rootEntries || []).filter(
+      const activeUserFolders = new Set(
+        (schoolUsers || []).map(u => String(u.id || '').replace(/[^a-zA-Z0-9_-]/g, '_')).filter(Boolean)
+      );
+      const activeCourseFolders = new Set(
+        (schoolCourses || []).map(c => String(c.id || '').replace(/[^a-zA-Z0-9_-]/g, '_')).filter(Boolean)
+      );
+      const filterBySchool = this._schoolsSchemaReady && this.getActiveSchoolId() !== 'default';
+
+      const validRoots = ((rootRes && rootRes.data) || []).filter(
         e => e && e.name && e.name !== '_system' && e.name !== '.emptyFolderPlaceholder'
       );
 
@@ -1974,13 +2281,24 @@ export const db = {
         validRoots.map(async root => {
           const files = await this._listBucketFilesUnderPrefix(root.name);
           const folderBytes = files.reduce((acc, f) => acc + (f.size || 0), 0);
+          serverUsedBytes += folderBytes;
+          serverFileCount += files.length;
+
           if (root.name === '_school_materials') {
-            schoolMaterialBytes += folderBytes;
-            schoolMaterialCount += files.length;
+            const matchedFiles = filterBySchool
+              ? files.filter(f => {
+                  const parts = String(f.path || '').split('/');
+                  return parts.length >= 2 && activeCourseFolders.has(parts[1]);
+                })
+              : files;
+            schoolMaterialBytes += matchedFiles.reduce((acc, f) => acc + (f.size || 0), 0);
+            schoolMaterialCount += matchedFiles.length;
           } else {
-            studentBytes += folderBytes;
-            studentFileCount += files.length;
-            byUserFolder[root.name] = folderBytes;
+            if (!filterBySchool || activeUserFolders.has(root.name)) {
+              studentBytes += folderBytes;
+              studentFileCount += files.length;
+              byUserFolder[root.name] = folderBytes;
+            }
           }
         })
       );
@@ -2002,10 +2320,13 @@ export const db = {
       schoolMaterialCount,
       totalUsedBytes,
       totalUsedMB: +(totalUsedBytes / (1024 * 1024)).toFixed(2),
+      serverUsedBytes,
+      serverUsedMB: +(serverUsedBytes / (1024 * 1024)).toFixed(2),
+      serverFileCount,
       schoolLimitMB: quotas.schoolQuotaMB,
       schoolPercent: schoolLimitBytes > 0 ? Math.min(100, +((totalUsedBytes / schoolLimitBytes) * 100).toFixed(1)) : 0,
       serverLimitMB: quotas.serverPlanMB,
-      serverPercent: serverLimitBytes > 0 ? Math.min(100, +((totalUsedBytes / serverLimitBytes) * 100).toFixed(1)) : 0,
+      serverPercent: serverLimitBytes > 0 ? Math.min(100, +((serverUsedBytes / serverLimitBytes) * 100).toFixed(1)) : 0,
       byUserFolder
     };
   },
@@ -2106,6 +2427,8 @@ export const db = {
   async getDriveVideoUsage(forceRefresh = false) {
     const quotas = await this.getStorageQuotaSettings(forceRefresh);
     const bridgeUrl = (quotas.googleDriveBridgeUrl || '').trim();
+    const schoolFolder = this.getActiveDriveFolderName();
+    const cacheSignature = `${bridgeUrl}|${schoolFolder}`;
     const limitGB = Math.max(1, Number(quotas.videoQuotaGB) || 150);
     const maxFileMB = Math.max(50, Number(quotas.maxVideoFileMB) || 1024);
 
@@ -2114,6 +2437,7 @@ export const db = {
         connected: false,
         supported: false,
         needsScriptUpdate: false,
+        schoolFolder,
         usedBytes: 0,
         usedMB: 0,
         usedGB: 0,
@@ -2129,7 +2453,7 @@ export const db = {
     if (
       !forceRefresh &&
       this._cachedDriveUsage &&
-      this._cachedDriveUsage.bridgeUrl === bridgeUrl &&
+      this._cachedDriveUsage.cacheSignature === cacheSignature &&
       (Date.now() - (this._cachedDriveUsageTs || 0) < 45000)
     ) {
       const usedBytes = this._cachedDriveUsage.usedBytes || 0;
@@ -2149,7 +2473,8 @@ export const db = {
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify({
           token: 'centraledu-drive-2026',
-          action: 'getUsage'
+          action: 'getUsage',
+          schoolFolder
         })
       });
       const data = await res.json();
@@ -2160,6 +2485,7 @@ export const db = {
           connected: true,
           supported: false,
           needsScriptUpdate: needsUpdate,
+          schoolFolder,
           error: errMsg,
           usedBytes: 0,
           usedMB: 0,
@@ -2179,6 +2505,8 @@ export const db = {
       const limitBytes = limitGB * 1024 * 1024 * 1024;
       const result = {
         bridgeUrl,
+        cacheSignature,
+        schoolFolder,
         connected: true,
         supported: true,
         needsScriptUpdate: false,
@@ -2201,6 +2529,7 @@ export const db = {
         connected: true,
         supported: false,
         needsScriptUpdate: false,
+        schoolFolder,
         error: e && e.message ? e.message : 'Error de conexión',
         usedBytes: 0,
         usedMB: 0,
@@ -2240,6 +2569,7 @@ export const db = {
     const uniqueFileName = `${baseLabel} (${Date.now().toString().slice(-5)}).${ext}`;
     const origin = (typeof window !== 'undefined' && window.location) ? window.location.origin : '';
 
+    const schoolFolder = this.getActiveDriveFolderName();
     // 1. Iniciar sesión Resumable Upload en Google Drive vía Apps Script (con validación real de cuota)
     const initRes = await fetch(bridgeUrl, {
       method: 'POST',
@@ -2247,6 +2577,7 @@ export const db = {
       body: JSON.stringify({
         token: 'centraledu-drive-2026',
         action: 'initUpload',
+        schoolFolder,
         courseName: courseName || 'General',
         fileName: uniqueFileName,
         mimeType,
@@ -2400,20 +2731,18 @@ export const db = {
   },
 
   async getHomeworkSubmissions(filters = {}) {
+    const cacheKey = `edutrack_homework_cache_${this.getActiveSchoolId()}`;
     try {
-      let query = supabase
-        .from('homework_submissions')
-        .select('*')
-        .order('submitted_at', { ascending: false });
-
-      if (filters.userId) query = query.eq('user_id', String(filters.userId));
-      if (filters.courseId) query = query.eq('course_id', String(filters.courseId));
-      if (filters.lessonId) query = query.eq('lesson_id', String(filters.lessonId));
-
-      const { data, error } = await query;
+      const { data, error } = await this._selectTenantRows('homework_submissions', q => {
+        let query = q.order('submitted_at', { ascending: false });
+        if (filters.userId) query = query.eq('user_id', String(filters.userId));
+        if (filters.courseId) query = query.eq('course_id', String(filters.courseId));
+        if (filters.lessonId) query = query.eq('lesson_id', String(filters.lessonId));
+        return query;
+      });
       if (!error && Array.isArray(data)) {
         if (!filters.userId && !filters.courseId && !filters.lessonId) {
-          localStorage.setItem('edutrack_homework_cache', JSON.stringify(data));
+          localStorage.setItem(cacheKey, JSON.stringify(data));
         }
         return data;
       }
@@ -2422,7 +2751,7 @@ export const db = {
     }
 
     try {
-      const local = localStorage.getItem('edutrack_homework_cache');
+      const local = localStorage.getItem(cacheKey);
       if (local) {
         let list = JSON.parse(local);
         if (filters.userId) list = list.filter(item => item.user_id === String(filters.userId));
@@ -2436,6 +2765,7 @@ export const db = {
   },
 
   async saveHomeworkSubmission(submission) {
+    const cacheKey = `edutrack_homework_cache_${this.getActiveSchoolId()}`;
     const record = {
       id: submission.id || `hw-${submission.user_id}-${submission.lesson_id}`,
       user_id: String(submission.user_id),
@@ -2456,15 +2786,15 @@ export const db = {
     };
 
     try {
-      const local = localStorage.getItem('edutrack_homework_cache');
+      const local = localStorage.getItem(cacheKey);
       let list = local ? JSON.parse(local) : [];
       const idx = list.findIndex(item => item.id === record.id);
       if (idx >= 0) list[idx] = record;
       else list.unshift(record);
-      localStorage.setItem('edutrack_homework_cache', JSON.stringify(list));
+      localStorage.setItem(cacheKey, JSON.stringify(list));
     } catch (e) {}
 
-    const { error } = await supabase.from('homework_submissions').upsert(record);
+    const { error } = await this._writeTenantRecord('homework_submissions', 'upsert', record);
     if (error) {
       throw new Error('Error al guardar la entrega en el servidor: ' + error.message);
     }
@@ -2520,30 +2850,28 @@ export const db = {
   // --- CHAT PRIVADO 1 A 1 Y HILOS DE DUDAS ---
 
   async getChatMessages({ userId, feedbackId } = {}) {
+    const cacheKey = `edutrack_chat_cache_${this.getActiveSchoolId()}`;
     try {
-      let query = supabase
-        .from('chat_messages')
-        .select('*')
-        .order('created_at', { ascending: true });
-
-      if (feedbackId) {
-        query = query.eq('feedback_id', feedbackId);
-      } else if (userId) {
-        query = query.or(`sender_id.eq.${userId},receiver_id.eq.${userId}`);
-      }
-
-      const { data, error } = await query;
+      const { data, error } = await this._selectTenantRows('chat_messages', q => {
+        let query = q.order('created_at', { ascending: true });
+        if (feedbackId) {
+          query = query.eq('feedback_id', feedbackId);
+        } else if (userId) {
+          query = query.or(`sender_id.eq.${userId},receiver_id.eq.${userId}`);
+        }
+        return query;
+      });
       if (error) throw error;
 
       const list = data || [];
       if (!feedbackId && !userId) {
-        try { localStorage.setItem('edutrack_chat_cache', JSON.stringify(list)); } catch (e) {}
+        try { localStorage.setItem(cacheKey, JSON.stringify(list)); } catch (e) {}
       }
       return list;
     } catch (err) {
       console.warn('Error cargando chat_messages desde Supabase:', err);
       try {
-        const cached = JSON.parse(localStorage.getItem('edutrack_chat_cache') || '[]');
+        const cached = JSON.parse(localStorage.getItem(cacheKey) || '[]');
         return cached.filter(m => {
           if (feedbackId) return m.feedback_id === feedbackId;
           if (userId) return m.sender_id === userId || m.receiver_id === userId;
@@ -2556,6 +2884,7 @@ export const db = {
   },
 
   async sendChatMessage({ senderId, senderName, senderRole, receiverId, message, courseId = null, feedbackId = null }) {
+    const cacheKey = `edutrack_chat_cache_${this.getActiveSchoolId()}`;
     const record = {
       id: 'msg_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
       sender_id: senderId,
@@ -2570,12 +2899,12 @@ export const db = {
     };
 
     try {
-      const cached = JSON.parse(localStorage.getItem('edutrack_chat_cache') || '[]');
+      const cached = JSON.parse(localStorage.getItem(cacheKey) || '[]');
       cached.push(record);
-      localStorage.setItem('edutrack_chat_cache', JSON.stringify(cached.slice(-300)));
+      localStorage.setItem(cacheKey, JSON.stringify(cached.slice(-300)));
     } catch (e) {}
 
-    const { error } = await supabase.from('chat_messages').insert([record]);
+    const { error } = await this._writeTenantRecord('chat_messages', 'insert', record);
     if (error) throw new Error('Error al enviar el mensaje: ' + error.message);
     return record;
   },

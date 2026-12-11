@@ -40,7 +40,7 @@ function doPost(e) {
     }
 
     if (body.action === 'getUsage') {
-      return handleGetUsage();
+      return handleGetUsage(body);
     }
 
     if (body.action === 'initUpload') {
@@ -98,9 +98,34 @@ function calculateFolderUsage(folder) {
   return { usedBytes: usedBytes, usedMB: usedMB, usedGB: usedGB, fileCount: fileCount, videoCount: videoCount };
 }
 
-function handleGetUsage() {
+function getSchoolRootFolder(schoolFolderName, createIfMissing) {
   const rootIter = DriveApp.getFoldersByName(ROOT_FOLDER_NAME);
-  if (!rootIter.hasNext()) {
+  let rootFolder = null;
+  if (rootIter.hasNext()) {
+    rootFolder = rootIter.next();
+  } else if (createIfMissing) {
+    rootFolder = DriveApp.createFolder(ROOT_FOLDER_NAME);
+  } else {
+    return null;
+  }
+
+  const cleanSchool = String(schoolFolderName || '').trim().replace(/[\\/:*?"<>|]+/g, ' ').trim();
+  if (!cleanSchool) {
+    return rootFolder;
+  }
+
+  const subIter = rootFolder.getFoldersByName(cleanSchool);
+  if (subIter.hasNext()) {
+    return subIter.next();
+  }
+  return createIfMissing ? rootFolder.createFolder(cleanSchool) : null;
+}
+
+function handleGetUsage(body) {
+  const schoolFolder = String((body && body.schoolFolder) || '').trim();
+  const targetFolder = getSchoolRootFolder(schoolFolder, false);
+  const label = schoolFolder ? (ROOT_FOLDER_NAME + ' / ' + schoolFolder) : ROOT_FOLDER_NAME;
+  if (!targetFolder) {
     return jsonResponse({
       ok: true,
       usedBytes: 0,
@@ -108,11 +133,10 @@ function handleGetUsage() {
       usedGB: 0,
       fileCount: 0,
       videoCount: 0,
-      rootFolder: ROOT_FOLDER_NAME
+      rootFolder: label
     });
   }
-  const rootFolder = rootIter.next();
-  const usage = calculateFolderUsage(rootFolder);
+  const usage = calculateFolderUsage(targetFolder);
   return jsonResponse({
     ok: true,
     usedBytes: usage.usedBytes,
@@ -120,11 +144,12 @@ function handleGetUsage() {
     usedGB: usage.usedGB,
     fileCount: usage.fileCount,
     videoCount: usage.videoCount,
-    rootFolder: ROOT_FOLDER_NAME
+    rootFolder: label
   });
 }
 
 function handleInitResumableUpload(body) {
+  const schoolFolder = String(body.schoolFolder || '').trim();
   const courseName = String(body.courseName || 'General').trim();
   const fileName = String(body.fileName || ('Clase-' + Date.now() + '.mp4')).trim();
   const mimeType = String(body.mimeType || 'video/mp4').trim();
@@ -143,13 +168,12 @@ function handleInitResumableUpload(body) {
     });
   }
 
-  // 1. Obtener o crear carpeta raíz y subcarpeta de la materia en Google Drive
-  const rootIter = DriveApp.getFoldersByName(ROOT_FOLDER_NAME);
-  const rootFolder = rootIter.hasNext() ? rootIter.next() : DriveApp.createFolder(ROOT_FOLDER_NAME);
+  // 1. Obtener o crear carpeta de la escuela y subcarpeta de la materia en Google Drive
+  const schoolRoot = getSchoolRootFolder(schoolFolder, true);
 
-  // 1.5 Validar cuota total de video contratada por la escuela (en GB)
+  // 1.5 Validar cuota total de video contratada por esa escuela (en GB)
   if (maxVideoQuotaGB > 0 && fileSize > 0) {
-    const usage = calculateFolderUsage(rootFolder);
+    const usage = calculateFolderUsage(schoolRoot);
     const limitBytes = maxVideoQuotaGB * 1024 * 1024 * 1024;
     if ((usage.usedBytes + fileSize) > limitBytes) {
       const remainingGB = Math.max(0, (limitBytes - usage.usedBytes) / (1024 * 1024 * 1024)).toFixed(2);
@@ -165,7 +189,7 @@ function handleInitResumableUpload(body) {
     }
   }
 
-  const courseFolder = getOrCreateSubfolder(rootFolder, courseName);
+  const courseFolder = getOrCreateSubfolder(schoolRoot, courseName);
   const folderId = courseFolder.getId();
 
   // 2. Crear sesión de subida directa (Resumable Upload) sin límite de 50 MB

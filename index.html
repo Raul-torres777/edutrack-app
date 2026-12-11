@@ -32,6 +32,29 @@
     (function () {
       const splash = document.getElementById('app-splash-screen');
       if (!splash) return;
+      try {
+        const params = new URLSearchParams(window.location.search || '');
+        const slugParam = (params.get('escuela') || params.get('school') || '').trim().toLowerCase();
+        const hostKey = (window.location.hostname || '').toLowerCase().replace(/^www\./, '');
+        const cacheKey = 'centraledu_brand_' + hostKey + '|' + slugParam;
+        const rawBrand = localStorage.getItem(cacheKey) || (!slugParam ? localStorage.getItem('centraledu_last_brand') : null);
+        if (rawBrand) {
+          const b = JSON.parse(rawBrand);
+          if (b && b.name) {
+            const sub = splash.querySelector('.splash-subtitle');
+            if (sub) sub.textContent = b.name;
+            document.title = b.name + ' - Plataforma Educativa';
+          }
+          if (b && b.logoUrl) {
+            const img = splash.querySelector('img.splash-logo');
+            if (img) {
+              img.src = b.logoUrl;
+              img.alt = b.name || 'Logo';
+              img.style.borderRadius = '24px';
+            }
+          }
+        }
+      } catch (e) {}
       let hidden = false;
       const hide = () => {
         if (hidden) return;
@@ -560,6 +583,9 @@
         <div class="section-header">
           <h2 id="admin-panel-title"><i class="fas fa-shield-alt" style="color: var(--accent-color);"></i> Panel de Administración</h2>
         </div>
+
+        <!-- Barra Multi-Escuela (visible exclusivamente para Super Administrador) -->
+        <div id="super-admin-schools-panel" style="display: none; margin-bottom: 22px;"></div>
 
         <!-- Stats Row -->
         <div class="stats-grid" id="admin-stats-grid" style="margin-bottom: 24px;"></div>
@@ -2204,6 +2230,129 @@
   <canvas id="cert-canvas" style="display: none;" width="2000" height="1414"></canvas>
 
   <!-- Custom App Logic -->
+  <!-- ==================== MODAL: CREAR / EDITAR ESCUELA (SUPER ADMIN MULTI-ESCUELA) ==================== -->
+  <div class="modal-overlay" id="modal-school-editor">
+    <div class="modal-box" style="max-width: 640px;">
+      <div class="modal-header">
+        <h3 id="modal-school-editor-title"><i class="fas fa-school" style="color: var(--primary-color);"></i> Nueva Escuela (Multi-Escuela)</h3>
+        <button type="button" class="btn-icon modal-close-btn" onclick="closeSchoolEditorModal()"><i class="fas fa-times"></i></button>
+      </div>
+      <form onsubmit="saveSchoolEditorHandler(event)">
+        <div class="modal-body" style="max-height: 74vh; overflow-y: auto; display: flex; flex-direction: column; gap: 14px;">
+          <input type="hidden" id="school-input-id">
+          <input type="hidden" id="school-input-logo-url">
+
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px;">
+            <div class="form-group" style="margin: 0;">
+              <label for="school-input-name"><strong>Nombre de la Escuela *</strong></label>
+              <input type="text" class="form-control" id="school-input-name" placeholder="Ej: Instituto Bíblico Norte" required oninput="autoFillSchoolSlugFromName(this.value)">
+            </div>
+            <div class="form-group" style="margin: 0;">
+              <label for="school-input-slug"><strong>Identificador URL (Slug) *</strong></label>
+              <input type="text" class="form-control" id="school-input-slug" placeholder="ej: instituto-norte" required>
+              <small style="color: var(--text-secondary); font-size: 0.74rem;">Enlace directo: <code>?escuela=identificador</code></small>
+            </div>
+          </div>
+
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px;">
+            <div class="form-group" style="margin: 0;">
+              <label for="school-input-domain"><strong>Dominio Propio (Opcional)</strong></label>
+              <input type="text" class="form-control" id="school-input-domain" placeholder="Ej: aula.suescuela.com">
+              <small style="color: var(--text-secondary); font-size: 0.74rem;">Sin <code>https://</code> — detecta automáticamente logo y escuela.</small>
+            </div>
+            <div class="form-group" style="margin: 0;">
+              <label for="school-input-drive-folder"><strong>Carpeta en Google Drive (Aislada)</strong></label>
+              <input type="text" class="form-control" id="school-input-drive-folder" placeholder="Se crea automático con el nombre">
+              <small style="color: var(--text-secondary); font-size: 0.74rem;">Subcarpeta exclusiva para videos de esta escuela.</small>
+            </div>
+          </div>
+
+          <!-- Logo y Color de Marca -->
+          <div style="padding: 14px; border-radius: 12px; border: 1px solid var(--border-color); background: var(--bg-secondary);">
+            <div style="font-weight: 700; font-size: 0.88rem; margin-bottom: 10px; display: flex; align-items: center; gap: 7px;">
+              <i class="fas fa-palette" style="color: var(--accent-color);"></i> Marca Blanca (Logo en App, Splash, Video y Diplomas)
+            </div>
+            <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap;">
+              <div id="school-logo-preview-box" style="width: 68px; height: 68px; border-radius: 14px; background: #09090b; border: 1px solid var(--border-color); display: flex; align-items: center; justify-content: center; overflow: hidden; flex-shrink: 0;">
+                <img id="school-logo-preview" src="icon-192.png?v=2" alt="Logo escuela" style="width: 56px; height: 56px; object-fit: contain; border-radius: 10px;">
+              </div>
+              <div style="flex: 1; min-width: 200px; display: flex; flex-direction: column; gap: 8px;">
+                <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+                  <label class="btn btn-secondary btn-sm" style="cursor: pointer; margin: 0; padding: 6px 12px;">
+                    <i class="fas fa-upload"></i> Subir Logo (PNG/JPG)
+                    <input type="file" id="school-input-logo-file" accept="image/png,image/jpeg,image/webp" style="display: none;" onchange="handleSchoolLogoFileSelect(event)">
+                  </label>
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="clearSchoolLogoSelection()" style="padding: 6px 10px;" title="Volver al logo por defecto">
+                    <i class="fas fa-undo"></i> Quitar logo
+                  </button>
+                </div>
+                <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                  <label for="school-input-color" style="font-size: 0.78rem; color: var(--text-secondary); margin: 0;">Color principal (opcional):</label>
+                  <input type="color" id="school-input-color" value="#2563eb" style="width: 34px; height: 28px; border: none; border-radius: 6px; cursor: pointer; background: transparent;">
+                  <label style="display: inline-flex; align-items: center; gap: 5px; font-size: 0.76rem; color: var(--text-secondary); cursor: pointer; margin: 0;">
+                    <input type="checkbox" id="school-input-use-color" style="width: 15px; height: 15px;"> Aplicar color personalizado
+                  </label>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Plan y Cuotas de la Escuela -->
+          <div style="padding: 14px; border-radius: 12px; border: 1px solid var(--border-color); background: var(--bg-secondary);">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px;">
+              <strong style="font-size: 0.88rem;"><i class="fas fa-sliders-h" style="color: #10b981;"></i> Plan y Cuotas Independientes</strong>
+              <select id="school-input-plan" class="form-control" style="width: auto; min-width: 210px; padding: 5px 10px; font-size: 0.82rem;" onchange="applySchoolPlanPreset(this.value)">
+                <option value="Plan Inicial">Plan Inicial (50 alumnos · 150 GB video · 10 GB PDF)</option>
+                <option value="Plan Estándar">Plan Estándar (100 alumnos · 250 GB video · 20 GB PDF)</option>
+                <option value="Plan Avanzado">Plan Avanzado (150 alumnos · 350 GB video · 30 GB PDF)</option>
+                <option value="Plan Institucional">Plan Institucional (200 alumnos · 500 GB video · 40 GB PDF)</option>
+                <option value="Personalizado">Plan Personalizado</option>
+              </select>
+            </div>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 10px;">
+              <div>
+                <label style="font-size: 0.74rem; color: var(--text-secondary); font-weight: 700;">Tope Alumnos</label>
+                <input type="number" class="form-control" id="school-input-max-students" min="5" max="10000" value="50" style="padding: 6px 8px; font-size: 0.85rem;">
+              </div>
+              <div>
+                <label style="font-size: 0.74rem; color: var(--text-secondary); font-weight: 700;">Videos HD (GB)</label>
+                <input type="number" class="form-control" id="school-input-video-gb" min="1" max="5000" value="150" style="padding: 6px 8px; font-size: 0.85rem;">
+              </div>
+              <div>
+                <label style="font-size: 0.74rem; color: var(--text-secondary); font-weight: 700;">Bolsa PDF (GB)</label>
+                <input type="number" class="form-control" id="school-input-pdf-gb" min="0.5" max="500" step="0.5" value="10" style="padding: 6px 8px; font-size: 0.85rem;">
+              </div>
+              <div>
+                <label style="font-size: 0.74rem; color: var(--text-secondary); font-weight: 700;">PDF/Alumno (MB)</label>
+                <input type="number" class="form-control" id="school-input-student-mb" min="5" max="5000" value="100" style="padding: 6px 8px; font-size: 0.85rem;">
+              </div>
+              <div>
+                <label style="font-size: 0.74rem; color: var(--text-secondary); font-weight: 700;">Máx./Video (MB)</label>
+                <input type="number" class="form-control" id="school-input-max-video-mb" min="50" max="10240" value="1024" style="padding: 6px 8px; font-size: 0.85rem;">
+              </div>
+            </div>
+          </div>
+
+          <label style="display: inline-flex; align-items: center; gap: 8px; font-size: 0.85rem; cursor: pointer;">
+            <input type="checkbox" id="school-input-active" checked style="width: 17px; height: 17px; accent-color: #10b981;">
+            <span><strong>Escuela Activa</strong> <small style="color: var(--text-secondary);">(Desmarcar suspende temporalmente el acceso de todos los alumnos de esta escuela)</small></span>
+          </label>
+        </div>
+        <div class="modal-footer" style="justify-content: space-between;">
+          <button type="button" class="btn btn-danger btn-sm" id="btn-delete-school-modal" onclick="deleteSchoolFromModal()" style="display: none;">
+            <i class="fas fa-trash-alt"></i> Eliminar Escuela
+          </button>
+          <div style="display: flex; gap: 8px; margin-left: auto;">
+            <button type="button" class="btn btn-secondary" onclick="closeSchoolEditorModal()">Cancelar</button>
+            <button type="submit" class="btn btn-primary" id="btn-save-school-modal">
+              <i class="fas fa-save"></i> Guardar Escuela
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- ASISTENTE VIRTUAL DE AYUDA DE LA PLATAFORMA (PALOMITA) -->
   <button type="button" class="ai-help-fab" id="ai-help-fab" onclick="toggleAiHelpPanel()" aria-label="Abrir Palomita, asistente virtual de ayuda" title="Palomita — Asistente virtual de CentralEdu">
     <i class="fas fa-dove"></i>
@@ -2236,6 +2385,6 @@
     </form>
   </aside>
 
-  <script type="module" src="app.js?v=2103"></script>
+  <script type="module" src="app.js?v=2104"></script>
 </body>
 </html>
