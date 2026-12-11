@@ -5839,13 +5839,16 @@ function renderEditorCurriculum() {
         <div class="builder-module-header">
           <h4 style="margin: 0; display: flex; align-items: center; gap: 8px;">
             <i class="fas fa-folder" style="color: var(--primary-color);"></i>
-            <span>Módulo ${mIdx + 1}: ${mod.title}</span>
+            <span>Módulo ${mIdx + 1}: ${escapeChatHtml(mod.title || '')}</span>
           </h4>
           <div class="builder-module-actions">
-            <button class="btn btn-secondary" style="padding: 6px 12px; font-size: 0.8rem;" onclick="openAddLessonModal(${mIdx})">
+            <button type="button" class="btn btn-secondary" style="padding: 6px 12px; font-size: 0.8rem;" onclick="openEditModuleModal(${mIdx})" title="Editar nombre del módulo">
+              <i class="fas fa-edit"></i> Editar
+            </button>
+            <button type="button" class="btn btn-secondary" style="padding: 6px 12px; font-size: 0.8rem;" onclick="openAddLessonModal(${mIdx})">
               <i class="fas fa-plus"></i> Agregar Clase
             </button>
-            <button class="btn btn-danger" style="padding: 6px 12px; font-size: 0.8rem;" onclick="deleteModule(${mIdx})">
+            <button type="button" class="btn btn-danger" style="padding: 6px 12px; font-size: 0.8rem;" onclick="deleteModule(${mIdx})" title="Eliminar módulo">
               <i class="fas fa-trash-alt"></i>
             </button>
           </div>
@@ -5916,10 +5919,33 @@ function renderEditorCurriculum() {
   DOM.curriculumBuilderList.innerHTML = html;
 }
 
+let editingModuleIndex = null;
+
 function openAddModuleModal() {
+  editingModuleIndex = null;
+  const titleEl = document.getElementById('modal-add-module-title');
+  if (titleEl) titleEl.textContent = 'Agregar Nuevo Módulo';
+  if (DOM.btnSubmitAddModule) DOM.btnSubmitAddModule.textContent = 'Agregar';
   DOM.newModuleTitle.value = '';
   DOM.modalAddModule.classList.add('active');
+  setTimeout(() => DOM.newModuleTitle && DOM.newModuleTitle.focus(), 50);
 }
+
+window.openEditModuleModal = function(mIdx) {
+  if (!editingCourse || !editingCourse.modules || !editingCourse.modules[mIdx]) return;
+  editingModuleIndex = mIdx;
+  const titleEl = document.getElementById('modal-add-module-title');
+  if (titleEl) titleEl.textContent = 'Editar Nombre del Módulo';
+  if (DOM.btnSubmitAddModule) DOM.btnSubmitAddModule.textContent = 'Guardar Cambios';
+  DOM.newModuleTitle.value = editingCourse.modules[mIdx].title || '';
+  DOM.modalAddModule.classList.add('active');
+  setTimeout(() => {
+    if (DOM.newModuleTitle) {
+      DOM.newModuleTitle.focus();
+      DOM.newModuleTitle.select();
+    }
+  }, 50);
+};
 
 function submitAddModule() {
   const title = DOM.newModuleTitle.value.trim();
@@ -5927,12 +5953,17 @@ function submitAddModule() {
     alert('Ingresa el nombre del módulo.');
     return;
   }
-  
-  editingCourse.modules.push({
-    title,
-    lessons: []
-  });
-  
+
+  if (editingModuleIndex !== null && editingCourse.modules[editingModuleIndex]) {
+    editingCourse.modules[editingModuleIndex].title = title;
+    editingModuleIndex = null;
+  } else {
+    editingCourse.modules.push({
+      title,
+      lessons: []
+    });
+  }
+
   closeAllModals();
   renderEditorCurriculum();
 }
