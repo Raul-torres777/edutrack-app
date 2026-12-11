@@ -606,6 +606,22 @@ export const db = {
       throw new Error('Ese correo o nombre está reservado para el administrador principal.');
     }
 
+    // Verificar tope de alumnos del plan escolar (cuando Multi-Escuela está activo)
+    if (role === 'student') {
+      try {
+        const activeSchool = this.getActiveSchool();
+        const maxStudents = Number(activeSchool && activeSchool.maxStudents) || 0;
+        if (maxStudents > 0) {
+          const currentStudents = await this.getStudents().catch(() => []);
+          if (currentStudents.length >= maxStudents) {
+            throw new Error(`La escuela "${activeSchool.name || 'actual'}" alcanzó su límite de ${maxStudents} alumnos del plan contratado. Amplía el tope en Gestión Multi-Escuela.`);
+          }
+        }
+      } catch (limErr) {
+        if (limErr && limErr.message && limErr.message.includes('alcanzó su límite')) throw limErr;
+      }
+    }
+
     // 1. Verificar duplicados y obtener matrícula consecutiva segura
     let generatedMatricula = '';
     try {
@@ -1413,14 +1429,15 @@ export const db = {
   },
 
   async resetAllStudentsProgress() {
-    console.log('[RESET ALL] Iniciando reinicio global de avance...');
-    // 0. Liberar todos los PDFs de tareas de alumnos en Supabase Storage (conservando materiales de escuela)
+    const activeSchoolId = this.getActiveSchoolId();
+    console.log('[RESET ALL] Iniciando reinicio de avance para escuela:', activeSchoolId);
+    // 0. Liberar PDFs de tareas de alumnos SOLO de la escuela activa (conservando otras escuelas y materiales)
     try {
       await this.cleanupAllStudentsStorageFiles();
     } catch (stAllErr) {
-      console.warn('[RESET ALL] Aviso al limpiar PDFs globales en Storage:', stAllErr);
+      console.warn('[RESET ALL] Aviso al limpiar PDFs en Storage:', stAllErr);
     }
-    // 1. Limpiar todo en el servidor enviando el token JWT real del Super Admin (compatible con RLS)
+    // 1. Limpiar en el servidor filtrando por school_id de la escuela activa (compatible con RLS y Multi-Escuela)
     const tables = ['progress', 'quiz_results', 'certificates', 'lesson_feedbacks', 'homework_submissions'];
     let bearerToken = SUPABASE_KEY;
     try {
@@ -1433,38 +1450,44 @@ export const db = {
       'Content-Type': 'application/json',
       'Prefer': 'return=minimal'
     };
+    const schoolFilterQs = this._schoolsSchemaReady
+      ? `&school_id=eq.${encodeURIComponent(activeSchoolId)}`
+      : '';
 
     for (const table of tables) {
       try {
-        const url = `${SUPABASE_URL}/rest/v1/${table}?user_id=neq.00000000-0000-0000-0000-000000000000`;
+        const url = `${SUPABASE_URL}/rest/v1/${table}?user_id=neq.00000000-0000-0000-0000-000000000000${schoolFilterQs}`;
         const response = await fetch(url, { method: 'DELETE', headers });
-        console.log(`[RESET ALL] DELETE ${table}: status ${response.status}`);
+        console.log(`[RESET ALL] DELETE ${table} (${activeSchoolId}): status ${response.status}`);
       } catch (e) {
         console.warn(`[RESET ALL] Error al borrar ${table}:`, e);
-        // Fallback: intentar con cliente Supabase
         try {
-          await supabase.from(table).delete().neq('user_id', '00000000-0000-0000-0000-000000000000');
+          let q = supabase.from(table).delete().neq('user_id', '00000000-0000-0000-0000-000000000000');
+          if (this._schoolsSchemaReady) q = q.eq('school_id', activeSchoolId);
+          await q;
         } catch (subErr) {
           console.warn(`[RESET ALL] Fallback ${table} también falló:`, subErr);
         }
       }
     }
 
-    // Borrar todo el historial de chat globalmente
+    // Borrar historial de chat SOLO de la escuela activa
     try {
-      const chatUrl = `${SUPABASE_URL}/rest/v1/chat_messages?id=neq.__none__`;
+      const chatUrl = `${SUPABASE_URL}/rest/v1/chat_messages?id=neq.__none__${schoolFilterQs}`;
       const chatRes = await fetch(chatUrl, { method: 'DELETE', headers });
-      console.log(`[RESET ALL] DELETE chat_messages: status ${chatRes.status}`);
+      console.log(`[RESET ALL] DELETE chat_messages (${activeSchoolId}): status ${chatRes.status}`);
     } catch (chatErr) {
       console.warn('[RESET ALL] Error al borrar chat_messages:', chatErr);
       try {
-        await supabase.from('chat_messages').delete().neq('id', '__none__');
+        let cq = supabase.from('chat_messages').delete().neq('id', '__none__');
+        if (this._schoolsSchemaReady) cq = cq.eq('school_id', activeSchoolId);
+        await cq;
       } catch (subChatErr) {
         console.warn('[RESET ALL] Fallback chat_messages también falló:', subChatErr);
       }
     }
 
-    // 2. Limpiar todo el progreso y feedbacks en localStorage
+    // 2. Limpiar cachés locales de progreso y escuela activa
     try {
       for (let i = localStorage.length - 1; i >= 0; i--) {
         const key = localStorage.key(i);
@@ -1472,7 +1495,9 @@ export const db = {
           key.startsWith('edutrack_progress_') ||
           key.startsWith('edutrack_feedbacks_') ||
           key === 'edutrack_homework_cache' ||
+          key === `edutrack_homework_cache_${activeSchoolId}` ||
           key === 'edutrack_chat_cache' ||
+          key === `edutrack_chat_cache_${activeSchoolId}` ||
           key.startsWith('edutrack_seen_replies_') ||
           key.startsWith('edutrack_seen_hw_fb_') ||
           key.startsWith('edutrack_video_time_') ||
@@ -1488,7 +1513,7 @@ export const db = {
       console.warn('[RESET ALL] Error al limpiar localStorage general:', err);
     }
 
-    console.log('[RESET ALL] ✅ Reinicio global completado');
+    console.log('[RESET ALL] ✅ Reinicio completado para escuela:', activeSchoolId);
     return true;
   },
 
@@ -2360,11 +2385,19 @@ export const db = {
 
   async cleanupAllStudentsStorageFiles() {
     const pathsToDelete = [];
+    const schoolUsers = await this.getUsers().catch(() => []);
+    const activeUserFolders = new Set(
+      (schoolUsers || []).map(u => String(u.id || '').replace(/[^a-zA-Z0-9_-]/g, '_')).filter(Boolean)
+    );
+    const filterBySchool = this._schoolsSchemaReady && activeUserFolders.size > 0;
     const { data: rootEntries } = await supabase.storage
       .from('homework-submissions')
       .list('', { limit: 200 });
     for (const root of (rootEntries || [])) {
       if (!root || !root.name || root.name === '_system' || root.name === '_school_materials' || root.name === '.emptyFolderPlaceholder') {
+        continue;
+      }
+      if (filterBySchool && !activeUserFolders.has(root.name)) {
         continue;
       }
       const files = await this._listBucketFilesUnderPrefix(root.name);
@@ -2955,6 +2988,7 @@ export const db = {
 
   subscribeToChatMessages(onInsert) {
     try {
+      const selfDb = this;
       return supabase
         .channel('edutrack_chat_realtime_' + Date.now())
         .on(
@@ -2962,6 +2996,10 @@ export const db = {
           { event: 'INSERT', schema: 'public', table: 'chat_messages' },
           payload => {
             if (payload && payload.new && typeof onInsert === 'function') {
+              const msgSchoolId = payload.new.school_id;
+              if (msgSchoolId && selfDb._schoolsSchemaReady && msgSchoolId !== selfDb.getActiveSchoolId()) {
+                return;
+              }
               onInsert(payload.new);
             }
           }

@@ -1,4 +1,4 @@
-import { db } from './db.js?v=2078';
+import { db } from './db.js?v=2079';
 import { initPlatformAssistant } from './assistant.js?v=2';
 initPlatformAssistant();
 

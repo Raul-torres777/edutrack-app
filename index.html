@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<html lang="es"  >
+<html lang="es">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -22,11 +23,15 @@
   <!-- Custom Styling -->
   <link rel="stylesheet" href="style.css?v=52">
 </head>
+
 <body>
   <!-- Splash Screen de Inicio -->
-  <div id="app-splash-screen" class="app-splash-screen" style="position:fixed;inset:0;z-index:99999;background:#000000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;transition:opacity 0.45s ease,visibility 0.45s ease;">
-    <img src="icon-512.png?v=2" alt="CentralEdu" class="splash-logo" style="width:150px;height:150px;object-fit:contain;">
-    <span class="splash-subtitle" style="color:#ffffff;font-family:system-ui,-apple-system,sans-serif;font-size:1.15rem;font-weight:600;letter-spacing:0.06em;opacity:0.9;">CentralEdu</span>
+  <div id="app-splash-screen" class="app-splash-screen"
+    style="position:fixed;inset:0;z-index:99999;background:#000000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;transition:opacity 0.45s ease,visibility 0.45s ease;">
+    <img src="icon-512.png?v=2" alt="CentralEdu" class="splash-logo"
+      style="width:150px;height:150px;object-fit:contain;">
+    <span class="splash-subtitle"
+      style="color:#ffffff;font-family:system-ui,-apple-system,sans-serif;font-size:1.15rem;font-weight:600;letter-spacing:0.06em;opacity:0.9;">CentralEdu</span>
   </div>
   <script>
     (function () {
@@ -54,7 +59,7 @@
             }
           }
         }
-      } catch (e) {}
+      } catch (e) { }
       let hidden = false;
       const hide = () => {
         if (hidden) return;
@@ -72,14 +77,14 @@
   </script>
 
   <div class="app-shell">
-    
+
     <!-- HEADER NAVBAR -->
     <header class="header-nav">
       <div class="logo-area" id="logo-btn">
         <img src="icon-192.png?v=2" alt="CentralEdu" class="brand-dove-icon">
         <span>CentralEdu</span>
       </div>
-      
+
       <!-- Role Toggle Tabs -->
       <nav class="navigation-tabs">
         <button class="nav-tab active" id="tab-student" data-role="student">
@@ -92,25 +97,28 @@
           <i class="fas fa-shield-alt"></i> Admin
         </button>
       </nav>
-      
+
       <!-- Header Right Actions -->
       <div class="header-actions">
         <!-- Botón PWA en Header -->
         <button class="btn-install-header" id="btn-install-pwa" title="Instalar CentralEdu en tu dispositivo">
           <i class="fas fa-download"></i> <span>Instalar App</span>
         </button>
-        <button class="btn-icon" id="btn-enable-push" title="Activar notificaciones en este dispositivo" style="display: none;">
+        <button class="btn-icon" id="btn-enable-push" title="Activar notificaciones en este dispositivo"
+          style="display: none;">
           <i class="fas fa-bell"></i>
         </button>
         <button class="btn-icon" id="theme-toggle" title="Cambiar Tema">
           <i class="fas fa-moon"></i>
         </button>
         <!-- El botón de restablecer datos ha sido removido por seguridad para evitar la pérdida de datos -->
-        <div class="user-profile" id="user-profile-badge" style="display: none; cursor: pointer;" onclick="openStudentProfileModal()" title="Ver Mi Perfil, Avances y Reconocimientos">
+        <div class="user-profile" id="user-profile-badge" style="display: none; cursor: pointer;"
+          onclick="openStudentProfileModal()" title="Ver Mi Perfil, Avances y Reconocimientos">
           <div class="avatar-circle" id="user-avatar-char">U</div>
           <span id="user-display-name">Usuario Demo</span>
         </div>
-        <button class="btn-icon" id="btn-logout" title="Cerrar Sesión" style="color: var(--danger-color); display: none;">
+        <button class="btn-icon" id="btn-logout" title="Cerrar Sesión"
+          style="color: var(--danger-color); display: none;">
           <i class="fas fa-sign-out-alt"></i>
         </button>
       </div>
@@ -120,7 +128,7 @@
     <main class="main-content">
 
       <!-- ==================== PORTAL ESTUDIANTE ==================== -->
-      
+
       <!-- VISTA: DASHBOARD ESTUDIANTE -->
       <section class="view-panel active" id="view-student-dashboard">
         <!-- Banner animado si hay una clase en vivo activa AHORA MISMO -->
@@ -156,7 +164,8 @@
           <!-- Aviso de Tareas con Comentarios o Calificación -->
           <div id="student-homework-alert-banner" style="display: none; margin-bottom: 20px;"></div>
 
-          <div class="section-header" style="flex-direction: column; align-items: flex-start; gap: 15px; margin-bottom: 25px;">
+          <div class="section-header"
+            style="flex-direction: column; align-items: flex-start; gap: 15px; margin-bottom: 25px;">
             <h2>Tus Cursos</h2>
             <div class="category-filters-container" id="student-category-filters"></div>
           </div>
@@ -169,7 +178,7 @@
         <!-- Subsección 2: Calendario y Clases en Vivo -->
         <div id="subview-student-calendar" class="student-subview" style="display: none;">
           <div class="live-calendar-layout">
-            
+
             <!-- Columna Izquierda: Calendario Mensual Interactivo -->
             <div class="calendar-card-container">
               <div class="calendar-header-nav">
@@ -210,11 +219,15 @@
             <!-- Columna Derecha: Agenda de Clases y Enlaces de Zoom -->
             <div class="live-agenda-container">
               <div class="agenda-header">
-                <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;">
-                  <h3 id="agenda-section-title"><i class="fas fa-video" style="color: #2D8CFF;"></i> Próximas Clases en Vivo</h3>
+                <div
+                  style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;">
+                  <h3 id="agenda-section-title"><i class="fas fa-video" style="color: #2D8CFF;"></i> Próximas Clases en
+                    Vivo</h3>
                   <div class="agenda-filter-buttons">
-                    <button class="filter-pill active" data-agenda-filter="upcoming" id="btn-filter-upcoming" onclick="setAgendaFilter('upcoming')">Próximas</button>
-                    <button class="filter-pill" data-agenda-filter="all" id="btn-filter-all" onclick="setAgendaFilter('all')">Todas</button>
+                    <button class="filter-pill active" data-agenda-filter="upcoming" id="btn-filter-upcoming"
+                      onclick="setAgendaFilter('upcoming')">Próximas</button>
+                    <button class="filter-pill" data-agenda-filter="all" id="btn-filter-all"
+                      onclick="setAgendaFilter('all')">Todas</button>
                   </div>
                 </div>
                 <p style="font-size: 0.85rem; color: var(--text-secondary); margin-top: 5px;">
@@ -233,9 +246,11 @@
 
         <!-- Subsección 3: Anuncios y Noticias para Alumnos -->
         <div id="subview-student-announcements" class="student-subview" style="display: none;">
-          <div class="section-header" style="flex-direction: column; align-items: flex-start; gap: 6px; margin-bottom: 25px;">
+          <div class="section-header"
+            style="flex-direction: column; align-items: flex-start; gap: 6px; margin-bottom: 25px;">
             <h2>Tablón de Anuncios y Comunicados</h2>
-            <p style="color: var(--text-secondary); font-size: 0.9rem; margin: 0;">Mantente al día con las últimas noticias, avisos importantes y novedades de la academia.</p>
+            <p style="color: var(--text-secondary); font-size: 0.9rem; margin: 0;">Mantente al día con las últimas
+              noticias, avisos importantes y novedades de la academia.</p>
           </div>
           <div id="student-announcements-grid" class="announcements-grid">
             <!-- Dinámico -->
@@ -244,9 +259,11 @@
 
         <!-- Subsección 4: Mis Tareas y Retroalimentación -->
         <div id="subview-student-homework" class="student-subview" style="display: none;">
-          <div class="section-header" style="flex-direction: column; align-items: flex-start; gap: 6px; margin-bottom: 18px;">
+          <div class="section-header"
+            style="flex-direction: column; align-items: flex-start; gap: 6px; margin-bottom: 18px;">
             <h2>Mis Tareas y Dudas</h2>
-            <p style="color: var(--text-secondary); font-size: 0.9rem; margin: 0;">Consulta tus tareas enviadas, calificaciones finales por materia y respuestas de tus instructores.</p>
+            <p style="color: var(--text-secondary); font-size: 0.9rem; margin: 0;">Consulta tus tareas enviadas,
+              calificaciones finales por materia y respuestas de tus instructores.</p>
           </div>
           <div class="category-filters-container" id="student-homework-filters" style="margin-bottom: 20px;"></div>
           <div id="student-final-grades-summary" style="display: none; margin-bottom: 24px;"></div>
@@ -254,13 +271,17 @@
             <!-- Dinámico -->
           </div>
 
-          <div id="student-qna-section" style="margin-top: 32px; padding-top: 24px; border-top: 1px solid var(--border-color);">
-            <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px;">
+          <div id="student-qna-section"
+            style="margin-top: 32px; padding-top: 24px; border-top: 1px solid var(--border-color);">
+            <div
+              style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px;">
               <div>
-                <h3 style="font-size: 1.15rem; margin: 0 0 4px 0; color: var(--text-primary); display: flex; align-items: center; gap: 8px;">
+                <h3
+                  style="font-size: 1.15rem; margin: 0 0 4px 0; color: var(--text-primary); display: flex; align-items: center; gap: 8px;">
                   <i class="fas fa-comments" style="color: var(--primary-color);"></i> Foros y Dudas Académicas
                 </h3>
-                <small style="color: var(--text-secondary); font-size: 0.82rem;">Haz clic en cualquier tema para ver la respuesta completa de tu instructor o continuar la conversación.</small>
+                <small style="color: var(--text-secondary); font-size: 0.82rem;">Haz clic en cualquier tema para ver la
+                  respuesta completa de tu instructor o continuar la conversación.</small>
               </div>
               <button type="button" class="btn btn-primary btn-sm" onclick="openNewAcademicDoubtModal()">
                 <i class="fas fa-plus-circle"></i> Nueva Duda Académica
@@ -276,7 +297,8 @@
         <div id="subview-student-chat" class="student-subview" style="display: none;">
           <div style="margin-bottom: 18px;">
             <h2 style="font-size: 1.5rem; margin-bottom: 5px;">Chat con tu Instructor</h2>
-            <p style="color: var(--text-secondary); font-size: 0.9rem;">Envía mensajes directos en tiempo real a tus instructores.</p>
+            <p style="color: var(--text-secondary); font-size: 0.9rem;">Envía mensajes directos en tiempo real a tus
+              instructores.</p>
           </div>
           <div class="chat-shell">
             <div class="chat-sidebar">
@@ -296,7 +318,8 @@
                 </div>
               </div>
               <form id="student-chat-form" class="chat-input-bar" onsubmit="sendStudentChatMessage(event)">
-                <input type="text" id="student-chat-input" class="form-control" placeholder="Escribe un mensaje..." autocomplete="off" disabled>
+                <input type="text" id="student-chat-input" class="form-control" placeholder="Escribe un mensaje..."
+                  autocomplete="off" disabled>
                 <button type="submit" id="student-chat-send-btn" class="btn btn-primary" disabled>
                   <i class="fas fa-paper-plane"></i> Enviar
                 </button>
@@ -319,24 +342,30 @@
           <div class="player-main">
             <div class="video-wrapper">
               <!-- Reproductor nativo. Cargará URLs externas o blobs locales -->
-              <video id="course-video-player" controls playsinline webkit-playsinline controlsList="nodownload" poster="">
+              <video id="course-video-player" controls playsinline webkit-playsinline controlsList="nodownload"
+                poster="">
                 Tu navegador no soporta reproducción de video.
               </video>
               <!-- Iframe para incrustar videos (Google Drive, YouTube, Vimeo) -->
-              <iframe id="course-iframe-player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen" allowfullscreen></iframe>
+              <iframe id="course-iframe-player" frameborder="0"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
+                allowfullscreen></iframe>
               <!-- Bloqueador del botón de ventana externa (Pop-out Google Drive) -->
               <div class="iframe-popout-blocker" id="iframe-popout-blocker"></div>
             </div>
 
             <!-- Controles personalizados de vídeo nativo (adelantar/atrasar/velocidad) -->
-            <div class="custom-player-controls" id="custom-player-controls" style="display: none; justify-content: center; align-items: center; gap: 12px; margin-top: 12px; margin-bottom: 5px; flex-wrap: wrap;">
+            <div class="custom-player-controls" id="custom-player-controls"
+              style="display: none; justify-content: center; align-items: center; gap: 12px; margin-top: 12px; margin-bottom: 5px; flex-wrap: wrap;">
               <button class="btn btn-secondary" id="btn-video-rewind" title="Retroceder 10 segundos">
                 <i class="fas fa-backward"></i> -10s
               </button>
               <button class="btn btn-secondary" id="btn-video-forward" title="Adelantar 10 segundos">
                 +10s <i class="fas fa-forward"></i>
               </button>
-              <select class="form-control" id="select-video-speed" style="width: auto; padding: 8px 12px; font-size: 0.85rem; cursor: pointer;" title="Velocidad de Reproducción (Ajustes)">
+              <select class="form-control" id="select-video-speed"
+                style="width: auto; padding: 8px 12px; font-size: 0.85rem; cursor: pointer;"
+                title="Velocidad de Reproducción (Ajustes)">
                 <option value="1">⚙️ 1.0x (Normal)</option>
                 <option value="1.25">⚡ 1.25x</option>
                 <option value="1.5">⚡ 1.5x</option>
@@ -344,13 +373,15 @@
                 <option value="0.75">🐢 0.75x</option>
               </select>
             </div>
-            
+
             <!-- Controles de finalización de video -->
             <div id="video-completion-container" class="video-completion-bar" style="display: none;">
               <span id="video-completion-text" class="video-completion-text">
-                <i class="fas fa-info-circle" style="color: var(--primary-color);"></i> Para avanzar, debes ver este video por completo.
+                <i class="fas fa-info-circle" style="color: var(--primary-color);"></i> Para avanzar, debes ver este
+                video por completo.
               </span>
-              <button id="btn-complete-iframe-video" class="btn btn-primary btn-sm" style="display: none; white-space: nowrap;">
+              <button id="btn-complete-iframe-video" class="btn btn-primary btn-sm"
+                style="display: none; white-space: nowrap;">
                 <i class="fas fa-check-circle"></i> Marcar Completado
               </button>
             </div>
@@ -358,19 +389,26 @@
             <!-- Formulario (Grupo de Preguntas) al Finalizar Clase -->
             <div id="lesson-feedback-container" class="lesson-feedback-card" style="display: none; margin-top: 20px;">
               <div class="feedback-card-header" style="margin-bottom: 20px;">
-                <h3 id="player-form-custom-title" style="font-size: 1.2rem; display: flex; align-items: center; gap: 10px; margin-bottom: 5px;">
-                  <i class="fas fa-clipboard-check" style="color: var(--accent-color);"></i> Formulario Evaluativo de la Clase
+                <h3 id="player-form-custom-title"
+                  style="font-size: 1.2rem; display: flex; align-items: center; gap: 10px; margin-bottom: 5px;">
+                  <i class="fas fa-clipboard-check" style="color: var(--accent-color);"></i> Formulario Evaluativo de la
+                  Clase
                 </h3>
-                <p style="font-size: 0.9rem; color: var(--text-secondary);">Responde este formulario para verificar tu aprendizaje y desbloquear el siguiente video.</p>
+                <p style="font-size: 0.9rem; color: var(--text-secondary);">Responde este formulario para verificar tu
+                  aprendizaje y desbloquear el siguiente video.</p>
               </div>
               <form id="form-lesson-feedback" onsubmit="event.preventDefault(); submitLessonFeedback();">
                 <!-- Tarjeta de Grupo de Preguntas del Formulario -->
-                <div class="questions-group-wrapper" id="questions-group-wrapper" style="display: none; margin-bottom: 25px; padding: 20px; background: rgba(0, 0, 0, 0.2); border: 1px solid var(--border-color); border-radius: 14px;">
-                  <div class="group-header" style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 15px; padding-bottom: 10px; border-bottom: 1px solid var(--border-color);">
-                    <h4 style="margin: 0; font-size: 1rem; color: var(--accent-color); display: flex; align-items: center; gap: 8px;">
+                <div class="questions-group-wrapper" id="questions-group-wrapper"
+                  style="display: none; margin-bottom: 25px; padding: 20px; background: rgba(0, 0, 0, 0.2); border: 1px solid var(--border-color); border-radius: 14px;">
+                  <div class="group-header"
+                    style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 15px; padding-bottom: 10px; border-bottom: 1px solid var(--border-color);">
+                    <h4
+                      style="margin: 0; font-size: 1rem; color: var(--accent-color); display: flex; align-items: center; gap: 8px;">
                       <i class="fas fa-layer-group"></i> Grupo de Preguntas del Formulario
                     </h4>
-                    <span id="group-questions-counter" class="badge" style="background: rgba(255, 255, 255, 0.15); color: var(--primary-color); border: 1px solid rgba(255, 255, 255, 0.3); font-size: 0.8rem; padding: 4px 10px; border-radius: 20px;">
+                    <span id="group-questions-counter" class="badge"
+                      style="background: rgba(255, 255, 255, 0.15); color: var(--primary-color); border: 1px solid rgba(255, 255, 255, 0.3); font-size: 0.8rem; padding: 4px 10px; border-radius: 20px;">
                       0 preguntas
                     </span>
                   </div>
@@ -381,44 +419,62 @@
 
                 <div class="form-group">
                   <label>¿Cómo calificas esta clase?</label>
-                  <div class="star-rating-group" id="star-rating-group" style="display: flex; align-items: center; gap: 6px; margin-top: 5px;">
-                    <i class="fas fa-star star-icon active" data-rating="1" style="font-size: 1.3rem; color: var(--warning-color); cursor: pointer;"></i>
-                    <i class="fas fa-star star-icon active" data-rating="2" style="font-size: 1.3rem; color: var(--warning-color); cursor: pointer;"></i>
-                    <i class="fas fa-star star-icon active" data-rating="3" style="font-size: 1.3rem; color: var(--warning-color); cursor: pointer;"></i>
-                    <i class="fas fa-star star-icon active" data-rating="4" style="font-size: 1.3rem; color: var(--warning-color); cursor: pointer;"></i>
-                    <i class="fas fa-star star-icon active" data-rating="5" style="font-size: 1.3rem; color: var(--warning-color); cursor: pointer;"></i>
-                    <span id="star-rating-text" style="font-size: 0.85rem; color: var(--text-secondary); margin-left: 8px;">5 de 5 estrellas</span>
+                  <div class="star-rating-group" id="star-rating-group"
+                    style="display: flex; align-items: center; gap: 6px; margin-top: 5px;">
+                    <i class="fas fa-star star-icon active" data-rating="1"
+                      style="font-size: 1.3rem; color: var(--warning-color); cursor: pointer;"></i>
+                    <i class="fas fa-star star-icon active" data-rating="2"
+                      style="font-size: 1.3rem; color: var(--warning-color); cursor: pointer;"></i>
+                    <i class="fas fa-star star-icon active" data-rating="3"
+                      style="font-size: 1.3rem; color: var(--warning-color); cursor: pointer;"></i>
+                    <i class="fas fa-star star-icon active" data-rating="4"
+                      style="font-size: 1.3rem; color: var(--warning-color); cursor: pointer;"></i>
+                    <i class="fas fa-star star-icon active" data-rating="5"
+                      style="font-size: 1.3rem; color: var(--warning-color); cursor: pointer;"></i>
+                    <span id="star-rating-text"
+                      style="font-size: 0.85rem; color: var(--text-secondary); margin-left: 8px;">5 de 5
+                      estrellas</span>
                   </div>
                 </div>
                 <div class="form-group">
-                  <label for="feedback-summary">¿Qué aprendiste en esta clase? <span style="color: var(--danger-color);">*</span></label>
-                  <textarea class="form-control" id="feedback-summary" placeholder="Escribe un breve resumen de los puntos clave aprendidos..." required style="min-height: 80px;"></textarea>
+                  <label for="feedback-summary">¿Qué aprendiste en esta clase? <span
+                      style="color: var(--danger-color);">*</span></label>
+                  <textarea class="form-control" id="feedback-summary"
+                    placeholder="Escribe un breve resumen de los puntos clave aprendidos..." required
+                    style="min-height: 80px;"></textarea>
                 </div>
                 <div class="form-group">
                   <label for="feedback-comments">Dudas o Comentarios para el Instructor (Opcional)</label>
-                  <textarea class="form-control" id="feedback-comments" placeholder="¿Tienes alguna duda o sugerencia sobre el tema?" style="min-height: 60px;"></textarea>
+                  <textarea class="form-control" id="feedback-comments"
+                    placeholder="¿Tienes alguna duda o sugerencia sobre el tema?" style="min-height: 60px;"></textarea>
                 </div>
-                <button type="submit" class="btn btn-success btn-block" id="btn-submit-feedback" style="margin-top: 15px;">
+                <button type="submit" class="btn btn-success btn-block" id="btn-submit-feedback"
+                  style="margin-top: 15px;">
                   <i class="fas fa-paper-plane"></i> Enviar Formulario y Desbloquear Siguiente Clase
                 </button>
               </form>
             </div>
-            
+
             <div class="class-title-info">
               <h2 id="player-lesson-title">Cargando título de clase...</h2>
               <div class="player-tabs-header">
-                <button class="player-tab-btn active" data-tab="tab-notes"><i class="fas fa-align-left"></i><span>Apuntes</span></button>
-                <button class="player-tab-btn" data-tab="tab-resources"><i class="fas fa-paperclip"></i><span>Material</span></button>
-                <button class="player-tab-btn" id="player-tab-homework" data-tab="tab-homework" style="display: none;"><i class="fas fa-upload"></i><span>Tarea</span></button>
+                <button class="player-tab-btn active" data-tab="tab-notes"><i
+                    class="fas fa-align-left"></i><span>Apuntes</span></button>
+                <button class="player-tab-btn" data-tab="tab-resources"><i
+                    class="fas fa-paperclip"></i><span>Material</span></button>
+                <button class="player-tab-btn" id="player-tab-homework" data-tab="tab-homework"
+                  style="display: none;"><i class="fas fa-upload"></i><span>Tarea</span></button>
               </div>
-              
+
               <div class="player-tabs-content">
                 <!-- Pestaña Apuntes -->
                 <div class="tab-pane active" id="tab-notes">
                   <p id="player-lesson-notes" style="white-space: pre-line;">
                     No hay apuntes adicionales para esta clase.
                   </p>
-                  <div id="player-instructor-reply-box" style="display: none; margin-top: 16px; padding: 14px; border-radius: 10px; background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.3);"></div>
+                  <div id="player-instructor-reply-box"
+                    style="display: none; margin-top: 16px; padding: 14px; border-radius: 10px; background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.3);">
+                  </div>
                 </div>
                 <!-- Pestaña Recursos/Documentos -->
                 <div class="tab-pane" id="tab-resources">
@@ -429,22 +485,35 @@
                 <!-- Pestaña Entregar Tarea (PDF / Google Drive) -->
                 <div class="tab-pane" id="tab-homework">
                   <div id="student-player-quota-meter" style="margin-bottom: 14px;"></div>
-                  <div id="homework-existing-status" style="display: none; margin-bottom: 16px; padding: 14px; border-radius: 12px; background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.3);"></div>
-                  <form id="form-submit-homework" onsubmit="event.preventDefault(); submitLessonHomework();" style="display: flex; flex-direction: column; gap: 14px;">
+                  <div id="homework-existing-status"
+                    style="display: none; margin-bottom: 16px; padding: 14px; border-radius: 12px; background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.3);">
+                  </div>
+                  <form id="form-submit-homework" onsubmit="event.preventDefault(); submitLessonHomework();"
+                    style="display: flex; flex-direction: column; gap: 14px;">
                     <div class="form-group" style="margin-bottom: 0;">
-                      <label for="homework-pdf-input"><strong><i class="fas fa-file-pdf" style="color: #ef4444; margin-right: 6px;"></i>Subir Tarea en PDF (Opcional, máx. 10 MB)</strong></label>
-                      <input type="file" class="form-control" id="homework-pdf-input" accept=".pdf,application/pdf" style="padding: 8px;">
+                      <label for="homework-pdf-input"><strong><i class="fas fa-file-pdf"
+                            style="color: #ef4444; margin-right: 6px;"></i>Subir Tarea en PDF (Opcional, máx. 10
+                          MB)</strong></label>
+                      <input type="file" class="form-control" id="homework-pdf-input" accept=".pdf,application/pdf"
+                        style="padding: 8px;">
                     </div>
                     <div class="form-group" style="margin-bottom: 0;">
-                      <label for="homework-drive-url"><strong><i class="fab fa-google-drive" style="color: #34d399; margin-right: 6px;"></i>Enlace de Google Drive (Recomendado para videos)</strong></label>
-                      <input type="url" class="form-control" id="homework-drive-url" placeholder="https://drive.google.com/file/d/...">
-                      <small style="color: var(--text-secondary); font-size: 0.78rem; display: block; margin-top: 4px;">Asegúrate de compartir el enlace de Drive con permiso "Cualquier persona con el enlace".</small>
+                      <label for="homework-drive-url"><strong><i class="fab fa-google-drive"
+                            style="color: #34d399; margin-right: 6px;"></i>Enlace de Google Drive (Recomendado para
+                          videos)</strong></label>
+                      <input type="url" class="form-control" id="homework-drive-url"
+                        placeholder="https://drive.google.com/file/d/...">
+                      <small
+                        style="color: var(--text-secondary); font-size: 0.78rem; display: block; margin-top: 4px;">Asegúrate
+                        de compartir el enlace de Drive con permiso "Cualquier persona con el enlace".</small>
                     </div>
                     <div class="form-group" style="margin-bottom: 0;">
                       <label for="homework-notes"><strong>Comentarios para el instructor (Opcional)</strong></label>
-                      <textarea class="form-control" id="homework-notes" rows="2" placeholder="Ej: Adjunto mi práctica en PDF y el enlace del video en Drive..."></textarea>
+                      <textarea class="form-control" id="homework-notes" rows="2"
+                        placeholder="Ej: Adjunto mi práctica en PDF y el enlace del video en Drive..."></textarea>
                     </div>
-                    <button type="submit" class="btn btn-primary" id="btn-submit-homework" style="align-self: flex-start; padding: 10px 20px;">
+                    <button type="submit" class="btn btn-primary" id="btn-submit-homework"
+                      style="align-self: flex-start; padding: 10px 20px;">
                       <i class="fas fa-paper-plane"></i> Enviar Tarea
                     </button>
                   </form>
@@ -467,13 +536,14 @@
                 </div>
               </div>
             </div>
-            
+
             <div class="syllabus-list" id="player-syllabus-list">
               <!-- Dinámico: Lista de módulos y lecciones -->
             </div>
 
             <!-- Botón para Quiz final (bloqueado/desbloqueado según progreso) -->
-            <div class="syllabus-footer" style="padding: 20px; border-top: 1px solid var(--border-color); background: rgba(0,0,0,0.05);">
+            <div class="syllabus-footer"
+              style="padding: 20px; border-top: 1px solid var(--border-color); background: rgba(0,0,0,0.05);">
               <button class="btn btn-primary btn-block" id="btn-start-quiz" disabled>
                 <i class="fas fa-award"></i> Realizar Cuestionario Final
               </button>
@@ -492,7 +562,7 @@
               <span id="quiz-progress-percent">20% Completado</span>
             </div>
           </div>
-          
+
           <div class="quiz-body">
             <div class="quiz-question-box">
               <h3 id="quiz-question-text">¿Pregunta de prueba?</h3>
@@ -501,10 +571,11 @@
               </div>
             </div>
           </div>
-          
+
           <div class="quiz-footer">
             <button class="btn btn-secondary" id="btn-quiz-exit">Salir del Cuestionario</button>
-            <button class="btn btn-primary" id="btn-quiz-next">Siguiente Pregunta <i class="fas fa-arrow-right"></i></button>
+            <button class="btn btn-primary" id="btn-quiz-next">Siguiente Pregunta <i
+                class="fas fa-arrow-right"></i></button>
           </div>
         </div>
       </section>
@@ -540,32 +611,34 @@
             <div class="certificate-layout" id="certificate-print-area">
               <div class="cert-header">
                 <div class="cert-logo">
-                  <img src="icon-192.png?v=2" alt="CentralEdu" style="width:24px;height:24px;border-radius:6px;vertical-align:middle;margin-right:6px;"> CentralEdu
+                  <img src="icon-192.png?v=2" alt="CentralEdu"
+                    style="width:24px;height:24px;border-radius:6px;vertical-align:middle;margin-right:6px;"> CentralEdu
                 </div>
                 <div class="cert-title">Certificado de Finalización</div>
               </div>
-              
+
               <div class="cert-body">
                 <p class="cert-presented-to">Otorgado con orgullo a</p>
                 <div class="cert-student-name" id="cert-display-student">Juan Pérez</div>
                 <p class="cert-description">
                   Por haber completado y aprobado con éxito la currícula total del curso formativo:
                   <br>
-                  <strong class="cert-course-name" id="cert-display-course">Introducción a Desarrollo Web Moderno</strong>
+                  <strong class="cert-course-name" id="cert-display-course">Introducción a Desarrollo Web
+                    Moderno</strong>
                 </p>
               </div>
-              
+
               <div class="cert-footer">
                 <div class="cert-signature">
                   <div class="signature-img" id="cert-display-signature">Carlos Mendoza</div>
                   <div class="signature-name" id="cert-display-instructor">Carlos Mendoza</div>
                   <div class="signature-title">Instructor del Curso</div>
                 </div>
-                
+
                 <div class="cert-badge">
                   <i class="fas fa-certificate"></i>
                 </div>
-                
+
                 <div class="cert-meta-info">
                   <div class="cert-date" id="cert-display-date">1 de Julio, 2026</div>
                   <div class="cert-code" id="cert-display-code">EDUT-987654</div>
@@ -581,7 +654,8 @@
       <!-- VISTA: PANEL DE ADMINISTRADOR -->
       <section class="view-panel" id="view-admin-panel">
         <div class="section-header">
-          <h2 id="admin-panel-title"><i class="fas fa-shield-alt" style="color: var(--accent-color);"></i> Panel de Administración</h2>
+          <h2 id="admin-panel-title"><i class="fas fa-shield-alt" style="color: var(--accent-color);"></i> Panel de
+            Administración</h2>
         </div>
 
         <!-- Barra Multi-Escuela (visible exclusivamente para Super Administrador) -->
@@ -595,26 +669,36 @@
 
         <!-- Todos los Usuarios -->
         <div class="section-header" style="margin-top: 30px;">
-          <h3><i class="fas fa-users" style="color: var(--primary-color); margin-right: 8px;"></i> Control Escolar y Usuarios</h3>
+          <h3><i class="fas fa-users" style="color: var(--primary-color); margin-right: 8px;"></i> Control Escolar y
+            Usuarios</h3>
           <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
-            <button type="button" class="btn btn-primary btn-sm" id="btn-bulk-assign-courses" onclick="openBulkAssignCoursesModal()" style="display: none; padding: 8px 14px;">
+            <button type="button" class="btn btn-primary btn-sm" id="btn-bulk-assign-courses"
+              onclick="openBulkAssignCoursesModal()" style="display: none; padding: 8px 14px;">
               <i class="fas fa-tasks"></i> Asignar a Seleccionados (<span id="bulk-selected-count">0</span>)
             </button>
-            <button class="btn btn-secondary btn-sm" id="btn-admin-reset-all-progress" style="display: none;" onclick="adminResetAllStudentsProgress()" title="Reiniciar avance de todos los estudiantes para realizar pruebas">
+            <button class="btn btn-secondary btn-sm" id="btn-admin-reset-all-progress" style="display: none;"
+              onclick="adminResetAllStudentsProgress()"
+              title="Reiniciar avance de todos los estudiantes para realizar pruebas">
               <i class="fas fa-undo" style="color: var(--warning-color);"></i> Reiniciar Avance (Pruebas)
             </button>
-            <button type="button" class="btn btn-success btn-sm" id="btn-admin-add-users" onclick="openAdminAddUsersModal()" style="padding: 8px 14px;" title="Registrar 1 usuario o importar lista de alumnos de la escuela">
+            <button type="button" class="btn btn-success btn-sm" id="btn-admin-add-users"
+              onclick="openAdminAddUsersModal()" style="padding: 8px 14px;"
+              title="Registrar 1 usuario o importar lista de alumnos de la escuela">
               <i class="fas fa-user-plus"></i> Agregar Usuarios
             </button>
-            <button type="button" class="btn btn-primary btn-sm" id="btn-admin-new-announcement" onclick="openAnnouncementModal(null)" style="padding: 8px 14px;" title="Publicar anuncio o comunicado">
+            <button type="button" class="btn btn-primary btn-sm" id="btn-admin-new-announcement"
+              onclick="openAnnouncementModal(null)" style="padding: 8px 14px;" title="Publicar anuncio o comunicado">
               <i class="fas fa-bullhorn"></i> Publicar Anuncio
             </button>
-            <button type="button" class="btn btn-secondary btn-sm" id="btn-admin-export-excel" onclick="exportAdminUsersToExcel()" style="padding: 8px 14px;" title="Exportar lista a Excel">
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-admin-export-excel"
+              onclick="exportAdminUsersToExcel()" style="padding: 8px 14px;" title="Exportar lista a Excel">
               <i class="fas fa-file-excel" style="color: #10b981;"></i> Exportar Excel
             </button>
             <div class="search-bar-container">
               <i class="fas fa-search search-icon"></i>
-              <input type="search" id="admin-user-search" name="admin_filter_nofill" autocomplete="off" autocorrect="off" spellcheck="false" readonly onfocus="this.removeAttribute('readonly')" placeholder="Buscar por nombre, matrícula, correo...">
+              <input type="search" id="admin-user-search" name="admin_filter_nofill" autocomplete="off"
+                autocorrect="off" spellcheck="false" readonly onfocus="this.removeAttribute('readonly')"
+                placeholder="Buscar por nombre, matrícula, correo...">
             </div>
           </div>
         </div>
@@ -628,7 +712,8 @@
               <thead>
                 <tr>
                   <th style="width: 36px; text-align: center;">
-                    <input type="checkbox" id="select-all-students-cb" onchange="toggleSelectAllStudents(this.checked)" title="Seleccionar alumnos visibles" style="width: 15px; height: 15px; cursor: pointer;">
+                    <input type="checkbox" id="select-all-students-cb" onchange="toggleSelectAllStudents(this.checked)"
+                      title="Seleccionar alumnos visibles" style="width: 15px; height: 15px; cursor: pointer;">
                   </th>
                   <th>Usuario / Matrícula</th>
                   <th>Contacto</th>
@@ -638,7 +723,10 @@
                 </tr>
               </thead>
               <tbody id="admin-users-table-body">
-                <tr><td colspan="6" style="text-align: center; padding: 30px; color: var(--text-secondary);">Cargando usuarios...</td></tr>
+                <tr>
+                  <td colspan="6" style="text-align: center; padding: 30px; color: var(--text-secondary);">Cargando
+                    usuarios...</td>
+                </tr>
               </tbody>
             </table>
           </div>
@@ -650,8 +738,10 @@
         <!-- Anuncios y Comunicados Publicados (visible para Admin y Coordinador) -->
         <div id="admin-announcements-section" style="margin-top: 34px;">
           <div class="section-header" style="margin-bottom: 14px;">
-            <h3><i class="fas fa-bullhorn" style="color: var(--accent-color); margin-right: 8px;"></i> Anuncios y Comunicados Publicados</h3>
-            <button type="button" class="btn btn-primary btn-sm" onclick="openAnnouncementModal(null)" style="padding: 8px 14px;">
+            <h3><i class="fas fa-bullhorn" style="color: var(--accent-color); margin-right: 8px;"></i> Anuncios y
+              Comunicados Publicados</h3>
+            <button type="button" class="btn btn-primary btn-sm" onclick="openAnnouncementModal(null)"
+              style="padding: 8px 14px;">
               <i class="fas fa-plus"></i> Nuevo Anuncio
             </button>
           </div>
@@ -668,7 +758,10 @@
                   </tr>
                 </thead>
                 <tbody id="admin-announcements-table-body">
-                  <tr><td colspan="5" style="text-align: center; padding: 24px; color: var(--text-secondary);">Cargando anuncios...</td></tr>
+                  <tr>
+                    <td colspan="5" style="text-align: center; padding: 24px; color: var(--text-secondary);">Cargando
+                      anuncios...</td>
+                  </tr>
                 </tbody>
               </table>
             </div>
@@ -693,7 +786,10 @@
                 </tr>
               </thead>
               <tbody id="admin-certificates-table-body">
-                <tr><td colspan="5" style="text-align: center; padding: 24px; color: var(--text-secondary);">Cargando certificados...</td></tr>
+                <tr>
+                  <td colspan="5" style="text-align: center; padding: 24px; color: var(--text-secondary);">Cargando
+                    certificados...</td>
+                </tr>
               </tbody>
             </table>
           </div>
@@ -702,7 +798,7 @@
       </section>
 
       <!-- ==================== PORTAL INSTRUCTOR ==================== -->
-      
+
       <!-- VISTA: DASHBOARD INSTRUCTOR -->
       <section class="view-panel" id="view-instructor-dashboard">
         <div class="section-header instructor-panel-header">
@@ -753,14 +849,16 @@
               </div>
             </div>
             <div class="stat-card">
-              <div class="stat-icon" style="color: var(--success-color); background: rgba(16,185,129,0.1);"><i class="fas fa-graduation-cap"></i></div>
+              <div class="stat-icon" style="color: var(--success-color); background: rgba(16,185,129,0.1);"><i
+                  class="fas fa-graduation-cap"></i></div>
               <div class="stat-details">
                 <h3 id="stat-total-certificates">0</h3>
                 <p>Certificados Emitidos</p>
               </div>
             </div>
             <div class="stat-card">
-              <div class="stat-icon" style="color: var(--warning-color); background: rgba(245,158,11,0.1);"><i class="fas fa-clipboard-list"></i></div>
+              <div class="stat-icon" style="color: var(--warning-color); background: rgba(245,158,11,0.1);"><i
+                  class="fas fa-clipboard-list"></i></div>
               <div class="stat-details">
                 <h3 id="stat-active-students">0</h3>
                 <p>Estudiantes Evaluados</p>
@@ -768,7 +866,8 @@
             </div>
           </div>
 
-          <div class="section-header" style="margin-top: 40px; flex-direction: column; align-items: flex-start; gap: 15px; margin-bottom: 25px;">
+          <div class="section-header"
+            style="margin-top: 40px; flex-direction: column; align-items: flex-start; gap: 15px; margin-bottom: 25px;">
             <h3>Tus Cursos Administrados</h3>
             <div class="category-filters-container" id="instructor-category-filters"></div>
           </div>
@@ -811,7 +910,8 @@
                 Programa sesiones de Zoom, comparte las invitaciones y coordina las fechas de tus clases en vivo.
               </p>
             </div>
-            <button class="btn btn-primary" id="btn-new-live-session" onclick="openLiveSessionModal()" style="background: #2D8CFF; border-color: #2D8CFF;">
+            <button class="btn btn-primary" id="btn-new-live-session" onclick="openLiveSessionModal()"
+              style="background: #2D8CFF; border-color: #2D8CFF;">
               <i class="fas fa-video"></i> Programar Clase en Vivo
             </button>
           </div>
@@ -845,9 +945,11 @@
           <div class="section-header instructor-panel-header" style="margin-bottom: 25px;">
             <div>
               <h3>Tablón de Anuncios y Comunicados</h3>
-              <p style="color: var(--text-secondary); font-size: 0.9rem; margin-top: 4px;">Publica noticias, recordatorios o avisos importantes que verán todos tus estudiantes.</p>
+              <p style="color: var(--text-secondary); font-size: 0.9rem; margin-top: 4px;">Publica noticias,
+                recordatorios o avisos importantes que verán todos tus estudiantes.</p>
             </div>
-            <button class="btn btn-primary" id="btn-new-announcement" onclick="openAnnouncementModal()" style="display: inline-flex; align-items: center; gap: 8px; padding: 10px 20px; font-weight: 600;">
+            <button class="btn btn-primary" id="btn-new-announcement" onclick="openAnnouncementModal()"
+              style="display: inline-flex; align-items: center; gap: 8px; padding: 10px 20px; font-weight: 600;">
               <i class="fas fa-bullhorn"></i> Publicar Nuevo Anuncio
             </button>
           </div>
@@ -879,9 +981,11 @@
           <div class="section-header instructor-panel-header" style="margin-bottom: 25px;">
             <div>
               <h3>Entregas de Tareas (PDF y Google Drive)</h3>
-              <p style="color: var(--text-secondary); font-size: 0.9rem; margin-top: 4px;">Revisa los archivos PDF y videos en Google Drive enviados por tus estudiantes y asigna calificación.</p>
+              <p style="color: var(--text-secondary); font-size: 0.9rem; margin-top: 4px;">Revisa los archivos PDF y
+                videos en Google Drive enviados por tus estudiantes y asigna calificación.</p>
             </div>
-            <button class="btn btn-secondary" type="button" onclick="loadInstructorHomeworkSubmissions()" style="display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px;">
+            <button class="btn btn-secondary" type="button" onclick="loadInstructorHomeworkSubmissions()"
+              style="display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px;">
               <i class="fas fa-sync-alt"></i> Actualizar Entregas
             </button>
           </div>
@@ -914,9 +1018,11 @@
           <div class="section-header instructor-panel-header" style="margin-bottom: 25px;">
             <div>
               <h3>Retroalimentación Magisterial</h3>
-              <p style="color: var(--text-secondary); font-size: 0.9rem; margin-top: 4px;">Consulta las estrellas, aprendizajes y dudas que tus estudiantes enviaron al completar cada video.</p>
+              <p style="color: var(--text-secondary); font-size: 0.9rem; margin-top: 4px;">Consulta las estrellas,
+                aprendizajes y dudas que tus estudiantes enviaron al completar cada video.</p>
             </div>
-            <button class="btn btn-secondary" type="button" onclick="loadInstructorFeedbacks()" style="display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px;">
+            <button class="btn btn-secondary" type="button" onclick="loadInstructorFeedbacks()"
+              style="display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px;">
               <i class="fas fa-sync-alt"></i> Actualizar
             </button>
           </div>
@@ -949,14 +1055,16 @@
           <div class="section-header instructor-panel-header" style="margin-bottom: 20px;">
             <div>
               <h3>Chat con Alumnos</h3>
-              <p style="color: var(--text-secondary); font-size: 0.9rem;">Conversaciones directas en tiempo real con tus estudiantes.</p>
+              <p style="color: var(--text-secondary); font-size: 0.9rem;">Conversaciones directas en tiempo real con tus
+                estudiantes.</p>
             </div>
           </div>
           <div class="chat-shell">
             <div class="chat-sidebar">
               <div class="chat-sidebar-header" style="display:flex;flex-direction:column;gap:8px;">
                 <span>Alumnos</span>
-                <input type="text" id="ins-chat-search" class="form-control" placeholder="Buscar alumno..." style="padding:7px 10px;font-size:0.84rem;" oninput="renderInstructorChatContacts()">
+                <input type="text" id="ins-chat-search" class="form-control" placeholder="Buscar alumno..."
+                  style="padding:7px 10px;font-size:0.84rem;" oninput="renderInstructorChatContacts()">
               </div>
               <div id="ins-chat-contacts" class="chat-contacts-list">
                 <!-- Dinámico -->
@@ -973,7 +1081,8 @@
                 </div>
               </div>
               <form id="ins-chat-form" class="chat-input-bar" onsubmit="sendInstructorChatMessage(event)">
-                <input type="text" id="ins-chat-input" class="form-control" placeholder="Escribe una respuesta para el alumno..." autocomplete="off" disabled>
+                <input type="text" id="ins-chat-input" class="form-control"
+                  placeholder="Escribe una respuesta para el alumno..." autocomplete="off" disabled>
                 <button type="submit" id="ins-chat-send-btn" class="btn btn-primary" disabled>
                   <i class="fas fa-paper-plane"></i> Enviar
                 </button>
@@ -987,16 +1096,21 @@
           <div class="section-header instructor-panel-header" style="margin-bottom: 20px; flex-wrap: wrap; gap: 12px;">
             <div>
               <h3>Calificaciones por Materia</h3>
-              <p style="color: var(--text-secondary); font-size: 0.9rem;">Concentrado de Tareas (60%), Examen Final (40%) y Promedio Final de tus alumnos.</p>
+              <p style="color: var(--text-secondary); font-size: 0.9rem;">Concentrado de Tareas (60%), Examen Final
+                (40%) y Promedio Final de tus alumnos.</p>
             </div>
             <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-              <select id="ins-grades-course-select" class="form-control" onchange="renderInstructorGradesTable()" style="min-width: 210px; width: auto;"></select>
-              <button type="button" class="btn btn-secondary btn-sm" onclick="exportInstructorGradesToExcel()" style="padding: 8px 14px;" title="Exportar calificaciones a Excel">
+              <select id="ins-grades-course-select" class="form-control" onchange="renderInstructorGradesTable()"
+                style="min-width: 210px; width: auto;"></select>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="exportInstructorGradesToExcel()"
+                style="padding: 8px 14px;" title="Exportar calificaciones a Excel">
                 <i class="fas fa-file-excel" style="color: #10b981;"></i> Exportar Excel
               </button>
               <div class="search-bar-container">
                 <i class="fas fa-search search-icon"></i>
-                <input type="search" id="ins-grades-search" name="grades_filter_nofill" autocomplete="off" autocorrect="off" spellcheck="false" readonly onfocus="this.removeAttribute('readonly')" placeholder="Buscar alumno o matrícula..." oninput="renderInstructorGradesTable()">
+                <input type="search" id="ins-grades-search" name="grades_filter_nofill" autocomplete="off"
+                  autocorrect="off" spellcheck="false" readonly onfocus="this.removeAttribute('readonly')"
+                  placeholder="Buscar alumno o matrícula..." oninput="renderInstructorGradesTable()">
               </div>
             </div>
           </div>
@@ -1015,7 +1129,10 @@
                   </tr>
                 </thead>
                 <tbody id="ins-grades-table-body">
-                  <tr><td colspan="6" style="text-align: center; padding: 30px; color: var(--text-secondary);">Cargando calificaciones...</td></tr>
+                  <tr>
+                    <td colspan="6" style="text-align: center; padding: 30px; color: var(--text-secondary);">Cargando
+                      calificaciones...</td>
+                  </tr>
                 </tbody>
               </table>
             </div>
@@ -1044,11 +1161,13 @@
             <form id="form-course-general">
               <div class="form-group">
                 <label for="edit-course-title">Título del Curso</label>
-                <input type="text" class="form-control" id="edit-course-title" placeholder="Ej: Figma para principiantes" required>
+                <input type="text" class="form-control" id="edit-course-title"
+                  placeholder="Ej: Figma para principiantes" required>
               </div>
               <div class="form-group">
                 <label for="edit-course-description">Descripción</label>
-                <textarea class="form-control" id="edit-course-description" placeholder="De qué trata el curso..." required></textarea>
+                <textarea class="form-control" id="edit-course-description" placeholder="De qué trata el curso..."
+                  required></textarea>
               </div>
               <div class="form-group">
                 <label for="edit-course-instructor">Instructor que imparte</label>
@@ -1074,7 +1193,8 @@
                     <option value="Intermedio">🟡 Intermedio (Requiere asignación del instructor)</option>
                     <option value="Avanzado">🟣 Avanzado (Requiere asignación del instructor)</option>
                   </select>
-                  <small style="color: var(--text-secondary); font-size: 0.78rem; margin-top: 4px; display: block; line-height: 1.3;">
+                  <small
+                    style="color: var(--text-secondary); font-size: 0.78rem; margin-top: 4px; display: block; line-height: 1.3;">
                     * <strong>Principiante:</strong> Todo alumno nuevo lo verá al registrarse.<br>
                     * <strong>Intermedio / Avanzado:</strong> Ocultos hasta que los asignes en "Control de Estudiantes".
                   </small>
@@ -1090,26 +1210,36 @@
                   <option value="linear-gradient(135deg, #f857a6 0%, #ff5858 100%)">Color: Rojo Fuego</option>
                 </select>
                 <div style="margin-top: 10px;">
-                  <input type="file" id="edit-course-cover-file" accept="image/*" style="display: none;" onchange="handleCourseCoverUpload(event)">
-                  <div id="edit-course-cover-empty" style="border: 1.5px dashed var(--border-color); border-radius: 12px; padding: 14px; text-align: center; background: rgba(99, 102, 241, 0.04);">
-                    <button type="button" class="btn btn-secondary" style="width: 100%; justify-content: center; gap: 8px;" onclick="document.getElementById('edit-course-cover-file').click()">
+                  <input type="file" id="edit-course-cover-file" accept="image/*" style="display: none;"
+                    onchange="handleCourseCoverUpload(event)">
+                  <div id="edit-course-cover-empty"
+                    style="border: 1.5px dashed var(--border-color); border-radius: 12px; padding: 14px; text-align: center; background: rgba(99, 102, 241, 0.04);">
+                    <button type="button" class="btn btn-secondary"
+                      style="width: 100%; justify-content: center; gap: 8px;"
+                      onclick="document.getElementById('edit-course-cover-file').click()">
                       <i class="fas fa-image"></i> Subir Imagen Personalizada
                     </button>
                     <small style="display: block; margin-top: 6px; color: var(--text-secondary); font-size: 0.76rem;">
                       JPG, PNG o WebP. Se ajustará automáticamente al recuadro de la materia.
                     </small>
                   </div>
-                  <div id="edit-course-cover-preview-wrap" style="display: none; border: 1px solid var(--border-color); border-radius: 12px; overflow: hidden; background: var(--bg-primary);">
-                    <div id="edit-course-cover-preview" style="height: 145px; width: 100%; background-size: cover; background-position: center; background-repeat: no-repeat; position: relative;">
-                      <span style="position: absolute; bottom: 8px; right: 8px; background: rgba(15, 23, 42, 0.78); color: #fff; font-size: 0.72rem; font-weight: 600; padding: 3px 9px; border-radius: 20px;">
+                  <div id="edit-course-cover-preview-wrap"
+                    style="display: none; border: 1px solid var(--border-color); border-radius: 12px; overflow: hidden; background: var(--bg-primary);">
+                    <div id="edit-course-cover-preview"
+                      style="height: 145px; width: 100%; background-size: cover; background-position: center; background-repeat: no-repeat; position: relative;">
+                      <span
+                        style="position: absolute; bottom: 8px; right: 8px; background: rgba(15, 23, 42, 0.78); color: #fff; font-size: 0.72rem; font-weight: 600; padding: 3px 9px; border-radius: 20px;">
                         <i class="fas fa-check-circle" style="color: #34d399;"></i> Portada activa
                       </span>
                     </div>
                     <div style="display: flex; gap: 8px; padding: 10px;">
-                      <button type="button" class="btn btn-secondary" style="flex: 1; padding: 7px 10px; font-size: 0.8rem;" onclick="document.getElementById('edit-course-cover-file').click()">
+                      <button type="button" class="btn btn-secondary"
+                        style="flex: 1; padding: 7px 10px; font-size: 0.8rem;"
+                        onclick="document.getElementById('edit-course-cover-file').click()">
                         <i class="fas fa-sync-alt"></i> Cambiar imagen
                       </button>
-                      <button type="button" class="btn btn-danger" style="padding: 7px 12px; font-size: 0.8rem;" onclick="clearCourseCoverImage()" title="Quitar imagen y volver a usar el color">
+                      <button type="button" class="btn btn-danger" style="padding: 7px 12px; font-size: 0.8rem;"
+                        onclick="clearCourseCoverImage()" title="Quitar imagen y volver a usar el color">
                         <i class="fas fa-trash-alt"></i> Quitar
                       </button>
                     </div>
@@ -1123,29 +1253,37 @@
           <div class="editor-main">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
               <h3>Currículum del Curso</h3>
-              <button class="btn btn-secondary" id="btn-editor-add-module" style="padding: 8px 16px; font-size: 0.85rem;">
+              <button class="btn btn-secondary" id="btn-editor-add-module"
+                style="padding: 8px 16px; font-size: 0.85rem;">
                 <i class="fas fa-plus"></i> Agregar Módulo
               </button>
             </div>
-            
+
             <div class="curriculum-builder-container" id="curriculum-builder-list">
               <!-- Dinámico: Módulos y sus lecciones para editar -->
             </div>
 
             <!-- Configuración del Formulario (Grupo de Preguntas) -->
-            <div class="section-header" style="margin-top: 40px; margin-bottom: 20px; border-top: 1px solid var(--border-color); padding-top: 30px;">
+            <div class="section-header"
+              style="margin-top: 40px; margin-bottom: 20px; border-top: 1px solid var(--border-color); padding-top: 30px;">
               <div>
                 <h3 style="margin-bottom: 4px;">Formulario (Grupo de Preguntas Post-Video)</h3>
-                <p style="font-size: 0.85rem; color: var(--text-secondary); margin: 0;">Configura el nombre del formulario y las preguntas que responderá el alumno al finalizar cada clase para habilitar la siguiente.</p>
+                <p style="font-size: 0.85rem; color: var(--text-secondary); margin: 0;">Configura el nombre del
+                  formulario y las preguntas que responderá el alumno al finalizar cada clase para habilitar la
+                  siguiente.</p>
               </div>
-              <button class="btn btn-secondary" id="btn-editor-add-question" style="padding: 8px 16px; font-size: 0.85rem; margin-top: 10px;">
+              <button class="btn btn-secondary" id="btn-editor-add-question"
+                style="padding: 8px 16px; font-size: 0.85rem; margin-top: 10px;">
                 <i class="fas fa-plus"></i> Agregar Pregunta al Formulario
               </button>
             </div>
-            
-            <div class="form-group" style="margin-bottom: 20px; background: rgba(255, 255, 255, 0.03); padding: 15px; border-radius: 12px; border: 1px solid var(--border-color);">
-              <label for="edit-course-form-title" style="font-weight: 600; color: var(--text-primary);">Nombre del Formulario</label>
-              <input type="text" class="form-control" id="edit-course-form-title" placeholder="Ej: Formulario de Evaluación de la Lección" value="Formulario de Evaluación y Comprensión">
+
+            <div class="form-group"
+              style="margin-bottom: 20px; background: rgba(255, 255, 255, 0.03); padding: 15px; border-radius: 12px; border: 1px solid var(--border-color);">
+              <label for="edit-course-form-title" style="font-weight: 600; color: var(--text-primary);">Nombre del
+                Formulario</label>
+              <input type="text" class="form-control" id="edit-course-form-title"
+                placeholder="Ej: Formulario de Evaluación de la Lección" value="Formulario de Evaluación y Comprensión">
             </div>
 
             <div id="quiz-builder-questions-list" style="display: flex; flex-direction: column; gap: 15px;">
@@ -1159,7 +1297,7 @@
   </div>
 
   <!-- ==================== MODALES MODULARES ==================== -->
-  
+
   <!-- MODAL: AGREGAR MÓDULO -->
   <div class="modal-overlay" id="modal-add-module">
     <div class="modal-box">
@@ -1170,7 +1308,8 @@
       <div class="modal-body">
         <div class="form-group">
           <label for="new-module-title">Título del Módulo</label>
-          <input type="text" class="form-control" id="new-module-title" placeholder="Ej: Módulo 1: Introducción a la materia" required>
+          <input type="text" class="form-control" id="new-module-title"
+            placeholder="Ej: Módulo 1: Introducción a la materia" required>
         </div>
       </div>
       <div class="modal-footer">
@@ -1190,9 +1329,10 @@
       <div class="modal-body">
         <div class="form-group">
           <label for="new-lesson-title">Título de la Clase</label>
-          <input type="text" class="form-control" id="new-lesson-title" placeholder="Ej: 1.1 Conceptos Básicos" required>
+          <input type="text" class="form-control" id="new-lesson-title" placeholder="Ej: 1.1 Conceptos Básicos"
+            required>
         </div>
-        
+
         <div class="form-row">
           <div class="form-group">
             <label for="new-lesson-type">Tipo de Contenido</label>
@@ -1203,7 +1343,8 @@
           </div>
           <div class="form-group" id="lesson-duration-group">
             <label for="new-lesson-duration">Duración / Estimado</label>
-            <input type="text" class="form-control" id="new-lesson-duration" placeholder="Ej: 12:45 o 15 min" value="10:00">
+            <input type="text" class="form-control" id="new-lesson-duration" placeholder="Ej: 12:45 o 15 min"
+              value="10:00">
           </div>
         </div>
 
@@ -1220,16 +1361,20 @@
         <div class="form-group" id="group-lesson-gdrive">
           <div id="lesson-gdrive-status-banner" style="margin-bottom: 8px; font-size: 0.79rem;"></div>
           <div class="file-upload-wrapper">
-            <input type="file" class="file-upload-input" id="new-lesson-gdrive-input" accept="video/*,application/pdf,.pdf,.mp4,.mov,.webm,.m4v" onchange="handleLessonGdriveFileSelect(event)">
-            <div class="file-upload-btn" style="border-color: rgba(16, 185, 129, 0.45); background: rgba(16, 185, 129, 0.04);">
+            <input type="file" class="file-upload-input" id="new-lesson-gdrive-input"
+              accept="video/*,application/pdf,.pdf,.mp4,.mov,.webm,.m4v" onchange="handleLessonGdriveFileSelect(event)">
+            <div class="file-upload-btn"
+              style="border-color: rgba(16, 185, 129, 0.45); background: rgba(16, 185, 129, 0.04);">
               <i class="fab fa-google-drive" style="color: #10b981;"></i>
-              <span id="gdrive-upload-status">Selecciona el Video (.MP4) o PDF de la clase para subirlo directo a Drive</span>
+              <span id="gdrive-upload-status">Selecciona el Video (.MP4) o PDF de la clase para subirlo directo a
+                Drive</span>
               <span class="filename-preview" id="gdrive-filename-preview" style="display: none;">clase.mp4</span>
             </div>
           </div>
           <div id="gdrive-upload-progress-box" style="display: none; margin-top: 10px;" class="quota-meter-box">
             <div class="quota-meter-header" style="margin-bottom: 5px; font-size: 0.8rem;">
-              <strong id="gdrive-upload-progress-label" style="color: var(--text-primary);"><i class="fas fa-circle-notch fa-spin" style="color:#10b981;"></i> Subiendo a Google Drive...</strong>
+              <strong id="gdrive-upload-progress-label" style="color: var(--text-primary);"><i
+                  class="fas fa-circle-notch fa-spin" style="color:#10b981;"></i> Subiendo a Google Drive...</strong>
               <span id="gdrive-upload-progress-pct" style="font-weight: 800; color: #10b981;">0%</span>
             </div>
             <div class="quota-meter-track">
@@ -1241,7 +1386,8 @@
         <!-- Grupo Entrada URL -->
         <div class="form-group" id="group-lesson-url" style="display: none;">
           <label for="new-lesson-url">URL del Recurso (YouTube, Google Drive, Vimeo o enlace directo)</label>
-          <input type="url" class="form-control" id="new-lesson-url" placeholder="https://youtu.be/... o https://drive.google.com/...">
+          <input type="url" class="form-control" id="new-lesson-url"
+            placeholder="https://youtu.be/... o https://drive.google.com/...">
         </div>
 
         <!-- Grupo Subida de Archivos Local -->
@@ -1260,20 +1406,27 @@
 
         <div class="form-group">
           <label for="new-lesson-notes">Apuntes / Notas de la Clase</label>
-          <textarea class="form-control" id="new-lesson-notes" placeholder="Agrega notas clave, enlaces de interés o instrucciones para tus alumnos..."></textarea>
+          <textarea class="form-control" id="new-lesson-notes"
+            placeholder="Agrega notas clave, enlaces de interés o instrucciones para tus alumnos..."></textarea>
         </div>
 
         <div class="form-group">
-          <label for="new-lesson-material-url"><i class="fas fa-paperclip" style="color: var(--accent-color);"></i> Material de Apoyo (PDF, Guía o Enlace)</label>
-          <input type="url" class="form-control" id="new-lesson-material-url" placeholder="https://drive.google.com/... o enlace directo a tu PDF">
-          <small style="color: var(--text-secondary); font-size: 0.78rem;">Opcional: Pega el enlace de tus diapositivas, guía en PDF o recursos en Google Drive para que tus alumnos los descarguen.</small>
+          <label for="new-lesson-material-url"><i class="fas fa-paperclip" style="color: var(--accent-color);"></i>
+            Material de Apoyo (PDF, Guía o Enlace)</label>
+          <input type="url" class="form-control" id="new-lesson-material-url"
+            placeholder="https://drive.google.com/... o enlace directo a tu PDF">
+          <small style="color: var(--text-secondary); font-size: 0.78rem;">Opcional: Pega el enlace de tus diapositivas,
+            guía en PDF o recursos en Google Drive para que tus alumnos los descarguen.</small>
         </div>
 
         <div class="form-group" style="margin-bottom: 0;">
-          <label class="custom-checkbox" style="display: flex; align-items: center; gap: 10px; cursor: pointer; padding: 10px 12px; background: rgba(255,255,255,0.03); border: 1px solid var(--border-color); border-radius: 8px;">
-            <input type="checkbox" id="new-lesson-requires-homework" style="width: 18px; height: 18px; accent-color: var(--accent-color);">
+          <label class="custom-checkbox"
+            style="display: flex; align-items: center; gap: 10px; cursor: pointer; padding: 10px 12px; background: rgba(255,255,255,0.03); border: 1px solid var(--border-color); border-radius: 8px;">
+            <input type="checkbox" id="new-lesson-requires-homework"
+              style="width: 18px; height: 18px; accent-color: var(--accent-color);">
             <span style="font-size: 0.88rem; color: var(--text-primary); font-weight: 500;">
-              <i class="fas fa-upload" style="color: #34d399; margin-right: 6px;"></i> Esta clase requiere entrega de tarea (PDF / Google Drive)
+              <i class="fas fa-upload" style="color: #34d399; margin-right: 6px;"></i> Esta clase requiere entrega de
+              tarea (PDF / Google Drive)
             </span>
           </label>
         </div>
@@ -1293,13 +1446,16 @@
         <button class="btn-icon modal-close-btn"><i class="fas fa-times"></i></button>
       </div>
       <div class="modal-body">
-        <div style="background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.25); border-radius: 8px; padding: 12px 14px; margin-bottom: 16px; font-size: 0.85rem; color: #34d399; line-height: 1.45;">
+        <div
+          style="background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.25); border-radius: 8px; padding: 12px 14px; margin-bottom: 16px; font-size: 0.85rem; color: #34d399; line-height: 1.45;">
           <i class="fas fa-info-circle"></i> <strong>Reglas de acceso a los cursos:</strong><br>
           • 🟢 <strong>Principiante:</strong> Disponibles automáticamente para todos los alumnos registrados.<br>
-          • 🟡 <strong>Intermedio</strong> y 🟣 <strong>Avanzado:</strong> Marca las casillas de los cursos que deseas desbloquear específicamente para este estudiante.
+          • 🟡 <strong>Intermedio</strong> y 🟣 <strong>Avanzado:</strong> Marca las casillas de los cursos que deseas
+          desbloquear específicamente para este estudiante.
         </div>
-        
-        <div class="student-info-summary" style="background: rgba(255, 255, 255, 0.05); padding: 12px 15px; border-radius: 8px; margin-bottom: 20px; border: 1px solid var(--border-color);">
+
+        <div class="student-info-summary"
+          style="background: rgba(255, 255, 255, 0.05); padding: 12px 15px; border-radius: 8px; margin-bottom: 20px; border: 1px solid var(--border-color);">
           <div class="summary-item" style="margin-bottom: 5px; display: flex; justify-content: space-between;">
             <span class="label" style="font-weight: 600; color: var(--text-secondary);">Estudiante:</span>
             <span class="value" id="assign-student-name" style="color: var(--text-primary); font-weight: 500;">-</span>
@@ -1312,7 +1468,8 @@
 
         <div class="form-group">
           <label style="font-weight: 600; display: block; margin-bottom: 10px;">Selección de Cursos</label>
-          <div class="courses-checkbox-list" id="assign-courses-list" style="display: flex; flex-direction: column; gap: 10px; max-height: 250px; overflow-y: auto; padding: 5px; background: rgba(0,0,0,0.2); border-radius: 8px; border: 1px solid var(--border-color);">
+          <div class="courses-checkbox-list" id="assign-courses-list"
+            style="display: flex; flex-direction: column; gap: 10px; max-height: 250px; overflow-y: auto; padding: 5px; background: rgba(0,0,0,0.2); border-radius: 8px; border: 1px solid var(--border-color);">
             <!-- Se poblará dinámicamente -->
           </div>
         </div>
@@ -1356,46 +1513,58 @@
         <form id="auth-login-form" class="auth-form-panel active" onsubmit="event.preventDefault(); submitLogin();">
           <div class="form-group">
             <label for="login-identifier">Usuario, Correo o Celular</label>
-            <input type="text" class="form-control" id="login-identifier" placeholder="usuario, email o celular" required autocomplete="username">
+            <input type="text" class="form-control" id="login-identifier" placeholder="usuario, email o celular"
+              required autocomplete="username">
           </div>
           <div class="form-group">
             <label for="login-password">Contraseña</label>
-            <input type="password" class="form-control" id="login-password" placeholder="••••••••" required autocomplete="current-password">
+            <input type="password" class="form-control" id="login-password" placeholder="••••••••" required
+              autocomplete="current-password">
           </div>
-          <button type="submit" id="btn-submit-login" onclick="submitLogin()" class="btn btn-primary btn-block" style="margin-top: 25px;">
+          <button type="submit" id="btn-submit-login" onclick="submitLogin()" class="btn btn-primary btn-block"
+            style="margin-top: 25px;">
             Iniciar Sesión <i class="fas fa-sign-in-alt"></i>
           </button>
           <div class="auth-footer-links" style="display: flex; justify-content: center; gap: 16px; flex-wrap: wrap;">
             <span class="auth-link" onclick="startRecoveryFlow()">¿Olvidaste tu contraseña?</span>
-            <span class="auth-link" onclick="openPrivacyPolicyModal()"><i class="fas fa-shield-alt" style="margin-right: 4px;"></i>Política de Privacidad</span>
+            <span class="auth-link" onclick="openPrivacyPolicyModal()"><i class="fas fa-shield-alt"
+                style="margin-right: 4px;"></i>Política de Privacidad</span>
           </div>
         </form>
 
         <!-- FORMULARIO 2: REGISTRO DE ESTUDIANTE -->
         <form id="auth-register-form" class="auth-form-panel" onsubmit="event.preventDefault(); submitRegister();">
           <div class="form-group">
-            <label for="register-fullname">Nombre Completo <small style="color: var(--accent-color);">(para tus reconocimientos y certificados)</small></label>
-            <input type="text" class="form-control" id="register-fullname" placeholder="Ej: Juan Carlos Pérez García" required autocomplete="name">
+            <label for="register-fullname">Nombre Completo <small style="color: var(--accent-color);">(para tus
+                reconocimientos y certificados)</small></label>
+            <input type="text" class="form-control" id="register-fullname" placeholder="Ej: Juan Carlos Pérez García"
+              required autocomplete="name">
           </div>
           <div class="form-group">
-            <label for="register-email">Correo Electrónico <small style="color: var(--text-secondary);">(tu usuario para iniciar sesión)</small></label>
-            <input type="email" class="form-control" id="register-email" placeholder="correo@ejemplo.com" required autocomplete="email">
+            <label for="register-email">Correo Electrónico <small style="color: var(--text-secondary);">(tu usuario para
+                iniciar sesión)</small></label>
+            <input type="email" class="form-control" id="register-email" placeholder="correo@ejemplo.com" required
+              autocomplete="email">
           </div>
           <div class="form-group">
             <label for="register-phone">Teléfono Celular</label>
-            <input type="tel" class="form-control" id="register-phone" placeholder="Ej: +525512345678" required autocomplete="tel">
+            <input type="tel" class="form-control" id="register-phone" placeholder="Ej: +525512345678" required
+              autocomplete="tel">
           </div>
           <div class="form-group">
-            <label for="register-birthdate">Fecha de Nacimiento <small style="color: var(--text-secondary);">(para generar tu matrícula)</small></label>
+            <label for="register-birthdate">Fecha de Nacimiento <small style="color: var(--text-secondary);">(para
+                generar tu matrícula)</small></label>
             <input type="date" class="form-control" id="register-birthdate" required autocomplete="bday">
           </div>
           <div class="form-group">
             <label for="register-password">Contraseña</label>
-            <input type="password" class="form-control" id="register-password" placeholder="Crea tu contraseña" required autocomplete="new-password">
+            <input type="password" class="form-control" id="register-password" placeholder="Crea tu contraseña" required
+              autocomplete="new-password">
           </div>
           <div class="form-group">
             <label for="register-confirm-password">Confirmar Contraseña</label>
-            <input type="password" class="form-control" id="register-confirm-password" placeholder="Confirma tu contraseña" required autocomplete="new-password">
+            <input type="password" class="form-control" id="register-confirm-password"
+              placeholder="Confirma tu contraseña" required autocomplete="new-password">
           </div>
           <button type="submit" class="btn btn-success btn-block" style="margin-top: 25px;">
             Crear Cuenta de Estudiante <i class="fas fa-user-plus"></i>
@@ -1405,32 +1574,38 @@
         <!-- FORMULARIO 3: RECUPERACIÓN DE CONTRASEÑA -->
         <div id="auth-recovery-panel" class="auth-form-panel">
           <h3 style="margin-bottom: 15px; text-align: center;">Recuperar Contraseña</h3>
-          
+
           <!-- Paso A: Identificar -->
           <div id="recovery-step-1">
-            <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 20px; line-height: 1.5; text-align: center;">
-              Ingresa tu nombre de usuario, correo o celular. Te enviaremos un correo electrónico con un enlace seguro para restablecer tu contraseña.
+            <p
+              style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 20px; line-height: 1.5; text-align: center;">
+              Ingresa tu nombre de usuario, correo o celular. Te enviaremos un correo electrónico con un enlace seguro
+              para restablecer tu contraseña.
             </p>
             <div class="form-group">
               <label for="recovery-identifier">Identificador de Usuario</label>
               <input type="text" class="form-control" id="recovery-identifier" placeholder="usuario, correo o celular">
             </div>
-            <button type="button" class="btn btn-primary btn-block" id="btn-recovery-send" onclick="sendRecoveryEmail()" style="margin-top: 20px;">
+            <button type="button" class="btn btn-primary btn-block" id="btn-recovery-send" onclick="sendRecoveryEmail()"
+              style="margin-top: 20px;">
               Enviar Enlace de Recuperación <i class="fas fa-paper-plane"></i>
             </button>
           </div>
 
           <!-- Paso B: Validar Código -->
           <div id="recovery-step-2" style="display: none;">
-            <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 15px; line-height: 1.5; text-align: center;">
+            <p
+              style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 15px; line-height: 1.5; text-align: center;">
               Se ha enviado tu código de seguridad. Para testing, cópialo del siguiente recuadro:
             </p>
             <div class="recovery-code-box" id="simulated-code-display">123456</div>
             <div class="form-group">
               <label for="recovery-code-input">Ingresa el código de 6 dígitos</label>
-              <input type="text" class="form-control" id="recovery-code-input" placeholder="000000" maxlength="6" style="text-align: center; font-size: 1.2rem; letter-spacing: 0.3em;">
+              <input type="text" class="form-control" id="recovery-code-input" placeholder="000000" maxlength="6"
+                style="text-align: center; font-size: 1.2rem; letter-spacing: 0.3em;">
             </div>
-            <button type="button" class="btn btn-primary btn-block" onclick="verifyRecoveryCode()" style="margin-top: 20px;">
+            <button type="button" class="btn btn-primary btn-block" onclick="verifyRecoveryCode()"
+              style="margin-top: 20px;">
               Validar Código <i class="fas fa-check"></i>
             </button>
           </div>
@@ -1442,26 +1617,32 @@
             </p>
             <div class="form-group">
               <label for="recovery-new-password">Nueva Contraseña</label>
-              <input type="password" class="form-control" id="recovery-new-password" placeholder="Nueva contraseña" required>
+              <input type="password" class="form-control" id="recovery-new-password" placeholder="Nueva contraseña"
+                required>
             </div>
             <div class="form-group">
               <label for="recovery-confirm-password">Confirmar Contraseña</label>
-              <input type="password" class="form-control" id="recovery-confirm-password" placeholder="Confirma tu contraseña" required>
+              <input type="password" class="form-control" id="recovery-confirm-password"
+                placeholder="Confirma tu contraseña" required>
             </div>
-            <button type="button" class="btn btn-success btn-block" onclick="saveNewPassword()" style="margin-top: 25px;">
+            <button type="button" class="btn btn-success btn-block" onclick="saveNewPassword()"
+              style="margin-top: 25px;">
               Actualizar Contraseña y Acceder <i class="fas fa-save"></i>
             </button>
           </div>
 
-          <div style="text-align: center; margin-top: 25px; border-top: 1px solid var(--border-color); padding-top: 15px;">
-            <span class="auth-link" onclick="cancelRecoveryFlow()"><i class="fas fa-arrow-left"></i> Volver a Iniciar Sesión</span>
+          <div
+            style="text-align: center; margin-top: 25px; border-top: 1px solid var(--border-color); padding-top: 15px;">
+            <span class="auth-link" onclick="cancelRecoveryFlow()"><i class="fas fa-arrow-left"></i> Volver a Iniciar
+              Sesión</span>
           </div>
         </div>
 
         <!-- Tarjeta Promocional de Instalación PWA en Login -->
         <div class="auth-install-promo" id="auth-install-promo">
           <div style="font-size: 0.86rem; color: var(--text-primary); font-weight: 600;">
-            <i class="fas fa-mobile-alt" style="color: var(--accent-color); margin-right: 6px;"></i> Instala CentralEdu como App
+            <i class="fas fa-mobile-alt" style="color: var(--accent-color); margin-right: 6px;"></i> Instala CentralEdu
+            como App
           </div>
           <p style="font-size: 0.78rem; color: var(--text-secondary); margin: 4px 0 0 0;">
             Accede más rápido desde tu pantalla de inicio y estudia en cualquier momento.
@@ -1484,53 +1665,69 @@
       </div>
       <div class="modal-body" style="padding: 20px;">
         <!-- Información General -->
-        <div style="background: var(--bg-tertiary); border: 1px solid var(--border-color); border-radius: 10px; padding: 15px; margin-bottom: 20px; display: flex; align-items: center; gap: 15px;">
-          <div class="avatar-circle" id="profile-avatar-large" style="width: 55px; height: 55px; font-size: 1.5rem; background: var(--primary-color);">U</div>
+        <div
+          style="background: var(--bg-tertiary); border: 1px solid var(--border-color); border-radius: 10px; padding: 15px; margin-bottom: 20px; display: flex; align-items: center; gap: 15px;">
+          <div class="avatar-circle" id="profile-avatar-large"
+            style="width: 55px; height: 55px; font-size: 1.5rem; background: var(--primary-color);">U</div>
           <div>
-            <h4 id="profile-full-name" style="margin: 0 0 4px 0; color: var(--text-primary); font-size: 1.1rem;">Nombre del Alumno</h4>
-            <p id="profile-matricula" style="margin: 0 0 4px 0; color: var(--primary-color); font-size: 0.82rem; font-weight: 700; font-family: monospace; display: none;"><i class="fas fa-id-card"></i> Matrícula: —</p>
-            <p id="profile-email" style="margin: 0; color: var(--text-secondary); font-size: 0.85rem;"><i class="fas fa-envelope"></i> correo@ejemplo.com</p>
-            <p id="profile-phone" style="margin: 4px 0 0 0; color: var(--text-secondary); font-size: 0.85rem;"><i class="fas fa-phone"></i> +52...</p>
+            <h4 id="profile-full-name" style="margin: 0 0 4px 0; color: var(--text-primary); font-size: 1.1rem;">Nombre
+              del Alumno</h4>
+            <p id="profile-matricula"
+              style="margin: 0 0 4px 0; color: var(--primary-color); font-size: 0.82rem; font-weight: 700; font-family: monospace; display: none;">
+              <i class="fas fa-id-card"></i> Matrícula: —</p>
+            <p id="profile-email" style="margin: 0; color: var(--text-secondary); font-size: 0.85rem;"><i
+                class="fas fa-envelope"></i> correo@ejemplo.com</p>
+            <p id="profile-phone" style="margin: 4px 0 0 0; color: var(--text-secondary); font-size: 0.85rem;"><i
+                class="fas fa-phone"></i> +52...</p>
           </div>
         </div>
 
         <!-- Sección de Avances de Cursos -->
         <div style="margin-bottom: 20px;">
-          <h4 style="margin-bottom: 12px; color: var(--accent-color); font-size: 0.95rem; display: flex; align-items: center; gap: 8px;">
+          <h4
+            style="margin-bottom: 12px; color: var(--accent-color); font-size: 0.95rem; display: flex; align-items: center; gap: 8px;">
             <i class="fas fa-chart-line"></i> Mis Avances y Cursos Inscritos
           </h4>
-          <div id="profile-progress-list" style="display: flex; flex-direction: column; gap: 10px; max-height: 220px; overflow-y: auto; padding-right: 5px;">
+          <div id="profile-progress-list"
+            style="display: flex; flex-direction: column; gap: 10px; max-height: 220px; overflow-y: auto; padding-right: 5px;">
             <!-- Dinámico: Avance por curso -->
           </div>
         </div>
 
         <!-- Sección de Reconocimientos / Certificados -->
         <div style="border-top: 1px solid var(--border-color); padding-top: 15px; margin-bottom: 20px;">
-          <h4 style="margin-bottom: 12px; color: var(--accent-color); font-size: 0.95rem; display: flex; align-items: center; gap: 8px;">
+          <h4
+            style="margin-bottom: 12px; color: var(--accent-color); font-size: 0.95rem; display: flex; align-items: center; gap: 8px;">
             <i class="fas fa-award"></i> Mis Reconocimientos y Certificados Obtenidos
           </h4>
-          <div id="profile-certificates-list" style="display: flex; flex-direction: column; gap: 10px; max-height: 220px; overflow-y: auto; padding-right: 5px;">
+          <div id="profile-certificates-list"
+            style="display: flex; flex-direction: column; gap: 10px; max-height: 220px; overflow-y: auto; padding-right: 5px;">
             <!-- Dinámico: Certificados emitidos -->
           </div>
         </div>
 
         <!-- Sección de Tareas, Calificaciones y Retroalimentación -->
         <div style="border-top: 1px solid var(--border-color); padding-top: 15px;">
-          <h4 style="margin-bottom: 12px; color: var(--accent-color); font-size: 0.95rem; display: flex; align-items: center; gap: 8px;">
+          <h4
+            style="margin-bottom: 12px; color: var(--accent-color); font-size: 0.95rem; display: flex; align-items: center; gap: 8px;">
             <i class="fas fa-tasks"></i> Mis Tareas y Retroalimentación
           </h4>
           <div id="profile-student-quota-meter" style="margin-bottom: 10px;"></div>
-          <div id="profile-homework-list" style="display: flex; flex-direction: column; gap: 10px; max-height: 220px; overflow-y: auto; padding-right: 5px;">
+          <div id="profile-homework-list"
+            style="display: flex; flex-direction: column; gap: 10px; max-height: 220px; overflow-y: auto; padding-right: 5px;">
             <!-- Dinámico: Tareas entregadas -->
           </div>
         </div>
 
         <!-- Privacidad y Control de Cuenta (requisito App Store / Play Store) -->
-        <div style="border-top: 1px solid var(--border-color); padding-top: 14px; margin-top: 18px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
-          <button type="button" class="btn btn-secondary btn-sm" onclick="openPrivacyPolicyModal()" style="font-size: 0.78rem;">
+        <div
+          style="border-top: 1px solid var(--border-color); padding-top: 14px; margin-top: 18px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="openPrivacyPolicyModal()"
+            style="font-size: 0.78rem;">
             <i class="fas fa-shield-alt"></i> Política de Privacidad
           </button>
-          <button type="button" class="btn btn-danger btn-sm" id="btn-profile-delete-account" onclick="requestOwnAccountDeletion()" style="font-size: 0.78rem;">
+          <button type="button" class="btn btn-danger btn-sm" id="btn-profile-delete-account"
+            onclick="requestOwnAccountDeletion()" style="font-size: 0.78rem;">
             <i class="fas fa-user-times"></i> Eliminar mi cuenta
           </button>
         </div>
@@ -1542,15 +1739,17 @@
   <div class="modal-overlay" id="modal-live-session">
     <div class="modal-box" style="max-width: 580px; width: 92%;">
       <div class="modal-header">
-        <h3 id="modal-live-session-title"><i class="fas fa-video" style="color: #2D8CFF;"></i> Programar Clase en Vivo</h3>
+        <h3 id="modal-live-session-title"><i class="fas fa-video" style="color: #2D8CFF;"></i> Programar Clase en Vivo
+        </h3>
         <button class="modal-close-btn" id="btn-close-modal-live">&times;</button>
       </div>
       <div class="modal-body" style="padding: 22px;">
         <input type="hidden" id="live-session-id">
-        
+
         <div class="form-group">
           <label for="live-session-title"><i class="fas fa-heading"></i> Título de la Clase / Tema</label>
-          <input type="text" class="form-control" id="live-session-title" placeholder="Ej: Masterclass: Principios Básicos y Preguntas en Vivo" required>
+          <input type="text" class="form-control" id="live-session-title"
+            placeholder="Ej: Masterclass: Principios Básicos y Preguntas en Vivo" required>
         </div>
 
         <div class="form-group">
@@ -1578,9 +1777,12 @@
         </div>
 
         <div class="form-group">
-          <label for="live-session-zoom-url"><i class="fas fa-link" style="color: #2D8CFF;"></i> Enlace de la Reunión de Zoom</label>
-          <input type="url" class="form-control" id="live-session-zoom-url" placeholder="https://us05web.zoom.us/j/1234567890?pwd=..." required>
-          <small style="color: var(--text-secondary); font-size: 0.78rem;">Pega aquí el enlace de invitación generado desde tu cuenta de Zoom.</small>
+          <label for="live-session-zoom-url"><i class="fas fa-link" style="color: #2D8CFF;"></i> Enlace de la Reunión de
+            Zoom</label>
+          <input type="url" class="form-control" id="live-session-zoom-url"
+            placeholder="https://us05web.zoom.us/j/1234567890?pwd=..." required>
+          <small style="color: var(--text-secondary); font-size: 0.78rem;">Pega aquí el enlace de invitación generado
+            desde tu cuenta de Zoom.</small>
         </div>
 
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
@@ -1596,12 +1798,14 @@
 
         <div class="form-group">
           <label for="live-session-desc"><i class="fas fa-align-left"></i> Agenda / Notas para los Estudiantes</label>
-          <textarea class="form-control" id="live-session-desc" rows="3" placeholder="Describe los puntos clave que se abordarán, materiales necesarios, etc."></textarea>
+          <textarea class="form-control" id="live-session-desc" rows="3"
+            placeholder="Describe los puntos clave que se abordarán, materiales necesarios, etc."></textarea>
         </div>
 
         <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 25px;">
           <button type="button" class="btn btn-secondary" id="btn-cancel-live-session">Cancelar</button>
-          <button type="button" class="btn btn-primary" id="btn-submit-live-session" style="background: #2D8CFF; border-color: #2D8CFF;">
+          <button type="button" class="btn btn-primary" id="btn-submit-live-session"
+            style="background: #2D8CFF; border-color: #2D8CFF;">
             <i class="fas fa-save"></i> Guardar Clase en Vivo
           </button>
         </div>
@@ -1623,7 +1827,8 @@
         <button class="btn btn-primary btn-sm" id="pwa-banner-install-btn">
           <i class="fas fa-download"></i> Instalar
         </button>
-        <button class="btn-icon" id="pwa-banner-close-btn" title="Cerrar" style="width: 30px; height: 30px; color: var(--text-secondary);">
+        <button class="btn-icon" id="pwa-banner-close-btn" title="Cerrar"
+          style="width: 30px; height: 30px; color: var(--text-secondary);">
           <i class="fas fa-times"></i>
         </button>
       </div>
@@ -1643,14 +1848,19 @@
         <p style="color: var(--text-secondary); font-size: 0.88rem; margin-bottom: 16px; line-height: 1.45;">
           Safari en iOS permite instalar <strong>CentralEdu</strong> como una aplicación nativa en 3 sencillos pasos:
         </p>
-        <ol style="padding-left: 20px; line-height: 2; color: var(--text-primary); font-size: 0.9rem; margin-bottom: 18px;">
-          <li>Toca el botón <strong>Compartir</strong> <i class="fas fa-share-square" style="color: #007aff; margin: 0 4px;"></i> (en la barra inferior de Safari).</li>
-          <li>Desliza el menú y selecciona <strong>"Agregar al inicio"</strong> <i class="far fa-plus-square" style="margin: 0 4px;"></i>.</li>
+        <ol
+          style="padding-left: 20px; line-height: 2; color: var(--text-primary); font-size: 0.9rem; margin-bottom: 18px;">
+          <li>Toca el botón <strong>Compartir</strong> <i class="fas fa-share-square"
+              style="color: #007aff; margin: 0 4px;"></i> (en la barra inferior de Safari).</li>
+          <li>Desliza el menú y selecciona <strong>"Agregar al inicio"</strong> <i class="far fa-plus-square"
+              style="margin: 0 4px;"></i>.</li>
           <li>Toca <strong>"Agregar"</strong> en la esquina superior derecha.</li>
         </ol>
-        <div style="text-align: center; padding: 10px; background: rgba(255, 255, 255, 0.08); border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.2);">
+        <div
+          style="text-align: center; padding: 10px; background: rgba(255, 255, 255, 0.08); border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.2);">
           <i class="fas fa-check-circle" style="color: #34d399; margin-right: 6px;"></i>
-          <span style="font-size: 0.82rem; color: var(--text-secondary);">¡Listo! Aparecerá el icono de CentralEdu en tu pantalla.</span>
+          <span style="font-size: 0.82rem; color: var(--text-secondary);">¡Listo! Aparecerá el icono de CentralEdu en tu
+            pantalla.</span>
         </div>
       </div>
       <div class="modal-footer" style="justify-content: center;">
@@ -1672,20 +1882,24 @@
         <p style="color: var(--text-secondary); font-size: 0.88rem; margin-bottom: 16px; line-height: 1.45;">
           Puedes instalar <strong>CentralEdu</strong> para abrirlo en su propia ventana rápida sin barras de navegación:
         </p>
-        <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-color); border-radius: 10px; padding: 14px; margin-bottom: 12px;">
+        <div
+          style="background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-color); border-radius: 10px; padding: 14px; margin-bottom: 12px;">
           <strong style="color: var(--text-primary); font-size: 0.9rem; display: block; margin-bottom: 4px;">
             <i class="fab fa-chrome" style="color: #4285f4; margin-right: 6px;"></i> En Google Chrome / Edge (PC o Mac):
           </strong>
           <span style="font-size: 0.82rem; color: var(--text-secondary); line-height: 1.4; display: block;">
-            Haz clic en el icono de instalación <strong>💻</strong> o <strong>⊕</strong> que aparece en la barra de direcciones de tu navegador (a la derecha de la URL) y selecciona <em>"Instalar"</em>.
+            Haz clic en el icono de instalación <strong>💻</strong> o <strong>⊕</strong> que aparece en la barra de
+            direcciones de tu navegador (a la derecha de la URL) y selecciona <em>"Instalar"</em>.
           </span>
         </div>
-        <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-color); border-radius: 10px; padding: 14px;">
+        <div
+          style="background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-color); border-radius: 10px; padding: 14px;">
           <strong style="color: var(--text-primary); font-size: 0.9rem; display: block; margin-bottom: 4px;">
             <i class="fab fa-android" style="color: #34d399; margin-right: 6px;"></i> En Teléfonos Android:
           </strong>
           <span style="font-size: 0.82rem; color: var(--text-secondary); line-height: 1.4; display: block;">
-            Abre el menú de opciones (los tres puntos <strong>⋮</strong> arriba a la derecha) y toca <em>"Instalar aplicación"</em> o <em>"Agregar a la pantalla principal"</em>.
+            Abre el menú de opciones (los tres puntos <strong>⋮</strong> arriba a la derecha) y toca <em>"Instalar
+              aplicación"</em> o <em>"Agregar a la pantalla principal"</em>.
           </span>
         </div>
       </div>
@@ -1699,15 +1913,17 @@
   <div class="modal-overlay" id="modal-announcement">
     <div class="modal-box" style="max-width: 580px;">
       <div class="modal-header">
-        <h3 id="modal-announcement-title"><i class="fas fa-bullhorn" style="color: var(--accent-color);"></i> Publicar Nuevo Anuncio</h3>
+        <h3 id="modal-announcement-title"><i class="fas fa-bullhorn" style="color: var(--accent-color);"></i> Publicar
+          Nuevo Anuncio</h3>
         <button class="btn-icon modal-close-btn"><i class="fas fa-times"></i></button>
       </div>
       <div class="modal-body" style="padding: 20px;">
         <input type="hidden" id="announcement-id">
-        
+
         <div class="form-group" style="margin-bottom: 16px;">
           <label for="announcement-title"><strong>Título del Anuncio *</strong></label>
-          <input type="text" class="form-control" id="announcement-title" placeholder="Ej: Recordatorio: Clase en vivo este jueves a las 7:00 PM" required>
+          <input type="text" class="form-control" id="announcement-title"
+            placeholder="Ej: Recordatorio: Clase en vivo este jueves a las 7:00 PM" required>
         </div>
 
         <div class="form-group" style="margin-bottom: 16px;">
@@ -1729,8 +1945,10 @@
             </select>
           </div>
           <div class="form-group" style="display: flex; flex-direction: column; justify-content: flex-end;">
-            <label class="custom-checkbox" style="display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 10px; background: rgba(255,255,255,0.03); border: 1px solid var(--border-color); border-radius: 8px;">
-              <input type="checkbox" id="announcement-is-pinned" style="width: 18px; height: 18px; accent-color: var(--accent-color);">
+            <label class="custom-checkbox"
+              style="display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 10px; background: rgba(255,255,255,0.03); border: 1px solid var(--border-color); border-radius: 8px;">
+              <input type="checkbox" id="announcement-is-pinned"
+                style="width: 18px; height: 18px; accent-color: var(--accent-color);">
               <span style="font-size: 0.88rem; color: var(--text-primary); font-weight: 500;">
                 <i class="fas fa-thumbtack" style="color: #f59e0b; margin-right: 4px;"></i> Fijar al inicio
               </span>
@@ -1739,27 +1957,33 @@
         </div>
 
         <div class="form-group" style="margin-bottom: 16px;">
-          <label class="custom-checkbox" style="display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 10px; background: rgba(255,255,255,0.03); border: 1px solid var(--border-color); border-radius: 8px;">
-            <input type="checkbox" id="announcement-notify-email" checked style="width: 18px; height: 18px; accent-color: var(--accent-color);">
+          <label class="custom-checkbox"
+            style="display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 10px; background: rgba(255,255,255,0.03); border: 1px solid var(--border-color); border-radius: 8px;">
+            <input type="checkbox" id="announcement-notify-email" checked
+              style="width: 18px; height: 18px; accent-color: var(--accent-color);">
             <span style="font-size: 0.88rem; color: var(--text-primary); font-weight: 500;">
-              <i class="fas fa-envelope" style="color: #34d399; margin-right: 4px;"></i> Notificar por correo electrónico a todos los alumnos
+              <i class="fas fa-envelope" style="color: #34d399; margin-right: 4px;"></i> Notificar por correo
+              electrónico a todos los alumnos
             </span>
           </label>
         </div>
 
         <div class="form-group" style="margin-bottom: 16px;">
           <label for="announcement-content"><strong>Mensaje / Detalle del Anuncio *</strong></label>
-          <textarea class="form-control" id="announcement-content" rows="4" placeholder="Escribe el mensaje completo para tus alumnos..." required></textarea>
+          <textarea class="form-control" id="announcement-content" rows="4"
+            placeholder="Escribe el mensaje completo para tus alumnos..." required></textarea>
         </div>
 
         <div class="form-row" style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
           <div class="form-group">
             <label for="announcement-action-url"><strong>Enlace de Acción (Opcional)</strong></label>
-            <input type="url" class="form-control" id="announcement-action-url" placeholder="https://zoom.us/... o enlace a archivo">
+            <input type="url" class="form-control" id="announcement-action-url"
+              placeholder="https://zoom.us/... o enlace a archivo">
           </div>
           <div class="form-group">
             <label for="announcement-action-label"><strong>Texto del Botón (Opcional)</strong></label>
-            <input type="text" class="form-control" id="announcement-action-label" placeholder="Ej: Unirse a la Clase, Ver Material">
+            <input type="text" class="form-control" id="announcement-action-label"
+              placeholder="Ej: Unirse a la Clase, Ver Material">
           </div>
         </div>
       </div>
@@ -1789,14 +2013,17 @@
             <option value="__all__">TODOS los cursos (reinicio general)</option>
           </select>
         </div>
-        <div style="padding: 10px 12px; border-radius: 10px; background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.28); font-size: 0.82rem; color: var(--text-secondary); line-height: 1.45;">
-          <strong style="color: #f59e0b;"><i class="fas fa-exclamation-triangle"></i> Se reiniciarán:</strong> lecciones vistas, formularios respondidos, tareas entregadas, calificaciones e historial de chat.<br>
+        <div
+          style="padding: 10px 12px; border-radius: 10px; background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.28); font-size: 0.82rem; color: var(--text-secondary); line-height: 1.45;">
+          <strong style="color: #f59e0b;"><i class="fas fa-exclamation-triangle"></i> Se reiniciarán:</strong> lecciones
+          vistas, formularios respondidos, tareas entregadas, calificaciones e historial de chat.<br>
           <span style="opacity: 0.9;">Su cuenta, contraseña y cursos asignados se mantienen intactos.</span>
         </div>
       </div>
       <div class="modal-footer" style="display: flex; justify-content: flex-end; gap: 10px;">
         <button type="button" class="btn btn-secondary modal-close-btn">Cancelar</button>
-        <button type="button" class="btn btn-danger" id="btn-confirm-reset-progress" onclick="confirmAdminResetProgress()">
+        <button type="button" class="btn btn-danger" id="btn-confirm-reset-progress"
+          onclick="confirmAdminResetProgress()">
           <i class="fas fa-undo-alt"></i> Reiniciar Avance
         </button>
       </div>
@@ -1807,16 +2034,21 @@
   <div class="modal-overlay" id="modal-confirm-action">
     <div class="modal-box" style="max-width: 460px;">
       <div class="modal-header">
-        <h3 id="confirm-action-title"><i class="fas fa-shield-alt" style="color: var(--primary-color);"></i> Confirmar acción</h3>
+        <h3 id="confirm-action-title"><i class="fas fa-shield-alt" style="color: var(--primary-color);"></i> Confirmar
+          acción</h3>
         <button type="button" class="modal-close-btn"><i class="fas fa-times"></i></button>
       </div>
       <div class="modal-body">
-        <p id="confirm-action-message" style="color: var(--text-primary); font-size: 0.96rem; font-weight: 600; margin-bottom: 10px;"></p>
-        <div id="confirm-action-details" style="padding: 10px 12px; border-radius: 10px; background: var(--bg-tertiary); border: 1px solid var(--border-color); font-size: 0.84rem; color: var(--text-secondary); line-height: 1.45; display: none;"></div>
+        <p id="confirm-action-message"
+          style="color: var(--text-primary); font-size: 0.96rem; font-weight: 600; margin-bottom: 10px;"></p>
+        <div id="confirm-action-details"
+          style="padding: 10px 12px; border-radius: 10px; background: var(--bg-tertiary); border: 1px solid var(--border-color); font-size: 0.84rem; color: var(--text-secondary); line-height: 1.45; display: none;">
+        </div>
       </div>
       <div class="modal-footer" style="display: flex; justify-content: flex-end; gap: 10px;">
         <button type="button" class="btn btn-secondary modal-close-btn">Cancelar</button>
-        <button type="button" class="btn btn-primary" id="btn-confirm-action-ok" onclick="executePendingConfirmAction()">Confirmar</button>
+        <button type="button" class="btn btn-primary" id="btn-confirm-action-ok"
+          onclick="executePendingConfirmAction()">Confirmar</button>
       </div>
     </div>
   </div>
@@ -1829,18 +2061,24 @@
         <button type="button" class="modal-close-btn"><i class="fas fa-times"></i></button>
       </div>
       <div class="modal-body">
-        <div style="padding: 12px; border-radius: 10px; background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.35); color: var(--text-primary); font-size: 0.88rem; line-height: 1.45; margin-bottom: 14px;">
-          <strong style="color: #ef4444;">Atención:</strong> Esta acción reiniciará a <strong>0%</strong> el avance, formularios, exámenes, tareas entregadas, historial de chat y certificados de <strong>TODOS los estudiantes</strong>.<br>
-          <span style="color: var(--text-secondary); font-size: 0.82rem;">Las cuentas de usuario, contraseñas y cursos no se borrarán.</span>
+        <div
+          style="padding: 12px; border-radius: 10px; background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.35); color: var(--text-primary); font-size: 0.88rem; line-height: 1.45; margin-bottom: 14px;">
+          <strong style="color: #ef4444;">Atención:</strong> Esta acción reiniciará a <strong>0%</strong> el avance,
+          formularios, exámenes, tareas entregadas, historial de chat y certificados de <strong>TODOS los
+            estudiantes</strong>.<br>
+          <span style="color: var(--text-secondary); font-size: 0.82rem;">Las cuentas de usuario, contraseñas y cursos
+            no se borrarán.</span>
         </div>
         <div class="form-group">
           <label for="reset-all-confirm-input">Escribe <strong>REINICIAR TODO</strong> para habilitar el botón:</label>
-          <input type="text" id="reset-all-confirm-input" class="form-control" placeholder="REINICIAR TODO" autocomplete="off" oninput="validateResetAllInput()">
+          <input type="text" id="reset-all-confirm-input" class="form-control" placeholder="REINICIAR TODO"
+            autocomplete="off" oninput="validateResetAllInput()">
         </div>
       </div>
       <div class="modal-footer" style="display: flex; justify-content: flex-end; gap: 10px;">
         <button type="button" class="btn btn-secondary modal-close-btn">Cancelar</button>
-        <button type="button" class="btn btn-danger" id="btn-confirm-reset-all" onclick="confirmAdminResetAllProgress()" disabled>
+        <button type="button" class="btn btn-danger" id="btn-confirm-reset-all" onclick="confirmAdminResetAllProgress()"
+          disabled>
           <i class="fas fa-trash-restore"></i> Confirmar Reinicio Global
         </button>
       </div>
@@ -1858,7 +2096,8 @@
         <div class="modal-body">
           <div class="form-group" style="margin-bottom: 10px;">
             <label for="edit-student-name-input"><strong>Nombre completo del alumno</strong></label>
-            <input type="text" id="edit-student-name-input" class="form-control" placeholder="Escribe el nombre correcto..." required autocomplete="off">
+            <input type="text" id="edit-student-name-input" class="form-control"
+              placeholder="Escribe el nombre correcto..." required autocomplete="off">
           </div>
           <p style="font-size: 0.82rem; color: var(--text-secondary); margin: 0;">
             Este nombre se actualizará en su perfil, listas y certificados.
@@ -1888,11 +2127,14 @@
           </p>
           <div class="form-group" id="grade-homework-score-group" style="margin-bottom: 14px;">
             <label for="grade-homework-score-input"><strong>Calificación (0 a 100)</strong></label>
-            <input type="number" id="grade-homework-score-input" class="form-control" min="0" max="100" step="1" placeholder="Ej: 95">
+            <input type="number" id="grade-homework-score-input" class="form-control" min="0" max="100" step="1"
+              placeholder="Ej: 95">
           </div>
           <div class="form-group" style="margin-bottom: 6px;">
-            <label for="grade-homework-feedback-input"><strong id="grade-homework-feedback-label">Comentarios / Retroalimentación (opcional)</strong></label>
-            <textarea id="grade-homework-feedback-input" class="form-control" rows="3" placeholder="Escribe tus observaciones para el alumno..."></textarea>
+            <label for="grade-homework-feedback-input"><strong id="grade-homework-feedback-label">Comentarios /
+                Retroalimentación (opcional)</strong></label>
+            <textarea id="grade-homework-feedback-input" class="form-control" rows="3"
+              placeholder="Escribe tus observaciones para el alumno..."></textarea>
           </div>
         </div>
         <div class="modal-footer" style="display: flex; justify-content: flex-end; gap: 10px;">
@@ -1906,16 +2148,20 @@
   </div>
 
   <!-- MODAL: RETROALIMENTACIÓN Y COMENTARIOS DE TAREA (ESTILO UANL) -->
-  <div class="modal-overlay" id="modal-homework-feedback" style="z-index: 10050;" onclick="if(event.target === this) closeHomeworkFeedbackModal();">
+  <div class="modal-overlay" id="modal-homework-feedback" style="z-index: 10050;"
+    onclick="if(event.target === this) closeHomeworkFeedbackModal();">
     <div class="modal-box uanl-feedback-modal-box">
       <div class="modal-header" style="padding: 16px 22px; border-bottom: 1px solid var(--border-color);">
         <div>
-          <h3 id="hw-fb-modal-course-title" style="margin: 0; font-size: 1.08rem; display: flex; align-items: center; gap: 8px;">
+          <h3 id="hw-fb-modal-course-title"
+            style="margin: 0; font-size: 1.08rem; display: flex; align-items: center; gap: 8px;">
             <i class="fas fa-graduation-cap" style="color: var(--primary-color);"></i> Retroalimentación de Tareas
           </h3>
-          <small id="hw-fb-modal-subtitle" style="color: var(--text-secondary); font-size: 0.78rem;">Selecciona una evidencia para ver observaciones y comentar</small>
+          <small id="hw-fb-modal-subtitle" style="color: var(--text-secondary); font-size: 0.78rem;">Selecciona una
+            evidencia para ver observaciones y comentar</small>
         </div>
-        <button type="button" class="icon-btn" onclick="closeHomeworkFeedbackModal()" title="Cerrar"><i class="fas fa-times"></i></button>
+        <button type="button" class="icon-btn" onclick="closeHomeworkFeedbackModal()" title="Cerrar"><i
+            class="fas fa-times"></i></button>
       </div>
       <div class="uanl-feedback-modal-layout">
         <!-- Lista lateral de entregas -->
@@ -1931,18 +2177,23 @@
   </div>
 
   <!-- MODAL: FORO DE DUDAS ACADÉMICAS (ESTILO UANL) -->
-  <div class="modal-overlay" id="modal-academic-forum" style="z-index: 10050;" onclick="if(event.target === this) closeAcademicForumModal();">
+  <div class="modal-overlay" id="modal-academic-forum" style="z-index: 10050;"
+    onclick="if(event.target === this) closeAcademicForumModal();">
     <div class="modal-box uanl-feedback-modal-box">
-      <div class="modal-header" style="padding: 16px 22px; border-bottom: 1px solid var(--border-color); gap: 10px; flex-wrap: wrap;">
+      <div class="modal-header"
+        style="padding: 16px 22px; border-bottom: 1px solid var(--border-color); gap: 10px; flex-wrap: wrap;">
         <div style="min-width: 0; flex: 1;">
-          <h3 id="forum-modal-course-title" style="margin: 0; font-size: 1.08rem; display: flex; align-items: center; gap: 8px;">
+          <h3 id="forum-modal-course-title"
+            style="margin: 0; font-size: 1.08rem; display: flex; align-items: center; gap: 8px;">
             <i class="fas fa-graduation-cap" style="color: var(--primary-color);"></i> Foro de Dudas Académicas
           </h3>
-          <small id="forum-modal-subtitle" style="color: var(--text-secondary); font-size: 0.78rem;">Selecciona una duda académica para leer y responder</small>
+          <small id="forum-modal-subtitle" style="color: var(--text-secondary); font-size: 0.78rem;">Selecciona una duda
+            académica para leer y responder</small>
         </div>
         <div style="display: inline-flex; align-items: center; gap: 8px;">
           <div id="forum-modal-header-actions"></div>
-          <button type="button" class="icon-btn" onclick="closeAcademicForumModal()" title="Cerrar"><i class="fas fa-times"></i></button>
+          <button type="button" class="icon-btn" onclick="closeAcademicForumModal()" title="Cerrar"><i
+              class="fas fa-times"></i></button>
         </div>
       </div>
       <div class="uanl-feedback-modal-layout">
@@ -1957,17 +2208,20 @@
   </div>
 
   <!-- MODAL: CREAR NUEVA DUDA ACADÉMICA -->
-  <div class="modal-overlay" id="modal-new-academic-doubt" style="z-index: 10055;" onclick="if(event.target === this) closeNewAcademicDoubtModal();">
+  <div class="modal-overlay" id="modal-new-academic-doubt" style="z-index: 10055;"
+    onclick="if(event.target === this) closeNewAcademicDoubtModal();">
     <div class="modal-box" style="max-width: 500px;">
       <div class="modal-header">
         <h3><i class="fas fa-comments" style="color: var(--primary-color);"></i> Nueva Duda Académica</h3>
-        <button type="button" class="icon-btn" onclick="closeNewAcademicDoubtModal()" title="Cerrar"><i class="fas fa-times"></i></button>
+        <button type="button" class="icon-btn" onclick="closeNewAcademicDoubtModal()" title="Cerrar"><i
+            class="fas fa-times"></i></button>
       </div>
       <form onsubmit="submitNewAcademicDoubt(event)">
         <div class="modal-body">
           <div class="form-group">
             <label for="new-doubt-course-select"><strong>Materia / Unidad de Aprendizaje</strong></label>
-            <select id="new-doubt-course-select" class="form-control" required onchange="populateNewDoubtLessons()"></select>
+            <select id="new-doubt-course-select" class="form-control" required
+              onchange="populateNewDoubtLessons()"></select>
           </div>
           <div class="form-group">
             <label for="new-doubt-lesson-select"><strong>Clase o Etapa relacionada</strong></label>
@@ -1975,7 +2229,8 @@
           </div>
           <div class="form-group" style="margin-bottom: 4px;">
             <label for="new-doubt-text"><strong>Plantea tu duda para el instructor</strong></label>
-            <textarea id="new-doubt-text" class="form-control" rows="4" required placeholder="Describe tu pregunta con claridad para que tu maestro pueda orientarte..."></textarea>
+            <textarea id="new-doubt-text" class="form-control" rows="4" required
+              placeholder="Describe tu pregunta con claridad para que tu maestro pueda orientarte..."></textarea>
           </div>
         </div>
         <div class="modal-footer" style="display: flex; justify-content: flex-end; gap: 10px;">
@@ -1999,7 +2254,8 @@
       <span>En Vivo</span>
       <span class="mobile-nav-badge is-dot" id="mobile-nav-live-dot"></span>
     </button>
-    <button type="button" class="mobile-nav-item" data-subtab="announcements" onclick="switchStudentSubtab('announcements')">
+    <button type="button" class="mobile-nav-item" data-subtab="announcements"
+      onclick="switchStudentSubtab('announcements')">
       <i class="fas fa-bullhorn"></i>
       <span>Anuncios</span>
       <span class="mobile-nav-badge" id="mobile-nav-announcements-badge">0</span>
@@ -2017,9 +2273,11 @@
   </nav>
 
   <!-- POP-UP EMERGENTE DE BIENVENIDA (5 SEGUNDOS AL INICIAR SESIÓN) -->
-  <div class="welcome-popup-overlay" id="student-welcome-popup" onclick="closeStudentWelcomePopup()" role="dialog" aria-modal="true" aria-label="Bienvenida">
+  <div class="welcome-popup-overlay" id="student-welcome-popup" onclick="closeStudentWelcomePopup()" role="dialog"
+    aria-modal="true" aria-label="Bienvenida">
     <div class="welcome-popup-card" onclick="event.stopPropagation()">
-      <button type="button" class="welcome-popup-close" onclick="closeStudentWelcomePopup()" aria-label="Cerrar">&times;</button>
+      <button type="button" class="welcome-popup-close" onclick="closeStudentWelcomePopup()"
+        aria-label="Cerrar">&times;</button>
       <div class="welcome-popup-icon">
         <img src="icon-192.png?v=2" alt="CentralEdu">
       </div>
@@ -2033,7 +2291,8 @@
   </div>
 
   <!-- MODAL: AGREGAR USUARIOS (INDIVIDUAL + CARGA MASIVA EXCEL/CSV) -->
-  <div class="modal-overlay" id="modal-admin-add-users" style="z-index: 10055;" onclick="if(event.target === this) closeAdminAddUsersModal();">
+  <div class="modal-overlay" id="modal-admin-add-users" style="z-index: 10055;"
+    onclick="if(event.target === this) closeAdminAddUsersModal();">
     <div class="modal-box" style="max-width: 720px;">
       <div class="modal-header">
         <h3><i class="fas fa-user-plus" style="color: #10b981;"></i> Registrar Usuarios (Control Escolar)</h3>
@@ -2041,7 +2300,8 @@
       </div>
       <div class="modal-body" style="padding: 20px;">
         <div class="admin-add-tabs">
-          <button type="button" class="admin-add-tab active" id="btn-add-tab-single" onclick="switchAdminAddTab('single')">
+          <button type="button" class="admin-add-tab active" id="btn-add-tab-single"
+            onclick="switchAdminAddTab('single')">
             <i class="fas fa-user"></i> Agregar 1 Usuario
           </button>
           <button type="button" class="admin-add-tab" id="btn-add-tab-bulk" onclick="switchAdminAddTab('bulk')">
@@ -2050,15 +2310,18 @@
         </div>
 
         <!-- PESTAÑA 1: INDIVIDUAL -->
-        <form id="form-admin-add-single" onsubmit="event.preventDefault(); submitAdminSingleUser();" style="display: block;">
+        <form id="form-admin-add-single" onsubmit="event.preventDefault(); submitAdminSingleUser();"
+          style="display: block;">
           <div class="admin-add-grid-2">
             <div class="form-group">
               <label for="admin-add-name">Nombre Completo *</label>
-              <input type="text" class="form-control" id="admin-add-name" placeholder="Ej: María Fernanda López" required>
+              <input type="text" class="form-control" id="admin-add-name" placeholder="Ej: María Fernanda López"
+                required>
             </div>
             <div class="form-group">
               <label for="admin-add-email">Correo Electrónico *</label>
-              <input type="email" class="form-control" id="admin-add-email" placeholder="alumno@escuela.edu.mx" required>
+              <input type="email" class="form-control" id="admin-add-email" placeholder="alumno@escuela.edu.mx"
+                required>
             </div>
             <div class="form-group">
               <label for="admin-add-phone">Teléfono Celular (opcional)</label>
@@ -2079,8 +2342,11 @@
             <div class="form-group">
               <label for="admin-add-password">Contraseña Inicial *</label>
               <div style="display: flex; gap: 6px;">
-                <input type="text" class="form-control" id="admin-add-password" value="Central2026!" minlength="6" required>
-                <button type="button" class="btn btn-secondary btn-sm" onclick="generateAdminTempPassword('admin-add-password')" title="Generar contraseña aleatoria" style="white-space: nowrap;">
+                <input type="text" class="form-control" id="admin-add-password" value="Central2026!" minlength="6"
+                  required>
+                <button type="button" class="btn btn-secondary btn-sm"
+                  onclick="generateAdminTempPassword('admin-add-password')" title="Generar contraseña aleatoria"
+                  style="white-space: nowrap;">
                   <i class="fas fa-dice"></i>
                 </button>
               </div>
@@ -2092,7 +2358,8 @@
             <div class="admin-add-course-checklist" id="admin-add-single-courses"></div>
           </div>
 
-          <div id="admin-add-single-feedback" style="display: none; margin: 12px 0; padding: 10px 14px; border-radius: 10px; font-size: 0.86rem;"></div>
+          <div id="admin-add-single-feedback"
+            style="display: none; margin: 12px 0; padding: 10px 14px; border-radius: 10px; font-size: 0.86rem;"></div>
 
           <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px;">
             <button type="button" class="btn btn-secondary" onclick="closeAdminAddUsersModal()">Cancelar</button>
@@ -2104,28 +2371,36 @@
 
         <!-- PESTAÑA 2: CARGA MASIVA -->
         <div id="panel-admin-add-bulk" style="display: none;">
-          <div style="background: rgba(59, 130, 246, 0.08); border: 1px solid rgba(59, 130, 246, 0.25); border-radius: 12px; padding: 12px 14px; margin-bottom: 14px; font-size: 0.84rem; color: var(--text-secondary);">
-            <strong style="color: var(--text-primary);"><i class="fas fa-magic" style="color: #3b82f6;"></i> Dos formas rápidas de cargar la lista de la escuela:</strong>
+          <div
+            style="background: rgba(59, 130, 246, 0.08); border: 1px solid rgba(59, 130, 246, 0.25); border-radius: 12px; padding: 12px 14px; margin-bottom: 14px; font-size: 0.84rem; color: var(--text-secondary);">
+            <strong style="color: var(--text-primary);"><i class="fas fa-magic" style="color: #3b82f6;"></i> Dos formas
+              rápidas de cargar la lista de la escuela:</strong>
             <div style="margin-top: 6px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
               <button type="button" class="btn btn-secondary btn-sm" onclick="downloadBulkUsersTemplate()">
                 <i class="fas fa-download" style="color: #10b981;"></i> Descargar Plantilla Excel/CSV
               </button>
               <label class="btn btn-primary btn-sm" style="margin: 0; cursor: pointer;">
                 <i class="fas fa-upload"></i> Subir archivo .CSV
-                <input type="file" id="admin-bulk-csv-input" accept=".csv,.txt" style="display: none;" onchange="handleBulkUsersFileUpload(event)">
+                <input type="file" id="admin-bulk-csv-input" accept=".csv,.txt" style="display: none;"
+                  onchange="handleBulkUsersFileUpload(event)">
               </label>
-              <span style="font-size: 0.78rem;">o simplemente <strong>copia filas en Excel y pégalas abajo</strong>.</span>
+              <span style="font-size: 0.78rem;">o simplemente <strong>copia filas en Excel y pégalas
+                  abajo</strong>.</span>
             </div>
           </div>
 
           <div class="form-group">
-            <label for="admin-bulk-textarea">Lista de alumnos <small style="color: var(--text-secondary);">(Columnas: Nombre, Correo, Teléfono, FechaNac AAAA-MM-DD, Contraseña)</small></label>
-            <textarea class="form-control" id="admin-bulk-textarea" rows="5" placeholder="Ej:&#10;Juan Pérez García, juan.perez@escuela.edu.mx, 8112345678, 2008-05-14&#10;Ana Sofía Ruiz, ana.ruiz@escuela.edu.mx, 8198765432, 2007-11-02" oninput="parseAdminBulkUsersPreview()" style="font-family: monospace; font-size: 0.82rem;"></textarea>
+            <label for="admin-bulk-textarea">Lista de alumnos <small style="color: var(--text-secondary);">(Columnas:
+                Nombre, Correo, Teléfono, FechaNac AAAA-MM-DD, Contraseña)</small></label>
+            <textarea class="form-control" id="admin-bulk-textarea" rows="5"
+              placeholder="Ej:&#10;Juan Pérez García, juan.perez@escuela.edu.mx, 8112345678, 2008-05-14&#10;Ana Sofía Ruiz, ana.ruiz@escuela.edu.mx, 8198765432, 2007-11-02"
+              oninput="parseAdminBulkUsersPreview()" style="font-family: monospace; font-size: 0.82rem;"></textarea>
           </div>
 
           <div class="admin-add-grid-2">
             <div class="form-group">
-              <label for="admin-bulk-default-pass">Contraseña por defecto <small style="color: var(--text-secondary);">(si la fila no trae una)</small></label>
+              <label for="admin-bulk-default-pass">Contraseña por defecto <small
+                  style="color: var(--text-secondary);">(si la fila no trae una)</small></label>
               <input type="text" class="form-control" id="admin-bulk-default-pass" value="Central2026!" minlength="6">
             </div>
             <div class="form-group">
@@ -2143,27 +2418,35 @@
           </div>
 
           <div id="admin-bulk-preview-box" style="display: none; margin-top: 10px;">
-            <div id="admin-bulk-preview-summary" style="font-size: 0.84rem; font-weight: 600; margin-bottom: 6px;"></div>
+            <div id="admin-bulk-preview-summary" style="font-size: 0.84rem; font-weight: 600; margin-bottom: 6px;">
+            </div>
             <div class="admin-bulk-preview-wrap" id="admin-bulk-preview-table"></div>
           </div>
 
-          <div id="admin-bulk-progress-box" style="display: none; margin-top: 12px; padding: 12px; border-radius: 10px; background: var(--bg-tertiary); border: 1px solid var(--border-color);">
+          <div id="admin-bulk-progress-box"
+            style="display: none; margin-top: 12px; padding: 12px; border-radius: 10px; background: var(--bg-tertiary); border: 1px solid var(--border-color);">
             <div style="display: flex; justify-content: space-between; font-size: 0.84rem; margin-bottom: 6px;">
               <strong id="admin-bulk-progress-text">Procesando...</strong>
               <span id="admin-bulk-progress-pct">0%</span>
             </div>
-            <div style="width: 100%; height: 8px; border-radius: 999px; background: var(--bg-primary); overflow: hidden;">
-              <div id="admin-bulk-progress-fill" style="width: 0%; height: 100%; background: linear-gradient(90deg, #10b981, #3b82f6); transition: width 0.2s ease;"></div>
+            <div
+              style="width: 100%; height: 8px; border-radius: 999px; background: var(--bg-primary); overflow: hidden;">
+              <div id="admin-bulk-progress-fill"
+                style="width: 0%; height: 100%; background: linear-gradient(90deg, #10b981, #3b82f6); transition: width 0.2s ease;">
+              </div>
             </div>
           </div>
 
-          <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 16px;">
-            <button type="button" class="btn btn-secondary btn-sm" id="btn-download-bulk-credentials" onclick="downloadBulkCredentialsReport()" style="display: none;">
+          <div
+            style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 16px;">
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-download-bulk-credentials"
+              onclick="downloadBulkCredentialsReport()" style="display: none;">
               <i class="fas fa-file-excel" style="color: #10b981;"></i> Descargar Accesos para la Escuela
             </button>
             <div style="display: flex; gap: 10px; margin-left: auto;">
               <button type="button" class="btn btn-secondary" onclick="closeAdminAddUsersModal()">Cerrar</button>
-              <button type="button" class="btn btn-success" id="btn-submit-admin-bulk" onclick="submitAdminBulkUsers()" disabled>
+              <button type="button" class="btn btn-success" id="btn-submit-admin-bulk" onclick="submitAdminBulkUsers()"
+                disabled>
                 <i class="fas fa-users"></i> Registrar Lista
               </button>
             </div>
@@ -2174,26 +2457,34 @@
   </div>
 
   <!-- MODAL REUTILIZABLE: ENTRADA DE TEXTO ELEGANTE (REEMPLAZA prompt() NATIVO DEL NAVEGADOR) -->
-  <div class="modal-overlay" id="modal-custom-prompt" style="z-index: 10070;" onclick="if(event.target === this) cancelCustomPromptModal();">
+  <div class="modal-overlay" id="modal-custom-prompt" style="z-index: 10070;"
+    onclick="if(event.target === this) cancelCustomPromptModal();">
     <div class="modal-box" style="max-width: 460px;">
       <div class="modal-header">
         <h3 style="display: flex; align-items: center; gap: 10px;">
-          <span id="custom-prompt-icon-wrap" class="custom-prompt-icon-badge"><i class="fas fa-pen" id="custom-prompt-icon"></i></span>
+          <span id="custom-prompt-icon-wrap" class="custom-prompt-icon-badge"><i class="fas fa-pen"
+              id="custom-prompt-icon"></i></span>
           <span id="custom-prompt-title">Editar</span>
         </h3>
-        <button type="button" class="btn-icon" onclick="cancelCustomPromptModal()" aria-label="Cerrar"><i class="fas fa-times"></i></button>
+        <button type="button" class="btn-icon" onclick="cancelCustomPromptModal()" aria-label="Cerrar"><i
+            class="fas fa-times"></i></button>
       </div>
       <form id="form-custom-prompt" onsubmit="event.preventDefault(); confirmCustomPromptModal();">
         <div class="modal-body" style="padding: 20px;">
-          <p id="custom-prompt-subtitle" style="margin: 0 0 14px 0; font-size: 0.86rem; color: var(--text-secondary); line-height: 1.45; display: none;"></p>
+          <p id="custom-prompt-subtitle"
+            style="margin: 0 0 14px 0; font-size: 0.86rem; color: var(--text-secondary); line-height: 1.45; display: none;">
+          </p>
           <div class="form-group" style="margin-bottom: 0;">
             <label for="custom-prompt-input" id="custom-prompt-label" style="font-weight: 600;">Valor</label>
             <input type="text" class="form-control" id="custom-prompt-input" autocomplete="off">
-            <textarea class="form-control" id="custom-prompt-textarea" rows="4" style="display: none; resize: vertical;"></textarea>
+            <textarea class="form-control" id="custom-prompt-textarea" rows="4"
+              style="display: none; resize: vertical;"></textarea>
           </div>
-          <div id="custom-prompt-error" style="display: none; margin-top: 8px; font-size: 0.8rem; color: var(--danger-color);"></div>
+          <div id="custom-prompt-error"
+            style="display: none; margin-top: 8px; font-size: 0.8rem; color: var(--danger-color);"></div>
         </div>
-        <div class="modal-footer" style="padding: 14px 20px; border-top: 1px solid var(--border-color); display: flex; justify-content: flex-end; gap: 10px;">
+        <div class="modal-footer"
+          style="padding: 14px 20px; border-top: 1px solid var(--border-color); display: flex; justify-content: flex-end; gap: 10px;">
           <button type="button" class="btn btn-secondary" onclick="cancelCustomPromptModal()">Cancelar</button>
           <button type="submit" class="btn btn-primary" id="custom-prompt-confirm-btn">
             <i class="fas fa-check"></i> Guardar
@@ -2204,21 +2495,31 @@
   </div>
 
   <!-- MODAL: POLÍTICA DE PRIVACIDAD (APP STORE / PLAY STORE) -->
-  <div class="modal-overlay" id="modal-privacy-policy" style="z-index: 10060;" onclick="if(event.target === this) closePrivacyPolicyModal();">
+  <div class="modal-overlay" id="modal-privacy-policy" style="z-index: 10060;"
+    onclick="if(event.target === this) closePrivacyPolicyModal();">
     <div class="modal-box" style="max-width: 600px;">
       <div class="modal-header">
         <h3><i class="fas fa-shield-alt" style="color: var(--primary-color);"></i> Política de Privacidad</h3>
-        <button type="button" class="icon-btn" onclick="closePrivacyPolicyModal()" title="Cerrar"><i class="fas fa-times"></i></button>
+        <button type="button" class="icon-btn" onclick="closePrivacyPolicyModal()" title="Cerrar"><i
+            class="fas fa-times"></i></button>
       </div>
-      <div class="modal-body" style="max-height: 68vh; overflow-y: auto; font-size: 0.88rem; line-height: 1.6; color: var(--text-secondary);">
+      <div class="modal-body"
+        style="max-height: 68vh; overflow-y: auto; font-size: 0.88rem; line-height: 1.6; color: var(--text-secondary);">
         <p style="color: var(--text-primary); font-weight: 600; margin-top: 0;">Última actualización: Diciembre 2026</p>
-        <p><strong>CentralEdu LMS</strong> respeta y protege la privacidad de estudiantes, docentes y personal administrativo de cada institución educativa.</p>
+        <p><strong>CentralEdu LMS</strong> respeta y protege la privacidad de estudiantes, docentes y personal
+          administrativo de cada institución educativa.</p>
         <h4 style="color: var(--text-primary); margin: 14px 0 6px 0; font-size: 0.94rem;">1. Datos que recopilamos</h4>
-        <p>Únicamente los datos necesarios para la gestión escolar: nombre completo, correo electrónico, número de teléfono, fecha de nacimiento (para matrícula institucional), avances de clases, tareas entregadas, calificaciones y mensajes académicos.</p>
+        <p>Únicamente los datos necesarios para la gestión escolar: nombre completo, correo electrónico, número de
+          teléfono, fecha de nacimiento (para matrícula institucional), avances de clases, tareas entregadas,
+          calificaciones y mensajes académicos.</p>
         <h4 style="color: var(--text-primary); margin: 14px 0 6px 0; font-size: 0.94rem;">2. Uso y Seguridad</h4>
-        <p>La información se utiliza exclusivamente con fines educativos y de comunicación escolar. Las contraseñas se almacenan encriptadas y el acceso a la base de datos está protegido mediante autenticación JWT y aislamiento por rol.</p>
-        <h4 style="color: var(--text-primary); margin: 14px 0 6px 0; font-size: 0.94rem;">3. Eliminación de cuenta y datos</h4>
-        <p>Cualquier estudiante puede solicitar la baja y eliminación de sus datos personales directamente desde <strong>Mi Perfil → Eliminar mi cuenta</strong> o comunicándose con la administración de su institución.</p>
+        <p>La información se utiliza exclusivamente con fines educativos y de comunicación escolar. Las contraseñas se
+          almacenan encriptadas y el acceso a la base de datos está protegido mediante autenticación JWT y aislamiento
+          por rol.</p>
+        <h4 style="color: var(--text-primary); margin: 14px 0 6px 0; font-size: 0.94rem;">3. Eliminación de cuenta y
+          datos</h4>
+        <p>Cualquier estudiante puede solicitar la baja y eliminación de sus datos personales directamente desde
+          <strong>Mi Perfil → Eliminar mi cuenta</strong> o comunicándose con la administración de su institución.</p>
       </div>
       <div class="modal-footer" style="display: flex; justify-content: flex-end;">
         <button type="button" class="btn btn-primary btn-sm" onclick="closePrivacyPolicyModal()">Entendido</button>
@@ -2234,23 +2535,28 @@
   <div class="modal-overlay" id="modal-school-editor">
     <div class="modal-box" style="max-width: 640px;">
       <div class="modal-header">
-        <h3 id="modal-school-editor-title"><i class="fas fa-school" style="color: var(--primary-color);"></i> Nueva Escuela (Multi-Escuela)</h3>
-        <button type="button" class="btn-icon modal-close-btn" onclick="closeSchoolEditorModal()"><i class="fas fa-times"></i></button>
+        <h3 id="modal-school-editor-title"><i class="fas fa-school" style="color: var(--primary-color);"></i> Nueva
+          Escuela (Multi-Escuela)</h3>
+        <button type="button" class="btn-icon modal-close-btn" onclick="closeSchoolEditorModal()"><i
+            class="fas fa-times"></i></button>
       </div>
       <form onsubmit="saveSchoolEditorHandler(event)">
-        <div class="modal-body" style="max-height: 74vh; overflow-y: auto; display: flex; flex-direction: column; gap: 14px;">
+        <div class="modal-body"
+          style="max-height: 74vh; overflow-y: auto; display: flex; flex-direction: column; gap: 14px;">
           <input type="hidden" id="school-input-id">
           <input type="hidden" id="school-input-logo-url">
 
           <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px;">
             <div class="form-group" style="margin: 0;">
               <label for="school-input-name"><strong>Nombre de la Escuela *</strong></label>
-              <input type="text" class="form-control" id="school-input-name" placeholder="Ej: Instituto Bíblico Norte" required oninput="autoFillSchoolSlugFromName(this.value)">
+              <input type="text" class="form-control" id="school-input-name" placeholder="Ej: Instituto Bíblico Norte"
+                required oninput="autoFillSchoolSlugFromName(this.value)">
             </div>
             <div class="form-group" style="margin: 0;">
               <label for="school-input-slug"><strong>Identificador URL (Slug) *</strong></label>
               <input type="text" class="form-control" id="school-input-slug" placeholder="ej: instituto-norte" required>
-              <small style="color: var(--text-secondary); font-size: 0.74rem;">Enlace directo: <code>?escuela=identificador</code></small>
+              <small style="color: var(--text-secondary); font-size: 0.74rem;">Enlace directo:
+                <code>?escuela=identificador</code></small>
             </div>
           </div>
 
@@ -2258,39 +2564,54 @@
             <div class="form-group" style="margin: 0;">
               <label for="school-input-domain"><strong>Dominio Propio (Opcional)</strong></label>
               <input type="text" class="form-control" id="school-input-domain" placeholder="Ej: aula.suescuela.com">
-              <small style="color: var(--text-secondary); font-size: 0.74rem;">Sin <code>https://</code> — detecta automáticamente logo y escuela.</small>
+              <small style="color: var(--text-secondary); font-size: 0.74rem;">Sin <code>https://</code> — detecta
+                automáticamente logo y escuela.</small>
             </div>
             <div class="form-group" style="margin: 0;">
               <label for="school-input-drive-folder"><strong>Carpeta en Google Drive (Aislada)</strong></label>
-              <input type="text" class="form-control" id="school-input-drive-folder" placeholder="Se crea automático con el nombre">
-              <small style="color: var(--text-secondary); font-size: 0.74rem;">Subcarpeta exclusiva para videos de esta escuela.</small>
+              <input type="text" class="form-control" id="school-input-drive-folder"
+                placeholder="Se crea automático con el nombre">
+              <small style="color: var(--text-secondary); font-size: 0.74rem;">Subcarpeta exclusiva para videos de esta
+                escuela.</small>
             </div>
           </div>
 
           <!-- Logo y Color de Marca -->
-          <div style="padding: 14px; border-radius: 12px; border: 1px solid var(--border-color); background: var(--bg-secondary);">
-            <div style="font-weight: 700; font-size: 0.88rem; margin-bottom: 10px; display: flex; align-items: center; gap: 7px;">
-              <i class="fas fa-palette" style="color: var(--accent-color);"></i> Marca Blanca (Logo en App, Splash, Video y Diplomas)
+          <div
+            style="padding: 14px; border-radius: 12px; border: 1px solid var(--border-color); background: var(--bg-secondary);">
+            <div
+              style="font-weight: 700; font-size: 0.88rem; margin-bottom: 10px; display: flex; align-items: center; gap: 7px;">
+              <i class="fas fa-palette" style="color: var(--accent-color);"></i> Marca Blanca (Logo en App, Splash,
+              Video y Diplomas)
             </div>
             <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap;">
-              <div id="school-logo-preview-box" style="width: 68px; height: 68px; border-radius: 14px; background: #09090b; border: 1px solid var(--border-color); display: flex; align-items: center; justify-content: center; overflow: hidden; flex-shrink: 0;">
-                <img id="school-logo-preview" src="icon-192.png?v=2" alt="Logo escuela" style="width: 56px; height: 56px; object-fit: contain; border-radius: 10px;">
+              <div id="school-logo-preview-box"
+                style="width: 68px; height: 68px; border-radius: 14px; background: #09090b; border: 1px solid var(--border-color); display: flex; align-items: center; justify-content: center; overflow: hidden; flex-shrink: 0;">
+                <img id="school-logo-preview" src="icon-192.png?v=2" alt="Logo escuela"
+                  style="width: 56px; height: 56px; object-fit: contain; border-radius: 10px;">
               </div>
               <div style="flex: 1; min-width: 200px; display: flex; flex-direction: column; gap: 8px;">
                 <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
                   <label class="btn btn-secondary btn-sm" style="cursor: pointer; margin: 0; padding: 6px 12px;">
                     <i class="fas fa-upload"></i> Subir Logo (PNG/JPG)
-                    <input type="file" id="school-input-logo-file" accept="image/png,image/jpeg,image/webp" style="display: none;" onchange="handleSchoolLogoFileSelect(event)">
+                    <input type="file" id="school-input-logo-file" accept="image/png,image/jpeg,image/webp"
+                      style="display: none;" onchange="handleSchoolLogoFileSelect(event)">
                   </label>
-                  <button type="button" class="btn btn-secondary btn-sm" onclick="clearSchoolLogoSelection()" style="padding: 6px 10px;" title="Volver al logo por defecto">
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="clearSchoolLogoSelection()"
+                    style="padding: 6px 10px;" title="Volver al logo por defecto">
                     <i class="fas fa-undo"></i> Quitar logo
                   </button>
                 </div>
                 <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-                  <label for="school-input-color" style="font-size: 0.78rem; color: var(--text-secondary); margin: 0;">Color principal (opcional):</label>
-                  <input type="color" id="school-input-color" value="#2563eb" style="width: 34px; height: 28px; border: none; border-radius: 6px; cursor: pointer; background: transparent;">
-                  <label style="display: inline-flex; align-items: center; gap: 5px; font-size: 0.76rem; color: var(--text-secondary); cursor: pointer; margin: 0;">
-                    <input type="checkbox" id="school-input-use-color" style="width: 15px; height: 15px;"> Aplicar color personalizado
+                  <label for="school-input-color"
+                    style="font-size: 0.78rem; color: var(--text-secondary); margin: 0;">Color principal
+                    (opcional):</label>
+                  <input type="color" id="school-input-color" value="#2563eb"
+                    style="width: 34px; height: 28px; border: none; border-radius: 6px; cursor: pointer; background: transparent;">
+                  <label
+                    style="display: inline-flex; align-items: center; gap: 5px; font-size: 0.76rem; color: var(--text-secondary); cursor: pointer; margin: 0;">
+                    <input type="checkbox" id="school-input-use-color" style="width: 15px; height: 15px;"> Aplicar color
+                    personalizado
                   </label>
                 </div>
               </div>
@@ -2298,10 +2619,15 @@
           </div>
 
           <!-- Plan y Cuotas de la Escuela -->
-          <div style="padding: 14px; border-radius: 12px; border: 1px solid var(--border-color); background: var(--bg-secondary);">
-            <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px;">
-              <strong style="font-size: 0.88rem;"><i class="fas fa-sliders-h" style="color: #10b981;"></i> Plan y Cuotas Independientes</strong>
-              <select id="school-input-plan" class="form-control" style="width: auto; min-width: 210px; padding: 5px 10px; font-size: 0.82rem;" onchange="applySchoolPlanPreset(this.value)">
+          <div
+            style="padding: 14px; border-radius: 12px; border: 1px solid var(--border-color); background: var(--bg-secondary);">
+            <div
+              style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px;">
+              <strong style="font-size: 0.88rem;"><i class="fas fa-sliders-h" style="color: #10b981;"></i> Plan y Cuotas
+                Independientes</strong>
+              <select id="school-input-plan" class="form-control"
+                style="width: auto; min-width: 210px; padding: 5px 10px; font-size: 0.82rem;"
+                onchange="applySchoolPlanPreset(this.value)">
                 <option value="Plan Inicial">Plan Inicial (50 alumnos · 150 GB video · 10 GB PDF)</option>
                 <option value="Plan Estándar">Plan Estándar (100 alumnos · 250 GB video · 20 GB PDF)</option>
                 <option value="Plan Avanzado">Plan Avanzado (150 alumnos · 350 GB video · 30 GB PDF)</option>
@@ -2312,34 +2638,46 @@
             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 10px;">
               <div>
                 <label style="font-size: 0.74rem; color: var(--text-secondary); font-weight: 700;">Tope Alumnos</label>
-                <input type="number" class="form-control" id="school-input-max-students" min="5" max="10000" value="50" style="padding: 6px 8px; font-size: 0.85rem;">
+                <input type="number" class="form-control" id="school-input-max-students" min="5" max="10000" value="50"
+                  style="padding: 6px 8px; font-size: 0.85rem;">
               </div>
               <div>
-                <label style="font-size: 0.74rem; color: var(--text-secondary); font-weight: 700;">Videos HD (GB)</label>
-                <input type="number" class="form-control" id="school-input-video-gb" min="1" max="5000" value="150" style="padding: 6px 8px; font-size: 0.85rem;">
+                <label style="font-size: 0.74rem; color: var(--text-secondary); font-weight: 700;">Videos HD
+                  (GB)</label>
+                <input type="number" class="form-control" id="school-input-video-gb" min="1" max="5000" value="150"
+                  style="padding: 6px 8px; font-size: 0.85rem;">
               </div>
               <div>
-                <label style="font-size: 0.74rem; color: var(--text-secondary); font-weight: 700;">Bolsa PDF (GB)</label>
-                <input type="number" class="form-control" id="school-input-pdf-gb" min="0.5" max="500" step="0.5" value="10" style="padding: 6px 8px; font-size: 0.85rem;">
+                <label style="font-size: 0.74rem; color: var(--text-secondary); font-weight: 700;">Bolsa PDF
+                  (GB)</label>
+                <input type="number" class="form-control" id="school-input-pdf-gb" min="0.5" max="500" step="0.5"
+                  value="10" style="padding: 6px 8px; font-size: 0.85rem;">
               </div>
               <div>
-                <label style="font-size: 0.74rem; color: var(--text-secondary); font-weight: 700;">PDF/Alumno (MB)</label>
-                <input type="number" class="form-control" id="school-input-student-mb" min="5" max="5000" value="100" style="padding: 6px 8px; font-size: 0.85rem;">
+                <label style="font-size: 0.74rem; color: var(--text-secondary); font-weight: 700;">PDF/Alumno
+                  (MB)</label>
+                <input type="number" class="form-control" id="school-input-student-mb" min="5" max="5000" value="100"
+                  style="padding: 6px 8px; font-size: 0.85rem;">
               </div>
               <div>
-                <label style="font-size: 0.74rem; color: var(--text-secondary); font-weight: 700;">Máx./Video (MB)</label>
-                <input type="number" class="form-control" id="school-input-max-video-mb" min="50" max="10240" value="1024" style="padding: 6px 8px; font-size: 0.85rem;">
+                <label style="font-size: 0.74rem; color: var(--text-secondary); font-weight: 700;">Máx./Video
+                  (MB)</label>
+                <input type="number" class="form-control" id="school-input-max-video-mb" min="50" max="10240"
+                  value="1024" style="padding: 6px 8px; font-size: 0.85rem;">
               </div>
             </div>
           </div>
 
           <label style="display: inline-flex; align-items: center; gap: 8px; font-size: 0.85rem; cursor: pointer;">
-            <input type="checkbox" id="school-input-active" checked style="width: 17px; height: 17px; accent-color: #10b981;">
-            <span><strong>Escuela Activa</strong> <small style="color: var(--text-secondary);">(Desmarcar suspende temporalmente el acceso de todos los alumnos de esta escuela)</small></span>
+            <input type="checkbox" id="school-input-active" checked
+              style="width: 17px; height: 17px; accent-color: #10b981;">
+            <span><strong>Escuela Activa</strong> <small style="color: var(--text-secondary);">(Desmarcar suspende
+                temporalmente el acceso de todos los alumnos de esta escuela)</small></span>
           </label>
         </div>
         <div class="modal-footer" style="justify-content: space-between;">
-          <button type="button" class="btn btn-danger btn-sm" id="btn-delete-school-modal" onclick="deleteSchoolFromModal()" style="display: none;">
+          <button type="button" class="btn btn-danger btn-sm" id="btn-delete-school-modal"
+            onclick="deleteSchoolFromModal()" style="display: none;">
             <i class="fas fa-trash-alt"></i> Eliminar Escuela
           </button>
           <div style="display: flex; gap: 8px; margin-left: auto;">
@@ -2354,7 +2692,8 @@
   </div>
 
   <!-- ASISTENTE VIRTUAL DE AYUDA DE LA PLATAFORMA (PALOMITA) -->
-  <button type="button" class="ai-help-fab" id="ai-help-fab" onclick="toggleAiHelpPanel()" aria-label="Abrir Palomita, asistente virtual de ayuda" title="Palomita — Asistente virtual de CentralEdu">
+  <button type="button" class="ai-help-fab" id="ai-help-fab" onclick="toggleAiHelpPanel()"
+    aria-label="Abrir Palomita, asistente virtual de ayuda" title="Palomita — Asistente virtual de CentralEdu">
     <i class="fas fa-dove"></i>
     <span class="ai-help-fab-label">Palomita</span>
   </button>
@@ -2362,7 +2701,8 @@
   <aside class="ai-help-panel" id="ai-help-panel" aria-label="Palomita - Asistente Virtual">
     <div class="ai-help-header">
       <div style="display: flex; align-items: center; gap: 10px;">
-        <div class="ai-help-avatar"><img src="icon-192.png?v=2" alt="Palomita" style="width: 24px; height: 24px; object-fit: contain;"></div>
+        <div class="ai-help-avatar"><img src="icon-192.png?v=2" alt="Palomita"
+            style="width: 24px; height: 24px; object-fit: contain;"></div>
         <div>
           <div style="font-weight: 700; font-size: 0.96rem; line-height: 1.2;">Palomita</div>
           <div style="font-size: 0.72rem; opacity: 0.88;">Asistente virtual · Soporte de la plataforma</div>
@@ -2385,6 +2725,7 @@
     </form>
   </aside>
 
-  <script type="module" src="app.js?v=2104"></script>
+  <script type="module" src="app.js?v=2105"></script>
 </body>
+
 </html>
